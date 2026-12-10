@@ -24,7 +24,7 @@
   .hbtn.orange.ready { background:var(--accent); border-color:var(--accent); }
   .hgap { width:14px; }
 
-  main { display:grid; grid-template-columns:330px 1fr 300px; height:calc(100% - 52px); }
+  main { display:grid; grid-template-columns:300px 1fr 300px; height:calc(100% - 52px); }
 
   /* 왼쪽 */
   .left { border-right:1px solid var(--line); background:var(--bg); display:flex; flex-direction:column; min-height:0; }
@@ -33,6 +33,8 @@
   .tab.on { background:#fff; color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.08); }
   .lscroll { flex:1; overflow:auto; padding:12px; display:flex; flex-direction:column; gap:12px; }
   .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .guide p { margin:8px 0 0; color:var(--muted); font-size:12px; line-height:1.65; }
+  .guide .pill { cursor:pointer; }
   .step { display:flex; align-items:center; gap:8px; font-weight:800; font-size:14px; margin-bottom:8px; }
   .step b { width:20px; height:20px; border-radius:5px; background:var(--dark); color:#fff; font-size:11px; display:inline-flex; align-items:center; justify-content:center; }
   .hint { color:var(--muted); font-size:12px; line-height:1.6; }
@@ -76,9 +78,10 @@
   .center { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:0; background:var(--bg); }
   .stage { position:relative; height:calc(100vh - 52px - 120px); max-height:820px; max-width:calc(100vw - 700px); aspect-ratio:4/5; display:flex; align-items:center; justify-content:center; }
   .stage canvas { height:100%; width:auto; max-width:100%; border-radius:6px; box-shadow:0 10px 30px rgba(17,24,39,.12); background:#fff; }
-  .arrow { position:absolute; top:50%; transform:translateY(-50%); width:46px; height:46px; border-radius:50%; background:#fff; border:1px solid var(--line);
+  .arrow { position:fixed; top:calc(50% + 26px); transform:translateY(-50%); width:46px; height:46px; border-radius:50%; background:#fff; border:1px solid var(--line);
     box-shadow:0 4px 12px rgba(0,0,0,.08); font-size:22px; color:#374151; display:flex; align-items:center; justify-content:center; z-index:2; }
-  .arrow.l { left:18px; } .arrow.r { right:18px; }
+  .arrow.l { left:28px; } .arrow.r { right:28px; }
+  .arrow { width:52px; height:52px; font-size:26px; }
   .pager { display:flex; align-items:center; gap:14px; margin-top:16px; }
   .pbtn { width:34px; height:34px; border-radius:50%; background:#fff; border:1px solid var(--line); font-size:15px; }
   .pinfo { font-weight:700; color:var(--muted); min-width:50px; text-align:center; }
@@ -95,13 +98,18 @@
   .empty p { margin:0; color:var(--muted); line-height:1.7; }
 
   /* 오른쪽 */
-  .right { border-left:1px solid var(--line); background:var(--bg); overflow:auto; padding:12px; display:flex; flex-direction:column; gap:12px; }
+  .right { border-left:1px solid var(--line); background:var(--bg); overflow:auto; padding:12px 12px 12px 12px; display:flex; flex-direction:column; gap:12px; }
   .ptitle { font-weight:800; font-size:13px; color:#374151; margin-bottom:10px; }
-  .frow { display:grid; grid-template-columns:62px 1fr; gap:8px; align-items:start; margin-bottom:10px; }
+  .frow { display:grid; grid-template-columns:70px 1fr; gap:8px; align-items:start; margin-bottom:12px; }
+  .right .field { background:#f4f4f5; border-color:transparent; }
+  .right .field:focus { background:#fff; border-color:var(--accent); }
+  .frow .lab { color:#4b5563; font-size:12px; padding-top:7px; line-height:1.35; }
+  .frow .lab small { display:block; color:var(--faint); font-size:10.5px; margin-top:2px; }
   .frow > span { color:var(--muted); font-size:12px; padding-top:7px; }
   .frow .sub { color:var(--faint); font-size:11px; margin-left:4px; }
-  .seg { display:grid; grid-template-columns:repeat(3,1fr); background:#f3f4f6; border-radius:8px; padding:3px; gap:2px; }
-  .seg button { border:0; background:transparent; border-radius:6px; padding:6px 2px; font-size:12px; color:#4b5563; }
+  .seg { display:flex; flex-wrap:wrap; background:#f3f4f6; border-radius:8px; padding:3px; gap:2px; }
+  .seg button { flex:1 0 auto; }
+  .seg button { border:0; background:transparent; border-radius:6px; padding:6px 7px; font-size:12px; color:#4b5563; }
   .seg button.on { background:#fff; color:var(--text); font-weight:800; box-shadow:0 1px 2px rgba(0,0,0,.08); }
   input[type=range] { width:100%; accent-color:#6b7280; }
   .cbtns { display:flex; gap:5px; flex-wrap:wrap; }
@@ -138,7 +146,6 @@
   <button class="hbtn" id="hLoad">불러오기</button>
   <button class="hbtn" id="hFind">🔎 숙소 찾기</button>
   <div class="hgap"></div>
-  <button class="hbtn" id="hSet">설정</button>
   <button class="hbtn" id="hFolder">결과 폴더</button>
   <button class="hbtn orange" id="hPng">PNG로 저장</button>
 </header>
@@ -151,19 +158,23 @@
     <div class="lscroll" id="tabLink">
       <div class="card">
         <div class="step"><b>1</b>링크 넣기</div>
-        <div class="hint">인스타 릴스 · 캐러셀 링크</div>
+        <div class="hint">인스타 릴스 · 캐러셀 · 숙소 모음에서 고른 게시물</div>
         <div class="row" style="margin-top:8px">
           <input class="field" id="url" placeholder="https:// 링크를 붙여넣으세요">
           <button class="bbtn" id="btnFetch">가져오기</button>
         </div>
-        <input class="field" id="account" placeholder="계정 아이디 (예: juyoung.stay)" style="margin-top:6px">
+        <input class="field" id="account" placeholder="계정 아이디 (예: juyoung.stay)" style="margin-top:6px;display:none">
         <label class="chk" id="permitRow" style="display:none"><input type="checkbox" id="permit"><span><b id="permitName"></b> 계정에 사용 허락을 받았어요 <span class="hint">(계정·날짜 기록)</span></span></label>
         <div class="msg" id="fetchMsg"></div>
-        <div class="hint" style="margin-top:10px">릴스는 영상에서 6장면, 캐러셀은 모든 장을 가져와요.
-          계정 아이디는 <a href="#" id="openIg" target="_blank" style="color:var(--accent2)">인스타에서 열기 ↗</a> 하면 맨 위에 보여요.</div>
-        <div class="hint" style="margin-top:6px">숙소를 찾으려면 <span class="pill" id="goFind">🔎 숙소 모음</span> 탭에서 해시태그를 눌러 좋아요순으로 고르세요.</div>
-        <label class="chk"><input type="checkbox" id="autoFix" checked><span>가져온 뒤 AI로 전부 가공 <span class="hint">(글자 빼기 · 나머지는 원본 그대로)</span></span></label>
-        <label class="chk"><input type="checkbox" id="autoVideo"><span>영상 사진 자동 가공 <span class="hint">(릴스 장면도 글자 빼기)</span></span></label>
+        <div class="guide">
+          <p>릴스: 영상에서 장면 6장을 캡처해 <b>작업실\가져온것</b> 폴더에 저장해요 (직접 가공용)</p>
+          <p>캐러셀: 모든 장을 원본 화질로 가져와요. 처음 보는 계정은 사용 허락 체크 후 가져와요.</p>
+          <p>숙소 고르기: <span class="pill" id="goFind">🔎 숙소 모음</span> 탭에서 해시태그 → 좋아요·댓글순 → <b>[링크 넣기 →]</b></p>
+          <p>원본 확인: <a class="pill" id="openIg" target="_blank" style="text-decoration:none">📷 인스타에서 열기</a> 를 누르면 게시물이 새 탭에서 열려요</p>
+        </div>
+        <label class="chk"><input type="checkbox" id="autoFix" checked><span>가져온 뒤 AI로 전부 가공 <span class="hint">(GPT · 자막 빼기 · 1장 20초~1분)</span></span></label>
+        <label class="chk"><input type="checkbox" id="autoVideo"><span>영상 사진 자동 가공 <span class="hint">(자막 지우기)</span></span></label>
+        <div style="margin-top:10px;text-align:right"><a href="#" id="hSet" class="hint sm" style="text-decoration:underline">⚙ 키 · 허락 계정 설정</a></div>
       </div>
 
       <div class="card">
@@ -216,16 +227,16 @@
   <section class="right" id="editor">
     <div class="card">
       <div class="ptitle">카드 편집</div>
-      <div class="frow"><span>종류</span>
+      <div class="frow"><span class="lab">종류</span>
         <div class="seg" id="seg">
           <button data-t="표지">표지</button><button data-t="본문">본문</button><button data-t="숙소">숙소</button>
           <button data-t="지도">지도</button><button data-t="피드표지">피드 표지</button><button data-t="사진">사진</button>
         </div></div>
-      <div class="frow"><span>라벨 / 번호</span><input class="field" id="fLabel" placeholder="예: 01 또는 오늘의 숙소"></div>
-      <div class="frow"><span>제목</span><div><textarea class="field" id="fTitle" rows="3" placeholder="==강조== 하면 포인트 색"></textarea></div></div>
-      <div class="frow"><span>본문</span><textarea class="field" id="fBody" rows="6" placeholder='줄 앞에 "- " 쓰면 점 목록'></textarea></div>
-      <div class="frow"><span>출처</span><input class="field" id="fSource" placeholder="@계정"></div>
-      <div class="frow"><span>이 카드 제목 크기</span><input type="range" id="fSize" min="50" max="150" value="100"></div>
+      <div class="frow"><span class="lab">라벨 / 번호</span><input class="field" id="fLabel" placeholder="예: 01 또는 오늘의 숙소"></div>
+      <div class="frow"><span class="lab">제목<small>==강조== 하면 포인트 색</small></span><textarea class="field" id="fTitle" rows="3"></textarea></div>
+      <div class="frow"><span class="lab">본문<small>줄 앞에 "- " 쓰면 점 목록</small></span><textarea class="field" id="fBody" rows="7"></textarea></div>
+      <div class="frow"><span class="lab">출처</span><input class="field" id="fSource"></div>
+      <div class="frow"><span class="lab">이 카드 제목 크기</span><input type="range" id="fSize" min="50" max="150" value="100" style="margin-top:10px"></div>
       <div class="cbtns">
         <button class="sbtn" id="cUp">↑</button><button class="sbtn" id="cDown">↓</button><button class="sbtn" id="cDup">복제</button>
         <button class="sbtn" id="cAdd">+ 카드 추가</button><button class="sbtn del" id="cDel">삭제</button>
@@ -235,9 +246,9 @@
       <div class="ptitle">이미지</div>
       <div class="ithumbs" id="ithumbs"></div>
       <div class="hint sm" style="margin:6px 0 10px">왼쪽 2번에서 눌러도 이 카드에 들어가요.</div>
-      <div class="frow"><span>확대 (자르기)</span><input type="range" id="fZoom" min="100" max="300" value="100"></div>
-      <div class="frow"><span>가로 위치</span><input type="range" id="fX" min="0" max="100" value="50"></div>
-      <div class="frow"><span>세로 위치</span><input type="range" id="fY" min="0" max="100" value="50"></div>
+      <div class="frow"><span class="lab">확대 (재구도)</span><input type="range" id="fZoom" min="100" max="300" value="100"></div>
+      <div class="frow"><span class="lab">가로 위치</span><input type="range" id="fX" min="0" max="100" value="50"></div>
+      <div class="frow"><span class="lab">세로 위치</span><input type="range" id="fY" min="0" max="100" value="50"></div>
       <div class="cbtns"><button class="sbtn" id="cNoImg">이미지 빼기</button></div>
     </div>
   </section>
@@ -324,12 +335,12 @@ $('#sort').onchange = $('#kind').onchange = renderResults;
 $('#results').onclick = e => {
   const c = e.target.closest('[data-copy]'); if (c) { navigator.clipboard.writeText(c.dataset.copy); toast('링크를 복사했어요'); }
   const u = e.target.closest('[data-use]');
-  if (u) { $('#url').value = u.dataset.use; updateOpen(); $('#account').value = ''; showTab('link'); $('#account').focus(); toast('인스타에서 계정 아이디를 확인해 적고 가져오기를 누르세요'); }
+  if (u) { $('#url').value = u.dataset.use; updateOpen(); $('#account').value = ''; $('#account').style.display = ''; showTab('link'); $('#account').focus(); toast('인스타에서 계정 아이디를 확인해 적고 가져오기를 누르세요'); }
 };
 
 /* ================= 가져오기 ================= */
 function updateOpen() { $('#openIg').href = $('#url').value.trim() || 'https://www.instagram.com/'; }
-$('#url').oninput = updateOpen;
+$('#url').oninput = () => { updateOpen(); $('#account').value = ''; $('#account').style.display = 'none'; $('#permitRow').style.display = 'none'; };
 $('#account').oninput = () => { $('#permitRow').style.display = 'none'; $('#permit').checked = false; };
 $('#url').onkeydown = $('#account').onkeydown = e => { if (e.key === 'Enter') doFetch(); };
 $('#btnFetch').onclick = doFetch;
@@ -342,10 +353,10 @@ async function doFetch() {
   const r = await api('/api/fetch', { url, account, permitted: $('#permit').checked });
   $('#btnFetch').disabled = false;
   if (r.error) return msg($('#fetchMsg'), esc(r.error), 'err');
-  if (r.need === 'account') { $('#account').focus(); return msg($('#fetchMsg'), esc(r.message)); }
-  if (r.need === 'permit') { $('#permitName').textContent = '@' + r.account; $('#permitRow').style.display = 'flex'; return msg($('#fetchMsg'), esc(r.message)); }
+  if (r.need === 'account') { $('#account').style.display = ''; $('#account').focus(); return msg($('#fetchMsg'), esc(r.message)); }
+  if (r.need === 'permit') { $('#account').style.display = ''; $('#permitName').textContent = '@' + r.account; $('#permitRow').style.display = 'flex'; return msg($('#fetchMsg'), esc(r.message)); }
   msg($('#fetchMsg'), `✓ ${esc(r.post.author)} · ${r.post.type} · ${r.files.length}장`, 'ok');
-  $('#permitRow').style.display = 'none';
+  $('#permitRow').style.display = 'none'; $('#account').style.display = 'none';
   P = blank();
   P.post = r.post; P.caption = r.post.caption || ''; P.name = (r.post.author || '').replace('@', '') + '_' + (r.post.code || '');
   P.images = r.files.map(f => ({ src:f, result:null, video:/영상\d+_장면/.test(decodeURIComponent(f)), busy:false }));
@@ -641,7 +652,7 @@ $('#plist').onclick = async e => {
   $('#mLoad').classList.remove('show'); renderAll(); showTab('link'); toast('불러왔어요');
 };
 $('#hFolder').onclick = () => api('/api/open-folder');
-$('#hSet').onclick = () => { loadState(); $('#mSet').classList.add('show'); };
+$('#hSet').onclick = e => { e.preventDefault(); loadState(); $('#mSet').classList.add('show'); };
 $('#btnKeys').onclick = () => api('/api/open-keys');
 $$('.modal').forEach(m => m.onclick = e => { if (e.target === m || e.target.closest('[data-close]')) m.classList.remove('show'); });
 window.addEventListener('focus', loadState);
