@@ -176,8 +176,7 @@
             <input class="field" id="url" placeholder="https:// 링크를 붙여넣으세요">
             <button class="bbtn" id="btnFetch">가져오기</button>
           </div>
-          <input class="field" id="account" placeholder="계정 아이디 (예: juyoung.stay)" style="margin-top:6px;display:none">
-          <label class="chk" id="permitRow" style="display:none"><input type="checkbox" id="permit"><span><b id="permitName"></b> 계정에 사용 허락을 받았어요 <span class="hint">(계정·날짜 기록)</span></span></label>
+          <label class="chk" id="permitRow" style="display:none"><input type="checkbox" id="permit"><span><b id="permitName"></b> 계정에 사용 허락을 받았어요 <span class="hint">(계정·날짜 기록)</span> → 다시 <b>가져오기</b></span></label>
           <div class="msg" id="fetchMsg"></div>
           <div class="note">릴스: 영상 장면을 캡처해 <b>작업실\가져온것</b> 폴더에 저장해요 (직접 가공용)</div>
           <div class="note">캐러셀: 모든 장을 원본 화질로 가져와요. 처음 보는 계정은 <b>사용 허락 체크</b> 후 가져와요.</div>
@@ -199,8 +198,8 @@
           <div class="step"><b>1</b>숙소 모으기</div>
           <div class="opt"><span>카드 모양</span><div class="seg" id="segShape"><button data-v="피드" class="on">인스타 피드</button><button data-v="지도">지도 카드</button><button data-v="사진">사진 카드</button></div></div>
           <div class="opt"><span>표지</span><div class="seg" id="segCover"><button data-v="소개" class="on">숙소 소개</button><button data-v="이벤트">숙박권 이벤트</button></div></div>
-          <div class="opt" style="grid-template-columns:1fr"><span>숙소 <small>한 줄에 하나 · 인스타 링크 (뒤에 @계정)</small></span></div>
-          <textarea class="field" id="bulk" rows="5" placeholder="https://www.instagram.com/reel/… @juyoung.stay&#10;https://www.instagram.com/p/… @roomfinder.kr"></textarea>
+          <div class="opt" style="grid-template-columns:1fr"><span>숙소 <small>한 줄에 하나 · 인스타 링크</small></span></div>
+          <textarea class="field" id="bulk" rows="5" placeholder="https://www.instagram.com/reel/…&#10;https://www.instagram.com/p/…"></textarea>
           <button class="bbtn full" id="btnBulk">숙소 카드 만들기</button>
           <div class="note">숙소 1곳 = 게시물 1개 (표지 1장 + 숙소 사진 최대 10장, 4:5). 여러 곳을 넣으면 게시물이 곳마다 따로 생겨요(<b>불러오기</b>에서 열기).</div>
           <div class="note">사진·글은 게시물에 올라온 <b>그대로</b> 가져와요. 숙박권 이벤트는 숙소와 협의한 뒤에만 올려주세요.</div>
@@ -414,14 +413,15 @@ $('#sort').onchange = $('#kind').onchange = renderResults;
 $('#results').onclick = e => {
   const c = e.target.closest('[data-copy]'); if (c) { navigator.clipboard.writeText(c.dataset.copy); toast('링크를 복사했어요'); }
   const u = e.target.closest('[data-use]');
-  if (u) { $('#url').value = u.dataset.use; updateOpen(); $('#account').value = ''; $('#account').style.display = ''; showTab('link'); $('#account').focus(); toast('인스타에서 계정 아이디를 확인해 적고 가져오기를 누르세요'); }
+  if (u) { $('#url').value = u.dataset.use; resetFetch(); showTab('link'); doFetch(); }
 };
 
 /* ===== 가져오기 ===== */
-function updateOpen() { $('#openIg').href = $('#url').value.trim() || 'https://www.instagram.com/'; }
-$('#url').oninput = () => { updateOpen(); $('#account').value = ''; $('#account').style.display = 'none'; $('#permitRow').style.display = 'none'; };
-$('#account').oninput = () => { $('#permitRow').style.display = 'none'; $('#permit').checked = false; };
-$('#url').onkeydown = $('#account').onkeydown = e => { if (e.key === 'Enter') doFetch(); };
+function updateOpen() { $('#openIg').href = ($('#url').value.trim().split(/\s+/)[0]) || 'https://www.instagram.com/'; }
+let lastAccount = '';
+function resetFetch() { updateOpen(); lastAccount = ''; $('#permitRow').style.display = 'none'; $('#permit').checked = false; }
+$('#url').oninput = resetFetch;
+$('#url').onkeydown = e => { if (e.key === 'Enter') doFetch(); };
 $('#btnFetch').onclick = () => doFetch();
 
 const fetchPost = (url, account, permitted) => api('/api/fetch', { url, account, permitted });
@@ -435,17 +435,17 @@ function startProject(r) {
   draft();
 }
 async function doFetch() {
-  const url = $('#url').value.trim(), account = $('#account').value.trim().replace(/^@/, '');
+  const m = $('#url').value.trim().match(/^(\S+)(?:\s+@?([\w.]+))?/) || [];
+  const url = m[1] || '', account = m[2] || lastAccount;
   if (!url) return msg($('#fetchMsg'), '링크를 넣어주세요.', 'err');
   msg($('#fetchMsg'), '<span class="spin"></span> 가져오는 중… (릴스는 영상을 받아 장면을 캡처해요)');
   $('#btnFetch').disabled = true;
   const r = await fetchPost(url, account, $('#permit').checked);
   $('#btnFetch').disabled = false;
   if (r.error) return msg($('#fetchMsg'), esc(r.error), 'err');
-  if (r.need === 'account') { $('#account').style.display = ''; $('#account').focus(); return msg($('#fetchMsg'), esc(r.message)); }
-  if (r.need === 'permit') { $('#account').style.display = ''; $('#permitName').textContent = '@' + r.account; $('#permitRow').style.display = 'flex'; return msg($('#fetchMsg'), esc(r.message)); }
+  if (r.need === 'permit') { lastAccount = r.account; $('#permitName').textContent = '@' + r.account; $('#permitRow').style.display = 'flex'; return msg($('#fetchMsg'), esc(r.message)); }
   msg($('#fetchMsg'), `✅ ${esc(r.post.author)} · ${r.post.type} · ${r.files.length}장을 가져왔어요. 표지 문구와 캡션은 꼭 한 번 확인해 주세요.`, 'ok');
-  $('#permitRow').style.display = 'none'; $('#account').style.display = 'none';
+  $('#permitRow').style.display = 'none';
   startProject(r); changed(); loadState();
   if ($('#autoFix').checked) fixAll(i => !i.video || $('#autoVideo').checked);
 }
@@ -461,7 +461,6 @@ $('#btnBulk').onclick = async () => {
     showProg(`${n + 1}/${lines.length} 숙소 가져오는 중`, m[2] ? '@' + m[2] : '');
     const r = await fetchPost(m[1], m[2] || '', false);
     if (r.error) { problems.push(`${n + 1}번째 줄: ${r.error}`); continue; }
-    if (r.need === 'account') { problems.push(`${n + 1}번째 줄: 링크 뒤에 @계정 을 적어주세요`); continue; }
     if (r.need === 'permit') { problems.push(`${n + 1}번째 줄: @${r.account} 은 처음 보는 계정이에요. 링크 요약 탭에서 허락 체크 후 가져오세요`); continue; }
     startProject(r);
     await api('/api/project-save', { name:P.name, data:P });
@@ -831,7 +830,7 @@ $('#hPng').onclick = async () => {
 };
 $('#hNew').onclick = () => {
   const d = { ...P.design }; P = blank(); P.design = d;
-  ['#url', '#account', '#caption', '#bulk'].forEach(s => $(s).value = '');
+  ['#url', '#caption', '#bulk'].forEach(s => $(s).value = '');
   msg($('#fetchMsg'), ''); msg($('#bulkMsg'), ''); $('#saved').textContent = '';
   changed(); showTab('link');
 };

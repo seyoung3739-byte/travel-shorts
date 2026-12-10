@@ -150,6 +150,31 @@ def search(tag):
     return out
 
 
+AUTHOR_CACHE = {}
+
+
+def lookup_author(code):
+    """게시물 공개 미리보기(링크 미리보기용 페이지)에서 계정 아이디를 읽는다."""
+    if code in AUTHOR_CACHE:
+        return AUTHOR_CACHE[code]
+    pats = (r'og:url" content="https://www\.instagram\.com/([\w.]+)/(?:p|reel)/',
+            r'class="UsernameText"[^>]*>([\w.]+)<',
+            r'content="[^"]*? - ([\w.]+) - [^"]*"')
+    for path in (f'p/{code}/', f'p/{code}/embed/captioned/', f'reel/{code}/'):
+        try:
+            req = urllib.request.Request('https://www.instagram.com/' + path, headers={'User-Agent': 'facebookexternalhit/1.1'})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                html = r.read().decode('utf8', 'ignore')
+        except Exception:
+            continue
+        for p in pats:
+            m = re.search(p, html)
+            if m and m.group(1).lower() not in ('p', 'reel', 'reels', 'explore', 'accounts'):
+                AUTHOR_CACHE[code] = m.group(1)
+                return m.group(1)
+    return ''
+
+
 def find_in_account(username, code):
     """business_discovery 로 해당 계정의 최근 게시물에서 shortcode 를 찾는다 (최대 100개)."""
     uid = keys().get('IG_USER_ID')
@@ -258,7 +283,11 @@ def fetch(url, account, permitted):
     account = (account or '').strip().lstrip('@').lower()
     info = SEARCH_CACHE.get(code)
     if not account:
-        return {'need': 'account', 'code': code, 'message': '이 게시물의 계정 아이디를 알려주세요. (인스타에서 열면 맨 위에 보여요)'}
+        account = (info or {}).get('author', '') or lookup_author(code)
+        account = (account or '').lstrip('@').lower()
+    if not account:
+        raise RuntimeError('이 게시물의 계정을 자동으로 찾지 못했어요 (비공개·삭제·연령 제한 게시물일 수 있어요). '
+                           '링크 뒤에 한 칸 띄우고 @계정아이디 를 붙여서 다시 가져와 주세요.')
     p = permits()
     if account not in p:
         if not permitted:
