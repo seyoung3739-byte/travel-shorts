@@ -386,6 +386,7 @@ function render() {
   $('#updated').textContent = upd ? `마지막 자동 수집 ${upd.getMonth() + 1}/${upd.getDate()} ${String(upd.getHours()).padStart(2, '0')}:${String(upd.getMinutes()).padStart(2, '0')}` : '';
   const st = feed.status || {}, alerts = [];
   if (st.igAccounts?.expired || st.igHashtag?.expired) alerts.push('🔑 <b>인스타 토큰이 만료됐어요.</b> 새 토큰을 발급받아 GitHub의 IG_ACCESS_TOKEN 을 바꿔주세요.');
+  else if (st.igAccounts?.limited || st.igHashtag?.limited) alerts.push('⏳ 인스타 요청 한도에 잠시 걸렸어요. 다음 자동 수집 때 다시 시도해요.');
   else if (st.igAccounts?.errors?.length) alerts.push('⚠️ 인스타 계정 수집 중 일부 오류: ' + st.igAccounts.errors.map(esc).join(' / '));
   if (st.youtube?.errors?.length) alerts.push('⚠️ 유튜브 수집 오류: ' + esc(st.youtube.errors[0]));
   $('#alert').hidden = !alerts.length;

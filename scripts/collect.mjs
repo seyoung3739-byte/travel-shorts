@@ -12,6 +12,10 @@ const FEED = join(ROOT, 'data', 'feed.json');
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
 const config = JSON.parse(await readFile(join(ROOT, 'config.json'), 'utf8'));
+
+let feed = { updatedAt: null, items: [] };
+try { feed = JSON.parse(await readFile(FEED, 'utf8')); } catch { /* 첫 실행 */ }
+const hashtagIds = { ...(feed.hashtagIds || {}) }; // 해시태그 이름 → ID (바뀌지 않으므로 저장해 재사용)
 const { YOUTUBE_API_KEY, IG_USER_ID, IG_ACCESS_TOKEN } = process.env;
 
 // 수집 상태 (홈페이지에 오류/토큰 만료 알림을 띄우는 데 사용)
@@ -19,7 +23,7 @@ const status = {};
 function note(key, data) { status[key] = { ...(status[key] || {}), ...data }; }
 function fail(key, label, e) {
   const prev = status[key]?.errors || [];
-  note(key, { errors: [...prev, `${label}: ${e.message}`].slice(0, 5), expired: status[key]?.expired || /\b190\b|expired|Session has|validating access token/i.test(e.message) });
+  note(key, { errors: [...prev, `${label}: ${e.message}`].slice(0, 5), limited: status[key]?.limited || /\(code (4|17|32|613)\)|request limit/i.test(e.message), expired: status[key]?.expired || /\b190\b|expired|Session has|validating access token/i.test(e.message) });
 }
 
 async function getJson(url) {
@@ -97,8 +101,12 @@ async function collectInstagram() {
 
   for (const tag of config.instagramHashtags) {
     try {
-      const s = await getJson(`${GRAPH}/ig_hashtag_search?${new URLSearchParams({ user_id: IG_USER_ID, q: tag, access_token: IG_ACCESS_TOKEN })}`);
-      const hid = s.data?.[0]?.id;
+      let hid = hashtagIds[tag];
+      if (!hid) {
+        const s = await getJson(`${GRAPH}/ig_hashtag_search?${new URLSearchParams({ user_id: IG_USER_ID, q: tag, access_token: IG_ACCESS_TOKEN })}`);
+        hid = s.data?.[0]?.id;
+        if (hid) hashtagIds[tag] = hid;
+      }
       if (!hid) { console.warn(`[인스타] #${tag} 해시태그 ID 없음`); continue; }
 
       for (const edge of ['top_media', 'recent_media']) {
@@ -172,9 +180,6 @@ async function collectInstagramAccounts() {
 }
 
 // ---- 병합 ----
-let feed = { updatedAt: null, items: [] };
-try { feed = JSON.parse(await readFile(FEED, 'utf8')); } catch { /* 첫 실행 */ }
-
 const now = new Date().toISOString();
 const byId = new Map(feed.items.map(i => [i.id, i]));
 const fresh = [...await collectYoutube(), ...await collectInstagram(), ...await collectInstagramAccounts()];
@@ -197,5 +202,5 @@ const items = [...byId.values()]
   .slice(0, config.maxItems);
 
 await mkdir(dirname(FEED), { recursive: true });
-await writeFile(FEED, JSON.stringify({ updatedAt: now, status, items }, null, 1) + '\n');
+await writeFile(FEED, JSON.stringify({ updatedAt: now, status, hashtagIds, items }, null, 1) + '\n');
 console.log(`완료: 새 항목 ${added}개, 전체 ${items.length}개`);

@@ -27,6 +27,7 @@ jobs:
           node-version: 20
 
       - name: 새 영상 수집
+        if: github.event_name != 'push'
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
@@ -34,6 +35,7 @@ jobs:
         run: node scripts/collect.mjs
 
       - name: 수집 결과 저장
+        if: github.event_name != 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
