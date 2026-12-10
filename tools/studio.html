@@ -59,6 +59,13 @@
   @keyframes s { to { transform:rotate(360deg) } }
   .empty { text-align:center; color:var(--muted); padding:80px 20px; line-height:1.8; }
   .empty .big { font-size:20px; font-weight:800; color:var(--text); margin-bottom:6px; }
+  .stack { position:relative; width:150px; height:120px; margin:0 auto 22px; }
+  .stack div { position:absolute; width:88px; height:110px; border-radius:10px; box-shadow:0 8px 20px rgba(16,24,40,.12); }
+  .stack .c1 { left:8px; top:12px; background:#fff; border:1px solid var(--line); transform:rotate(-10deg); }
+  .stack .c2 { left:56px; top:10px; background:#1d2129; transform:rotate(10deg); }
+  .stack .c3 { left:30px; top:0; background:var(--accent); }
+  .stack .c3::before, .stack .c3::after { content:""; position:absolute; left:14px; height:8px; border-radius:4px; background:#fff; }
+  .stack .c3::before { top:40px; width:58px; } .stack .c3::after { top:56px; width:40px; }
   .stat { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f0f1f3; }
   .okc { color:var(--ok); font-weight:700; } .noc { color:#c92a2a; font-weight:700; }
   .permits { max-height:260px; overflow:auto; font-size:12px; }
@@ -120,7 +127,7 @@
     </div>
 
     <div id="work">
-      <div class="empty"><div class="big">링크 하나로 글자 없는 이미지 완성</div>
+      <div class="empty"><div class="stack"><div class="c1"></div><div class="c2"></div><div class="c3"></div></div><div class="big">링크 하나로 글자 없는 이미지 완성</div>
         왼쪽에서 숙소를 찾아 <b>가져오기</b>를 누르거나, 위에 링크를 넣으세요.<br>
         캐러셀은 모든 장, 릴스는 영상에서 6장면을 가져와요.</div>
     </div>

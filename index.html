@@ -7,9 +7,9 @@
 <title>여행 숏폼 모아보기</title>
 <style>
   :root {
-    --bg: #0f1115; --panel: #171a21; --panel2: #1f232c; --line: #2a2f3a;
-    --text: #e8eaef; --muted: #8b93a3; --accent: #3ecf8e; --accent2: #2bb37a;
-    --ig: #e1306c; --yt: #ff3d3d; --tt: #25f4ee; --news: #f5a524; --star: #ffd166;
+    --bg: #f4f5f7; --panel: #ffffff; --panel2: #f1f2f4; --line: #e4e6eb;
+    --text: #1d2129; --muted: #7a8291; --accent: #ff5a1f; --accent2: #e64a10;
+    --ig: #d62976; --yt: #e03131; --tt: #0ca5a5; --news: #e8890c; --star: #f59f00;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
@@ -17,17 +17,19 @@
   button, input, select, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
 
-  header { position: sticky; top: 0; z-index: 20; background: rgba(15,17,21,.92);
+  header { position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,.95);
     backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
   .bar { max-width: 1400px; margin: 0 auto; padding: 14px 20px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  .logo { font-weight: 800; font-size: 19px; letter-spacing: -.3px; margin-right: 8px; white-space: nowrap; }
+  .logo { font-weight: 800; font-size: 18px; letter-spacing: -.3px; margin-right: 8px; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+  .logo i { width: 20px; height: 20px; border-radius: 5px; background: var(--accent); display: inline-block; flex: none; }
   .logo span { color: var(--accent); }
   .search { flex: 1; min-width: 200px; background: var(--panel); border: 1px solid var(--line);
     border-radius: 10px; padding: 9px 12px; outline: none; }
   .search:focus { border-color: var(--accent); }
   .btn { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; white-space: nowrap; }
-  .btn:hover { border-color: #444b59; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #062014; font-weight: 700; }
+  .btn { background: #fff; }
+  .btn:hover { border-color: #c9ccd3; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
   .btn.primary:hover { background: var(--accent2); }
 
   .filters { max-width: 1400px; margin: 0 auto; padding: 0 20px 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -52,7 +54,7 @@
   .rlink:hover { color: var(--accent); }
   @media (max-width: 640px) { .list .card .actions [data-act="view"] { display: none; } }
 
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
   .media { position: relative; background: #000; height: 540px; }
   .media iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
   .media.yt iframe, .media.tt iframe { background: #000; }
@@ -135,7 +137,7 @@
 
 <header>
   <div class="bar">
-    <div class="logo">✈️ 여행 <span>숏폼</span> 모아보기<div id="updated" style="font-size:11px;font-weight:400;color:var(--muted)"></div></div>
+    <div class="logo"><i></i><div>여행 숏폼 모아보기<div id="updated" style="font-size:11px;font-weight:400;color:var(--muted)"></div></div></div>
     <input class="search" id="q" placeholder="제목, 여행지, 태그, 메모 검색…">
     <button class="btn" id="btnView" title="목록/카드 보기 전환">▦ 카드</button>
     <button class="btn" id="btnCsv" title="지금 보이는 목록을 엑셀(CSV)로 받기">⬇ 엑셀</button>
@@ -147,7 +149,7 @@
 </header>
 
 <main>
-  <div id="alert" hidden style="background:#3a2a10;border:1px solid #6b4a12;color:#ffd79a;border-radius:12px;padding:12px 16px;margin-bottom:16px;line-height:1.6;font-size:14px"></div>
+  <div id="alert" hidden style="background:#fff8e6;border:1px solid #ffe1a3;color:#8a5a00;border-radius:12px;padding:12px 16px;margin-bottom:16px;line-height:1.6;font-size:14px"></div>
   <div class="grid" id="grid"></div>
   <div class="empty" id="empty" hidden></div>
 </main>
