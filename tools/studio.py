@@ -115,7 +115,7 @@ def media_info(m, author=None):
         'code': sc.group(2), 'kind': 'reel' if is_reel else 'p',
         'type': '릴스' if is_reel else ('캐러셀' if m.get('media_type') == 'CAROUSEL_ALBUM' else '사진'),
         'url': f"https://www.instagram.com/{'reel' if is_reel else 'p'}/{sc.group(2)}/",
-        'caption': (m.get('caption') or '')[:300], 'likes': m.get('like_count'), 'comments': m.get('comments_count'),
+        'caption': (m.get('caption') or '')[:2000], 'likes': m.get('like_count'), 'comments': m.get('comments_count'),
         'date': m.get('timestamp'), 'images': images, 'videos': videos, 'author': author,
     }
 
@@ -306,6 +306,39 @@ def fix(file, engine):
     return {'ok': True, 'result': save_img(dst, out), 'areas': n}
 
 
+# ---------------- 카드뉴스 저장 ----------------
+def safe_name(name):
+    name = re.sub(r'[\\/:*?"<>|\s]+', '_', (name or '').strip())[:40].strip('_')
+    return name or datetime.now().strftime('카드뉴스_%m%d_%H%M')
+
+
+def save_cards(name, pngs):
+    folder = WORK / '카드뉴스' / safe_name(name)
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob('*.png'):
+        old.unlink()
+    for i, data in enumerate(pngs, 1):
+        (folder / f'{i:02d}.png').write_bytes(base64.b64decode(data.split(',', 1)[-1]))
+    if not os.environ.get('NO_BROWSER'):
+        os.startfile(str(folder))
+    return {'ok': True, 'folder': str(folder), 'count': len(pngs)}
+
+
+def project_save(name, data):
+    d = WORK / '프로젝트'
+    d.mkdir(parents=True, exist_ok=True)
+    name = safe_name(name)
+    (d / f'{name}.json').write_text(json.dumps(data, ensure_ascii=False), encoding='utf8')
+    return {'ok': True, 'name': name}
+
+
+def project_load(name):
+    f = WORK / '프로젝트' / f'{safe_name(name)}.json'
+    if not f.exists():
+        raise RuntimeError('저장된 작업을 찾지 못했어요.')
+    return {'ok': True, 'data': json.loads(f.read_text(encoding='utf8'))}
+
+
 # ---------------- 웹 서버 ----------------
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -336,6 +369,10 @@ class H(BaseHTTPRequestHandler):
             f = (WORK / urllib.parse.unquote(path[len('/files/'):])).resolve()
             if WORK.resolve() in f.parents and f.exists():
                 return self.send(200, f.read_bytes(), 'image/jpeg')
+        if path == '/api/projects':
+            d = WORK / '프로젝트'
+            files = sorted(d.glob('*.json'), key=lambda f: f.stat().st_mtime, reverse=True) if d.exists() else []
+            return self.send(200, {'items': [{'name': f.stem, 'date': datetime.fromtimestamp(f.stat().st_mtime).strftime('%m/%d %H:%M')} for f in files]})
         if path == '/api/open-folder':
             WORK.mkdir(parents=True, exist_ok=True)
             os.startfile(str(WORK))
@@ -356,6 +393,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, fetch(req.get('url'), req.get('account'), req.get('permitted')))
             if path == '/api/fix':
                 return self.send(200, fix(req['file'], req.get('engine', 'gpt')))
+            if path == '/api/save-cards':
+                return self.send(200, save_cards(req.get('name', ''), req.get('pngs', [])))
+            if path == '/api/project-save':
+                return self.send(200, project_save(req.get('name', ''), req.get('data')))
+            if path == '/api/project-load':
+                return self.send(200, project_load(req.get('name', '')))
             self.send(404, {'error': '없는 주소'})
         except RuntimeError as e:
             self.send(200, {'error': str(e)})
@@ -379,7 +422,7 @@ def main():
     WORK.mkdir(parents=True, exist_ok=True)
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), H)
     print('━' * 50)
-    print(f' 숙소 작업실 실행 중 → http://localhost:{PORT}')
+    print(f' 숙소 딸깍 실행 중 → http://localhost:{PORT}')
     print(f' 작업 폴더: {WORK}')
     print(' 끝내려면 이 창을 닫으세요.')
     print('━' * 50)
