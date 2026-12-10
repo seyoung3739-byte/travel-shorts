@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>숙소 작업실</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#e4e6eb; --text:#1d2129; --muted:#7a8291; --accent:#ff5a1f; --accent2:#e64a10; --ok:#17a35b; --ig:#d62976; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:"Pretendard","Malgun Gothic",system-ui,sans-serif; font-size:14px; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  header { height:56px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; padding:0 20px; }
+  .logo { font-weight:800; font-size:17px; display:flex; align-items:center; gap:8px; }
+  .logo i { width:18px; height:18px; background:var(--accent); border-radius:4px; display:inline-block; }
+  .sub { color:var(--muted); font-size:12px; }
+  .sp { flex:1; }
+  .btn { background:#fff; border:1px solid var(--line); border-radius:8px; padding:7px 12px; }
+  .btn:hover { border-color:#c9ccd3; }
+  .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:700; }
+  .btn.primary:hover { background:var(--accent2); }
+  .btn.dark { background:#1d2129; color:#fff; border-color:#1d2129; font-weight:700; }
+  .btn.sm { padding:4px 9px; font-size:12px; border-radius:6px; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  main { display:grid; grid-template-columns: 380px 1fr 280px; gap:14px; padding:14px; height:calc(100vh - 56px); }
+  .col { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:auto; padding:16px; }
+  h3 { margin:0 0 10px; font-size:15px; display:flex; align-items:center; gap:8px; }
+  h3 b { width:22px; height:22px; border-radius:6px; background:#1d2129; color:#fff; font-size:12px; display:inline-flex; align-items:center; justify-content:center; }
+  .hint { color:var(--muted); font-size:12px; line-height:1.6; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:4px 10px; font-size:13px; }
+  .chip.on { background:#1d2129; color:#fff; border-color:#1d2129; }
+  .row { display:flex; gap:8px; align-items:center; }
+  input[type=text] { border:1px solid var(--line); border-radius:8px; padding:8px 10px; outline:none; width:100%; }
+  input[type=text]:focus { border-color:var(--accent); }
+  select { border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:#fff; }
+  .results { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+  .res { border:1px solid var(--line); border-radius:10px; padding:8px; display:flex; gap:10px; }
+  .res img, .res .noimg { width:64px; height:80px; object-fit:cover; border-radius:6px; flex:none; background:linear-gradient(135deg,#feda75,#fa7e1e 25%,#d62976 50%,#962fbf 75%,#4f5bd5); }
+  .res .body { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
+  .res .cap { overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.4; }
+  .meta { color:var(--muted); font-size:12px; display:flex; gap:8px; flex-wrap:wrap; }
+  .badge { font-size:11px; font-weight:700; border-radius:5px; padding:1px 6px; background:#f1f2f4; }
+  .badge.릴스 { color:var(--ig); } .badge.캐러셀 { color:#7b3fe4; } .badge.hot { color:#e8590c; }
+  .acts { display:flex; gap:4px; flex-wrap:wrap; }
+  .box { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:14px; }
+  .msg { margin-top:8px; padding:8px 10px; border-radius:8px; font-size:13px; line-height:1.5; display:none; }
+  .msg.show { display:block; }
+  .msg.err { background:#fff1f0; color:#c92a2a; } .msg.info { background:#fff8e6; color:#8a5a00; } .msg.ok { background:#ebfbee; color:#2b8a3e; }
+  label.chk { display:flex; gap:6px; align-items:flex-start; margin-top:8px; font-size:13px; }
+  .post { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
+  .tile { border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#fafbfc; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:2px; background:#eee; }
+  .pair div { position:relative; background:#fff; min-height:120px; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12px; }
+  .pair img { width:100%; display:block; cursor:zoom-in; }
+  .pair span { position:absolute; left:6px; top:6px; background:rgba(0,0,0,.55); color:#fff; font-size:11px; padding:2px 6px; border-radius:4px; }
+  .tile .bar { padding:8px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .spin { width:16px; height:16px; border:2px solid #ddd; border-top-color:var(--accent); border-radius:50%; animation:s 1s linear infinite; display:inline-block; }
+  @keyframes s { to { transform:rotate(360deg) } }
+  .empty { text-align:center; color:var(--muted); padding:80px 20px; line-height:1.8; }
+  .empty .big { font-size:20px; font-weight:800; color:var(--text); margin-bottom:6px; }
+  .stat { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f0f1f3; }
+  .okc { color:var(--ok); font-weight:700; } .noc { color:#c92a2a; font-weight:700; }
+  .permits { max-height:260px; overflow:auto; font-size:12px; }
+  .permits div { padding:4px 0; border-bottom:1px dashed #eee; display:flex; justify-content:space-between; gap:6px; }
+  .zoom { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; z-index:9; cursor:zoom-out; }
+  .zoom img { max-width:95vw; max-height:95vh; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#1d2129; color:#fff; padding:9px 14px; border-radius:8px; opacity:0; transition:.2s; pointer-events:none; }
+  .toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><i></i>숙소 작업실</div>
+  <div class="sub">숙소 찾기 → 링크 넣기 → 글자 지우기</div>
+  <div class="sp"></div>
+  <button class="btn" id="btnFolder">결과 폴더</button>
+  <a class="btn" href="https://seyoung3739-byte.github.io/travel-shorts/" target="_blank" style="text-decoration:none">모아보기 홈페이지 ↗</a>
+</header>
+
+<main>
+  <!-- 1. 숙소 찾기 -->
+  <section class="col">
+    <h3><b>1</b>숙소 찾기</h3>
+    <div class="hint">해시태그의 인기·최신 게시물을 인스타에서 바로 찾아요. (해시태그는 7일에 30개까지)</div>
+    <div class="chips" id="tags"></div>
+    <div class="row">
+      <input type="text" id="tagInput" placeholder="#해시태그 직접 입력">
+      <button class="btn dark" id="btnSearch">찾기</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <select id="sort">
+        <option value="engage">🔥 좋아요+댓글순</option>
+        <option value="likes">♥ 좋아요순</option>
+        <option value="comments">💬 댓글순</option>
+        <option value="new">🕒 최신순</option>
+      </select>
+      <select id="kind"><option value="">전체</option><option>릴스</option><option>캐러셀</option></select>
+      <span class="hint" id="count"></span>
+    </div>
+    <div class="msg" id="searchMsg"></div>
+    <div class="results" id="results"></div>
+  </section>
+
+  <!-- 2. 링크 넣기 + 결과 -->
+  <section class="col">
+    <div class="box">
+      <h3><b>2</b>링크 넣기</h3>
+      <div class="row">
+        <input type="text" id="url" placeholder="https://www.instagram.com/reel/… 또는 /p/… 링크를 붙여넣으세요">
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input type="text" id="account" placeholder="계정 아이디 (예: juyoung.stay) — 인스타에서 열면 맨 위에 보여요" style="flex:1">
+        <a class="btn" id="btnOpen" target="_blank" rel="noopener">인스타에서 열기 ↗</a>
+        <button class="btn primary" id="btnFetch">가져오기</button>
+      </div>
+      <label class="chk" id="permitRow" style="display:none"><input type="checkbox" id="permit">
+        <span><b id="permitName"></b> 계정에 이미지 사용 허락을 받았어요. (계정과 날짜가 기록돼요)</span></label>
+      <div class="msg" id="fetchMsg"></div>
+    </div>
+
+    <div id="work">
+      <div class="empty"><div class="big">링크 하나로 글자 없는 이미지 완성</div>
+        왼쪽에서 숙소를 찾아 <b>가져오기</b>를 누르거나, 위에 링크를 넣으세요.<br>
+        캐러셀은 모든 장, 릴스는 영상에서 6장면을 가져와요.</div>
+    </div>
+  </section>
+
+  <!-- 3. 상태 -->
+  <section class="col">
+    <h3>설정 상태</h3>
+    <div class="stat"><span>인스타 토큰</span><span id="stIg">…</span></div>
+    <div class="stat"><span>GPT (OpenAI) 키</span><span id="stGpt">…</span></div>
+    <button class="btn" id="btnKeys" style="width:100%;margin-top:10px">🔑 키 파일 열기</button>
+    <div class="hint" style="margin-top:6px">메모장이 열리면 = 뒤에 값을 붙여넣고 저장한 뒤 이 화면을 새로고침하세요. 키는 이 PC에만 저장돼요.</div>
+
+    <h3 style="margin-top:20px">글자 지우기 방식</h3>
+    <label class="chk"><input type="radio" name="engine" value="gpt" checked> <span><b>GPT</b> — 글자 자리만 GPT로 채워요 (유료)</span></label>
+    <label class="chk"><input type="radio" name="engine" value="local"> <span><b>내 PC AI</b> — 무료, 조금 느려요</span></label>
+    <div class="hint" style="margin-top:6px">어느 방식이든 글자가 없는 부분은 원본 픽셀 그대로 둬요.</div>
+
+    <h3 style="margin-top:20px">허락받은 계정 <span class="hint" id="permitCount"></span></h3>
+    <div class="permits" id="permits"></div>
+  </section>
+</main>
+
+<div class="zoom" id="zoom"><img></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t.h); t.h = setTimeout(() => t.classList.remove('show'), 1800); };
+const msg = (el, text, kind = 'info') => { el.className = 'msg ' + (text ? 'show ' + kind : ''); el.innerHTML = text || ''; };
+const api = async (path, body) => {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  return r.json();
+};
+let results = [], activeTag = null, state = {};
+
+async function loadState() {
+  state = await api('/api/state');
+  $('#stIg').innerHTML = state.hasIg ? '<span class="okc">연결됨</span>' : '<span class="noc">없음</span>';
+  $('#stGpt').innerHTML = state.hasGpt ? '<span class="okc">연결됨</span>' : '<span class="noc">없음</span>';
+  $('#tags').innerHTML = state.hashtags.map(t => `<button class="chip ${t === activeTag ? 'on' : ''}" data-tag="${esc(t)}">#${esc(t)}</button>`).join('');
+  $('#permitCount').textContent = state.permits.length + '개';
+  $('#permits').innerHTML = state.permits.map(p => `<div><span>@${esc(p.account)}</span><span class="hint">${esc(p.date)}</span></div>`).join('');
+}
+
+/* ---------- 1. 숙소 찾기 ---------- */
+async function search(tag) {
+  tag = tag.replace(/^#/, '').trim();
+  if (!tag) return;
+  activeTag = tag;
+  document.querySelectorAll('#tags .chip').forEach(c => c.classList.toggle('on', c.dataset.tag === tag));
+  msg($('#searchMsg'), `<span class="spin"></span> #${esc(tag)} 찾는 중…`);
+  $('#results').innerHTML = '';
+  const r = await api('/api/search', { tag });
+  if (r.error) return msg($('#searchMsg'), esc(r.error), 'err');
+  msg($('#searchMsg'), '');
+  results = r.items;
+  renderResults();
+}
+function renderResults() {
+  const s = $('#sort').value, k = $('#kind').value;
+  const score = { engage: i => (i.likes ?? 0) + (i.comments ?? 0) * 3, likes: i => i.likes ?? -1, comments: i => i.comments ?? -1, new: i => Date.parse(i.date) || 0 }[s];
+  const list = results.filter(i => !k || i.type === k).sort((a, b) => score(b) - score(a));
+  $('#count').textContent = results.length ? `${list.length}개` : '';
+  $('#results').innerHTML = list.map(i => {
+    const d = new Date(i.date);
+    const th = i.images?.[0];
+    return `<div class="res">
+      ${th ? `<img src="${esc(th)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.outerHTML='<div class=noimg></div>'">` : '<div class="noimg"></div>'}
+      <div class="body">
+        <div class="meta"><span class="badge ${i.type}">${i.type}</span>${i.popular ? '<span class="badge hot">🔥 인기</span>' : ''}
+          <span>♥ ${(i.likes ?? 0).toLocaleString()}</span><span>💬 ${(i.comments ?? 0).toLocaleString()}</span><span>${d.getMonth() + 1}/${d.getDate()}</span></div>
+        <div class="cap">${esc(i.caption || '(글 없음)')}</div>
+        <div class="acts">
+          <a class="btn sm" href="${esc(i.url)}" target="_blank" rel="noopener">인스타 연결 ↗</a>
+          <button class="btn sm" data-copy="${esc(i.url)}">링크 복사</button>
+          <button class="btn sm primary" data-use="${esc(i.url)}">링크 넣기 →</button>
+        </div>
+      </div></div>`;
+  }).join('') || (results.length ? '<div class="hint">조건에 맞는 게시물이 없어요.</div>' : '');
+}
+$('#tags').addEventListener('click', e => { const b = e.target.closest('[data-tag]'); if (b) search(b.dataset.tag); });
+$('#btnSearch').addEventListener('click', () => search($('#tagInput').value));
+$('#tagInput').addEventListener('keydown', e => { if (e.key === 'Enter') search(e.target.value); });
+$('#sort').addEventListener('change', renderResults);
+$('#kind').addEventListener('change', renderResults);
+$('#results').addEventListener('click', e => {
+  const c = e.target.closest('[data-copy]');
+  if (c) { navigator.clipboard.writeText(c.dataset.copy); toast('링크를 복사했어요'); }
+  const u = e.target.closest('[data-use]');
+  if (u) { setUrl(u.dataset.use); $('#account').focus(); toast('링크를 넣었어요. 인스타에서 계정 아이디를 확인해 적어주세요.'); }
+});
+
+/* ---------- 2. 링크 넣기 ---------- */
+function setUrl(u) { $('#url').value = u; updateOpen(); }
+function updateOpen() { const u = $('#url').value.trim(); $('#btnOpen').href = u || 'https://www.instagram.com/'; }
+$('#url').addEventListener('input', updateOpen);
+$('#account').addEventListener('input', () => { $('#permitRow').style.display = 'none'; $('#permit').checked = false; });
+
+async function doFetch() {
+  const url = $('#url').value.trim(), account = $('#account').value.trim().replace(/^@/, '');
+  if (!url) return msg($('#fetchMsg'), '링크를 넣어주세요.', 'err');
+  msg($('#fetchMsg'), '<span class="spin"></span> 가져오는 중… (릴스는 영상을 받아 장면을 캡처해서 조금 걸려요)');
+  $('#btnFetch').disabled = true;
+  const r = await api('/api/fetch', { url, account, permitted: $('#permit').checked });
+  $('#btnFetch').disabled = false;
+  if (r.error) return msg($('#fetchMsg'), esc(r.error), 'err');
+  if (r.need === 'account') { $('#account').focus(); return msg($('#fetchMsg'), esc(r.message), 'info'); }
+  if (r.need === 'permit') {
+    $('#permitName').textContent = '@' + r.account;
+    $('#permitRow').style.display = 'flex';
+    return msg($('#fetchMsg'), esc(r.message), 'info');
+  }
+  msg($('#fetchMsg'), `✓ ${esc(r.post.author)} · ${r.post.type} · ${r.files.length}장 가져왔어요.`, 'ok');
+  $('#permitRow').style.display = 'none';
+  renderWork(r.post, r.files);
+  loadState();
+}
+$('#btnFetch').addEventListener('click', doFetch);
+$('#url').addEventListener('keydown', e => { if (e.key === 'Enter') doFetch(); });
+
+function renderWork(post, files) {
+  $('#work').innerHTML = `
+    <div class="post">
+      <span class="badge ${post.type}">${post.type}</span><b>${esc(post.author)}</b>
+      <span class="hint">♥ ${(post.likes ?? 0).toLocaleString()} · 💬 ${(post.comments ?? 0).toLocaleString()}</span>
+      <a class="hint" href="${esc(post.url)}" target="_blank">출처: ${esc(post.url)}</a>
+      <span class="sp"></span>
+      <button class="btn primary" id="btnAll">전체 글자 지우기</button>
+    </div>
+    <div class="tiles">${files.map((f, i) => `
+      <div class="tile" data-file="${esc(f)}">
+        <div class="pair"><div><span>원본</span><img src="${esc(f)}"></div><div class="out">아직 처리 전</div></div>
+        <div class="bar"><button class="btn sm primary" data-fix>글자 지우기</button><span class="hint st"></span><span class="sp"></span><a class="btn sm dl" style="display:none" download>저장</a></div>
+      </div>`).join('')}</div>`;
+}
+function engine() { return document.querySelector('input[name=engine]:checked').value; }
+async function fixTile(tile) {
+  const out = tile.querySelector('.out'), st = tile.querySelector('.st'), btn = tile.querySelector('[data-fix]');
+  btn.disabled = true; st.innerHTML = '<span class="spin"></span> 처리 중…'; const t = Date.now();
+  const r = await api('/api/fix', { file: tile.dataset.file, engine: engine() });
+  btn.disabled = false;
+  if (r.error) { st.textContent = ''; out.innerHTML = `<div class="msg show err" style="margin:8px">${esc(r.error)}</div>`; return; }
+  out.innerHTML = `<span>결과</span><img src="${esc(r.result)}?t=${Date.now()}">`;
+  st.textContent = r.areas ? `글자 ${r.areas}곳 · ${((Date.now() - t) / 1000).toFixed(0)}초` : '글자 없음 (원본 그대로)';
+  const dl = tile.querySelector('.dl'); dl.href = r.result; dl.style.display = '';
+}
+$('#work').addEventListener('click', async e => {
+  const f = e.target.closest('[data-fix]');
+  if (f) fixTile(f.closest('.tile'));
+  if (e.target.id === 'btnAll') {
+    e.target.disabled = true;
+    for (const tile of document.querySelectorAll('.tile')) await fixTile(tile);
+    e.target.disabled = false; toast('전체 처리를 마쳤어요');
+  }
+  if (e.target.tagName === 'IMG') { $('#zoom img').src = e.target.src; $('#zoom').style.display = 'flex'; }
+});
+$('#zoom').addEventListener('click', () => $('#zoom').style.display = 'none');
+
+/* ---------- 기타 ---------- */
+$('#btnFolder').addEventListener('click', () => api('/api/open-folder'));
+$('#btnKeys').addEventListener('click', () => api('/api/open-keys'));
+window.addEventListener('focus', loadState);
+loadState();
+updateOpen();
+</script>
+</body>
+</html>

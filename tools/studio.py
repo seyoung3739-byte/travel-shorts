@@ -1,0 +1,392 @@
+"""
+숙소 작업실 — 내 PC에서 실행하는 작업 도구 (http://localhost:8790)
+
+  1. 숙소 찾기: 인스타 해시태그 인기/최신 게시물 검색 (좋아요·댓글 순 정렬)
+  2. 링크 넣기 → 가져오기: 캐러셀 모든 장 / 릴스 영상 장면 캡처
+     처음 보는 계정은 '사용 허락 받음' 체크가 있어야 가져온다 (허락기록.json 에 기록)
+  3. 글자 지우기: 글자 위치만 마스크로 GPT 이미지 편집에 넘기고,
+     결과는 글자 자리만 원본에 합성한다 (나머지 픽셀은 원본 그대로)
+
+키는 %LOCALAPPDATA%\\travel-shorts\\keys.env 에만 저장한다 (GitHub/OneDrive 에 올라가지 않음).
+"""
+import base64
+import io
+import json
+import os
+import re
+import sys
+import tempfile
+import threading
+import time
+import traceback
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import remove_text as rt  # noqa: E402
+
+ROOT = rt.ROOT
+HOME = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'travel-shorts'
+KEYS = HOME / 'keys.env'
+WORK = ROOT / '작업실'
+PERMIT = WORK / '허락기록.json'
+GRAPH = 'https://graph.facebook.com/v21.0'
+PORT = 8790
+SHORT = re.compile(r'instagram\.com/(?:[\w.]+/)?(p|reel|reels|tv)/([\w-]+)')
+
+
+# ---------------- 설정 / 키 ----------------
+def keys():
+    out = {}
+    if KEYS.exists():
+        for line in KEYS.read_text(encoding='utf8').splitlines():
+            if '=' in line and not line.strip().startswith('#'):
+                k, v = line.split('=', 1)
+                out[k.strip()] = v.strip().strip('"')
+    return out
+
+
+def config():
+    return json.loads((ROOT / 'config.json').read_text(encoding='utf8'))
+
+
+def permits():
+    if PERMIT.exists():
+        return json.loads(PERMIT.read_text(encoding='utf8'))
+    # 처음엔 config.json 의 허락 계정으로 시작
+    return {a.lower(): {'account': a, 'date': '기존 등록', 'note': 'config.json'} for a in config().get('textRemovalAccounts', [])}
+
+
+def save_permits(p):
+    WORK.mkdir(parents=True, exist_ok=True)
+    PERMIT.write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding='utf8')
+
+
+# ---------------- 인스타 ----------------
+def ig_get(path, params):
+    k = keys()
+    if not k.get('IG_ACCESS_TOKEN') or not k.get('IG_USER_ID'):
+        raise RuntimeError('인스타 토큰이 없어요. keys.env 에 IG_USER_ID 와 IG_ACCESS_TOKEN 을 넣어주세요.')
+    q = urllib.parse.urlencode({**params, 'access_token': k['IG_ACCESS_TOKEN']})
+    try:
+        with urllib.request.urlopen(f'{GRAPH}/{path}?{q}', timeout=40) as r:
+            return json.loads(r.read().decode('utf8'))
+    except urllib.error.HTTPError as e:
+        try:
+            err = json.loads(e.read().decode('utf8')).get('error', {})
+        except Exception:
+            err = {}
+        msg = err.get('message', str(e))
+        if err.get('code') == 190:
+            msg = '인스타 토큰이 만료됐어요. 새 토큰을 받아 keys.env 와 GitHub 을 바꿔주세요.'
+        elif err.get('code') in (4, 17, 32, 613):
+            msg = '인스타 요청 한도에 걸렸어요. 1시간쯤 뒤에 다시 해주세요.'
+        raise RuntimeError(msg) from None
+
+
+SEARCH_CACHE = {}   # shortcode → 게시물 정보 (검색 결과에서 이미지 주소 재사용)
+HASHTAG_IDS = {}
+
+
+def media_info(m, author=None):
+    sc = SHORT.search(m.get('permalink', ''))
+    if not sc:
+        return None
+    children = (m.get('children') or {}).get('data') or []
+    images = [c.get('media_url') for c in children if c.get('media_type') != 'VIDEO' and c.get('media_url')]
+    videos = [c.get('media_url') for c in children if c.get('media_type') == 'VIDEO' and c.get('media_url')]
+    if not children:
+        if m.get('media_type') == 'VIDEO':
+            if m.get('media_url'):
+                videos.append(m['media_url'])
+            if m.get('thumbnail_url'):
+                images.append(m['thumbnail_url'])
+        elif m.get('media_url'):
+            images.append(m['media_url'])
+    is_reel = m.get('media_product_type') == 'REELS' or sc.group(1) != 'p'
+    return {
+        'code': sc.group(2), 'kind': 'reel' if is_reel else 'p',
+        'type': '릴스' if is_reel else ('캐러셀' if m.get('media_type') == 'CAROUSEL_ALBUM' else '사진'),
+        'url': f"https://www.instagram.com/{'reel' if is_reel else 'p'}/{sc.group(2)}/",
+        'caption': (m.get('caption') or '')[:300], 'likes': m.get('like_count'), 'comments': m.get('comments_count'),
+        'date': m.get('timestamp'), 'images': images, 'videos': videos, 'author': author,
+    }
+
+
+def search(tag):
+    tag = tag.strip().lstrip('#')
+    uid = keys().get('IG_USER_ID')
+    if tag not in HASHTAG_IDS:
+        r = ig_get('ig_hashtag_search', {'user_id': uid, 'q': tag})
+        if not r.get('data'):
+            raise RuntimeError(f'#{tag} 해시태그를 찾지 못했어요.')
+        HASHTAG_IDS[tag] = r['data'][0]['id']
+    fields = 'id,media_type,media_product_type,permalink,caption,timestamp,like_count,comments_count,media_url,children{media_type,media_url}'
+    out, seen = [], set()
+    for edge in ('top_media', 'recent_media'):
+        data = None
+        for limit in (50, 25, 10):
+            try:
+                data = ig_get(f'{HASHTAG_IDS[tag]}/{edge}', {'user_id': uid, 'fields': fields, 'limit': limit}).get('data', [])
+                break
+            except RuntimeError as e:
+                if limit == 10 or 'reduce' not in str(e):
+                    raise
+        for m in data or []:
+            info = media_info(m)
+            if not info or info['code'] in seen or info['type'] == '사진':
+                continue
+            seen.add(info['code'])
+            info['popular'] = edge == 'top_media'
+            SEARCH_CACHE[info['code']] = info
+            out.append(info)
+    return out
+
+
+def find_in_account(username, code):
+    """business_discovery 로 해당 계정의 최근 게시물에서 shortcode 를 찾는다 (최대 100개)."""
+    uid = keys().get('IG_USER_ID')
+    fields = 'id,media_type,media_product_type,permalink,caption,timestamp,like_count,comments_count,media_url,thumbnail_url,children{media_type,media_url,thumbnail_url}'
+    after = None
+    for _ in range(4):
+        page = f'.after({after})' if after else ''
+        r = ig_get(uid, {'fields': f'business_discovery.username({username}){{username,media{page}.limit(25){{{fields}}}}}'})
+        media = r.get('business_discovery', {}).get('media', {})
+        for m in media.get('data', []):
+            if code in (m.get('permalink') or ''):
+                return media_info(m, '@' + username)
+        after = media.get('paging', {}).get('cursors', {}).get('after')
+        if not after:
+            break
+    return None
+
+
+# ---------------- 이미지 ----------------
+def download_bytes(url):
+    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
+
+def video_frames(url, n=6):
+    """릴스 영상을 받아 고르게 n 장면을 캡처."""
+    with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as f:
+        f.write(download_bytes(url))
+        path = f.name
+    try:
+        cap = cv2.VideoCapture(path)
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
+        frames = []
+        for i in range(n):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * (i + 0.5) / n))
+            ok, fr = cap.read()
+            if ok:
+                frames.append(fr)
+        cap.release()
+        return frames
+    finally:
+        os.unlink(path)
+
+
+def save_img(path, img):
+    rt.imwrite(path, img)
+    return '/files/' + path.relative_to(WORK).as_posix()
+
+
+def gpt_edit(img, mask):
+    """글자 자리(mask)만 GPT 로 지우고, 그 자리만 원본에 합성."""
+    k = keys()
+    api_key = k.get('OPENAI_API_KEY')
+    if not api_key:
+        raise RuntimeError('OpenAI 키가 없어요. keys.env 에 OPENAI_API_KEY 를 넣어주세요.')
+    model = k.get('OPENAI_IMAGE_MODEL', 'gpt-image-1')
+    h, w = img.shape[:2]
+    # OpenAI 마스크: 투명한 곳이 수정 대상
+    rgba = np.dstack([cv2.cvtColor(img, cv2.COLOR_BGR2RGB), np.full((h, w), 255, np.uint8)])
+    m = rgba.copy()
+    m[..., 3] = np.where(mask > 0, 0, 255).astype(np.uint8)
+    png = lambda a: cv2.imencode('.png', cv2.cvtColor(a, cv2.COLOR_RGBA2BGRA))[1].tobytes()
+    prompt = ('Remove every piece of overlaid text, captions, subtitles, watermarks and logos in the masked areas. '
+              'Fill them with the natural background so it looks like the original photo without any text. '
+              'Do not change anything else: same composition, colors, lighting, objects and details.')
+    fields = {'model': model, 'prompt': prompt, 'n': '1', 'size': 'auto'}
+    if model.startswith('gpt-image-1'):
+        fields['input_fidelity'] = 'high'
+    boundary = uuid.uuid4().hex
+    body = io.BytesIO()
+    for name, val in fields.items():
+        body.write(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{val}\r\n'.encode())
+    for name, data in (('image', png(rgba)), ('mask', png(m))):
+        body.write(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{name}.png"\r\nContent-Type: image/png\r\n\r\n'.encode())
+        body.write(data)
+        body.write(b'\r\n')
+    body.write(f'--{boundary}--\r\n'.encode())
+    req = urllib.request.Request('https://api.openai.com/v1/images/edits', data=body.getvalue(), method='POST',
+                                 headers={'Authorization': f'Bearer {api_key}', 'Content-Type': f'multipart/form-data; boundary={boundary}'})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            res = json.loads(r.read().decode('utf8'))
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read().decode('utf8')).get('error', {}).get('message', str(e))
+        except Exception:
+            msg = str(e)
+        raise RuntimeError(f'GPT 오류: {msg}') from None
+    out = cv2.imdecode(np.frombuffer(base64.b64decode(res['data'][0]['b64_json']), np.uint8), cv2.IMREAD_COLOR)
+    out = cv2.resize(out, (w, h), interpolation=cv2.INTER_CUBIC)
+    soft = cv2.GaussianBlur(mask, (0, 0), 1.5).astype(np.float32)[..., None] / 255.0
+    soft = np.maximum(soft, (mask > 0).astype(np.float32)[..., None])
+    return (img.astype(np.float32) * (1 - soft) + out.astype(np.float32) * soft).astype(np.uint8)
+
+
+# ---------------- 작업 ----------------
+JOBS = {}  # 이미지 경로 → 결과
+
+
+def fetch(url, account, permitted):
+    sc = SHORT.search(url or '')
+    if not sc:
+        raise RuntimeError('인스타 게시물/릴스 링크가 아니에요. (instagram.com/p/… 또는 /reel/…)')
+    code = sc.group(2)
+    account = (account or '').strip().lstrip('@').lower()
+    info = SEARCH_CACHE.get(code)
+    if not account:
+        return {'need': 'account', 'code': code, 'message': '이 게시물의 계정 아이디를 알려주세요. (인스타에서 열면 맨 위에 보여요)'}
+    p = permits()
+    if account not in p:
+        if not permitted:
+            return {'need': 'permit', 'code': code, 'account': account,
+                    'message': f'@{account} 은(는) 처음 보는 계정이에요. 사용 허락을 받았다면 체크해 주세요.'}
+        p[account] = {'account': account, 'date': datetime.now().strftime('%Y-%m-%d %H:%M'), 'note': f'작업실에서 체크 ({url})'}
+        save_permits(p)
+    if not info or not (info['images'] or info['videos']):
+        info = find_in_account(account, code)
+        if not info:
+            raise RuntimeError(f'@{account} 의 최근 게시물 100개 안에서 이 링크를 찾지 못했어요. '
+                               '계정 아이디가 맞는지 확인해 주세요. 개인 계정이면 API 로 가져올 수 없어서 캡처자동보정을 써주세요.')
+    info['author'] = '@' + account
+    folder = WORK / '가져온것' / account / code
+    imgs = []
+    for i, u in enumerate(info['images'], 1):
+        img = cv2.imdecode(np.frombuffer(download_bytes(u), np.uint8), cv2.IMREAD_COLOR)
+        if img is not None:
+            imgs.append(save_img(folder / f'{i:02d}.jpg', img))
+    for vi, v in enumerate(info['videos'], 1):
+        try:
+            for fi, fr in enumerate(video_frames(v), 1):
+                imgs.append(save_img(folder / f'영상{vi}_장면{fi}.jpg', fr))
+        except Exception as e:
+            print('영상 캡처 실패:', e)
+    if not imgs:
+        raise RuntimeError('이미지를 받지 못했어요. 저작권 음원 릴스 등은 인스타가 파일을 주지 않아요. 캡처자동보정을 써주세요.')
+    return {'ok': True, 'post': {**info, 'images': None, 'videos': None}, 'files': imgs}
+
+
+def fix(file, engine):
+    src = WORK / urllib.parse.unquote(file.replace('/files/', '', 1))
+    img = rt.imread(src)
+    if img is None:
+        raise RuntimeError('이미지를 열 수 없어요.')
+    mask = rt.text_mask(img)
+    if mask is None:
+        out, n = img.copy(), 0
+    elif engine == 'local':
+        out, n = rt.remove_text(img)
+    else:
+        out, n = gpt_edit(img, mask), int(cv2.connectedComponents(mask)[0] - 1)
+    rel = src.relative_to(WORK / '가져온것')
+    dst = WORK / '결과' / rel.parent / f'{rel.stem}_{engine}.jpg'
+    return {'ok': True, 'result': save_img(dst, out), 'areas': n}
+
+
+# ---------------- 웹 서버 ----------------
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, body, ctype='application/json; charset=utf-8'):
+        data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode('utf8')
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path = urllib.parse.urlparse(self.path).path
+        if path in ('/', '/index.html'):
+            return self.send(200, (Path(__file__).parent / 'studio.html').read_bytes(), 'text/html; charset=utf-8')
+        if path == '/api/state':
+            k = keys()
+            return self.send(200, {
+                'hashtags': config().get('instagramHashtags', []),
+                'hasIg': bool(k.get('IG_ACCESS_TOKEN')), 'hasGpt': bool(k.get('OPENAI_API_KEY')),
+                'permits': sorted(permits().values(), key=lambda x: x['account']),
+                'workDir': str(WORK), 'keysFile': str(KEYS),
+            })
+        if path.startswith('/files/'):
+            f = (WORK / urllib.parse.unquote(path[len('/files/'):])).resolve()
+            if WORK.resolve() in f.parents and f.exists():
+                return self.send(200, f.read_bytes(), 'image/jpeg')
+        if path == '/api/open-folder':
+            WORK.mkdir(parents=True, exist_ok=True)
+            os.startfile(str(WORK))
+            return self.send(200, {'ok': True})
+        if path == '/api/open-keys':
+            open_keys_file()
+            return self.send(200, {'ok': True})
+        self.send(404, {'error': '없는 주소'})
+
+    def do_POST(self):
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+            req = json.loads(self.rfile.read(n) or b'{}')
+            path = urllib.parse.urlparse(self.path).path
+            if path == '/api/search':
+                return self.send(200, {'ok': True, 'items': search(req.get('tag', ''))})
+            if path == '/api/fetch':
+                return self.send(200, fetch(req.get('url'), req.get('account'), req.get('permitted')))
+            if path == '/api/fix':
+                return self.send(200, fix(req['file'], req.get('engine', 'gpt')))
+            self.send(404, {'error': '없는 주소'})
+        except RuntimeError as e:
+            self.send(200, {'error': str(e)})
+        except Exception as e:
+            traceback.print_exc()
+            self.send(200, {'error': f'처리 중 오류: {e}'})
+
+
+def open_keys_file():
+    HOME.mkdir(parents=True, exist_ok=True)
+    if not KEYS.exists():
+        KEYS.write_text(
+            '# 숙소 작업실 키 파일 (이 PC 에만 저장돼요. 다른 사람에게 보여주지 마세요)\n'
+            '# = 뒤에 값을 붙여넣고 저장(Ctrl+S)한 뒤, 작업실을 새로고침하세요.\n\n'
+            'IG_USER_ID=\nIG_ACCESS_TOKEN=\nOPENAI_API_KEY=\n'
+            '# GPT 이미지 모델 (기본 gpt-image-1)\nOPENAI_IMAGE_MODEL=gpt-image-1\n', encoding='utf8')
+    os.startfile(str(KEYS)) if hasattr(os, 'startfile') else None
+
+
+def main():
+    WORK.mkdir(parents=True, exist_ok=True)
+    srv = ThreadingHTTPServer(('127.0.0.1', PORT), H)
+    print('━' * 50)
+    print(f' 숙소 작업실 실행 중 → http://localhost:{PORT}')
+    print(f' 작업 폴더: {WORK}')
+    print(' 끝내려면 이 창을 닫으세요.')
+    print('━' * 50)
+    if not os.environ.get('NO_BROWSER'):
+        threading.Timer(1.0, lambda: os.startfile(f'http://localhost:{PORT}')).start()
+    srv.serve_forever()
+
+
+if __name__ == '__main__':
+    main()
