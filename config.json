@@ -1,11 +1,21 @@
 {
-  "instagramHashtags": ["감성숙소", "겨울여행", "키즈펜션", "독채풀빌라"],
-  "instagramAccounts": [],
+  "instagramHashtags": ["감성숙소", "이색숙소", "풀빌라", "겨울여행", "여행", "리조트", "호텔", "키즈풀빌라"],
+  "instagramAccounts": [
+    "ohayo.to_travel",
+    "lulu__mignon",
+    "gogo.nayoung",
+    "heo.jinny.gogo",
+    "juyoung.stay",
+    "roomfinder.kr",
+    "oneul.sookso"
+  ],
   "youtubeQueries": [
     { "q": "감성숙소 #shorts", "type": "여행쇼츠", "tag": "감성숙소" },
+    { "q": "이색숙소 #shorts", "type": "여행쇼츠", "tag": "이색숙소" },
+    { "q": "풀빌라 #shorts", "type": "여행쇼츠", "tag": "풀빌라" },
+    { "q": "키즈풀빌라 #shorts", "type": "여행쇼츠", "tag": "키즈풀빌라" },
     { "q": "겨울여행 #shorts", "type": "여행쇼츠", "tag": "겨울여행" },
-    { "q": "키즈펜션 #shorts", "type": "여행쇼츠", "tag": "키즈펜션" },
-    { "q": "독채풀빌라 #shorts", "type": "여행쇼츠", "tag": "독채풀빌라" },
+    { "q": "리조트 호텔 추천 #shorts", "type": "여행쇼츠", "tag": "리조트" },
     { "q": "여행 뉴스 #shorts", "type": "뉴스쇼츠", "tag": "여행뉴스" },
     { "q": "숙박 펜션 뉴스 #shorts", "type": "뉴스쇼츠", "tag": "숙박뉴스" }
   ],
