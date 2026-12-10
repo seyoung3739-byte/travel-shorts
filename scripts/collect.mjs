@@ -103,7 +103,16 @@ async function collectInstagram() {
 
       for (const edge of ['top_media', 'recent_media']) {
         try {
-          const j = await getJson(`${GRAPH}/${hid}/${edge}?${new URLSearchParams({ user_id: IG_USER_ID, fields, limit: '50', access_token: IG_ACCESS_TOKEN })}`);
+          // 데이터가 많다고 거절되면(code 1) 개수를 줄여 다시 요청
+          let j;
+          for (const limit of ['50', '25', '10']) {
+            try {
+              j = await getJson(`${GRAPH}/${hid}/${edge}?${new URLSearchParams({ user_id: IG_USER_ID, fields, limit, access_token: IG_ACCESS_TOKEN })}`);
+              break;
+            } catch (e) {
+              if (limit === '10' || !/\(code 1\)|reduce the amount/i.test(e.message)) throw e;
+            }
+          }
           for (const m of j.data || []) {
             const it = igItem(m, [tag], { popular: edge === 'top_media' });
             if (it) out.push(it);
