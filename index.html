@@ -324,7 +324,12 @@ function filtered() {
     (state.src === '전체' || (state.src === '자동' ? isAuto(it) : !isAuto(it))) &&
     (!q || [it.title, it.region, it.memo, it.author, ...(it.tags || [])].join(' ').toLowerCase().includes(q))
   );
-  list.sort((a, b) => state.sort === 'new' ? ts(b) - ts(a) : ts(a) - ts(b));
+  const score = {
+    likes: it => it.likes ?? -1,
+    comments: it => it.comments ?? -1,
+    engage: it => (it.likes ?? 0) + (it.comments ?? 0) * 3,
+  }[state.sort];
+  list.sort((a, b) => score ? score(b) - score(a) || ts(b) - ts(a) : state.sort === 'new' ? ts(b) - ts(a) : ts(a) - ts(b));
   return list;
 }
 
@@ -345,7 +350,8 @@ function renderFilters() {
   if (regions.length) {
     h += `<select class="chip" id="selRegion"><option value="전체">📍 여행지 전체</option>${regions.map(r => `<option ${state.region === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`;
   }
-  h += `<select class="chip" id="selSort"><option value="new" ${state.sort === 'new' ? 'selected' : ''}>최신순</option><option value="old" ${state.sort === 'old' ? 'selected' : ''}>오래된순</option></select>`;
+  h += `<select class="chip" id="selSort">${[['new', '최신순'], ['likes', '♥ 좋아요순'], ['comments', '💬 댓글순'], ['engage', '🔥 좋아요+댓글순'], ['old', '오래된순']]
+    .map(([v, l]) => `<option value="${v}" ${state.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   if (tags.length) {
     h += `<span class="sep"></span>` + tags.slice(0, 14).map(t =>
       `<button class="chip ${state.tag === t ? 'on' : ''}" data-tagchip="${esc(t)}">#${esc(t)}<span class="n">${tagCount[t]}</span></button>`).join('');
@@ -387,6 +393,7 @@ function row(it) {
         ${it.popular ? `<span class="badge" style="color:var(--star)">🔥 인기</span>` : ''}
         ${it.author ? `<span>${esc(it.author)}</span>` : ''}
         ${it.likes != null ? `<span>♥ ${Number(it.likes).toLocaleString()}</span>` : ''}
+        ${it.comments != null ? `<span>💬 ${Number(it.comments).toLocaleString()}</span>` : ''}
         <span>${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}</span>
         ${(it.tags || []).map(t => `<span class="tag" data-tag="${esc(t)}">#${esc(t)}</span>`).join('')}
       </div>
