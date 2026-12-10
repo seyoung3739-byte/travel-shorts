@@ -148,6 +148,11 @@
   .toast.show { opacity:1; }
   .spin { width:13px; height:13px; border:2px solid rgba(0,0,0,.15); border-top-color:var(--accent); border-radius:50%; animation:s 1s linear infinite; display:inline-block; vertical-align:-2px; }
   @keyframes s { to { transform:rotate(360deg) } }
+  .vidbox { margin-top:8px; border:1.5px dashed #f5a07a; background:#fff7f2; border-radius:9px; padding:10px; display:none; }
+  .vidbox.show { display:block; }
+  .vidbox b { font-size:12px; } .vidbox p { margin:4px 0 8px; color:#7c4a2d; font-size:11px; line-height:1.6; }
+  body.drag::after { content:'여기에 놓으면 영상은 장면 7장으로, 사진은 그대로 들어가요'; position:fixed; inset:12px; border:3px dashed var(--accent); border-radius:16px;
+    background:rgba(255,90,31,.08); display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:800; color:var(--accent2); z-index:50; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -178,6 +183,9 @@
           </div>
           <label class="chk" id="permitRow" style="display:none"><input type="checkbox" id="permit"><span><b id="permitName"></b> 계정에 사용 허락을 받았어요 <span class="hint">(계정·날짜 기록)</span> → 다시 <b>가져오기</b></span></label>
           <div class="msg" id="fetchMsg"></div>
+          <div class="vidbox" id="vidBox"><b>🎬 영상 파일을 넣어주세요</b>
+            <p>이 릴스는 인스타가 영상 파일을 주지 않아요 (음원 저작권 릴스 등). 릴스를 <b>화면 녹화</b>(윈도우키+Alt+R 또는 캡처 도구 → 녹화)하거나 휴대폰에서 저장한 영상을 넣으면 <b>장면 7장</b>을 캡처해요.</p>
+            <button class="bbtn" data-vid style="width:100%">영상 파일 고르기 (또는 끌어다 놓기)</button></div>
           <div class="note">릴스: 영상 장면을 캡처해 <b>작업실\가져온것</b> 폴더에 저장해요 (직접 가공용)</div>
           <div class="note">캐러셀: 모든 장을 원본 화질로 가져와요. 처음 보는 계정은 <b>사용 허락 체크</b> 후 가져와요.</div>
           <div class="note">숙소 고르기: <span class="pill" data-goto="find">🔎 숙소 모음</span> 탭에서 해시태그를 누르면 좋아요·댓글순으로 모아줘요 → <b>[링크 넣기]</b></div>
@@ -280,8 +288,9 @@
       <div class="frow"><span class="lab">세로 위치</span><input type="range" id="fY" min="0" max="100" value="50"></div>
       <div class="hint" style="font-size:10.5px;margin:2px 0 8px">위 사진을 누르면 이 카드에 들어가요 · 이미지 복사 후 Ctrl+V 로 붙여넣기도 돼요</div>
       <div class="row"><input class="field" id="imgQuery" placeholder="이미지 검색어"><button class="sbtn" id="btnImgSearch">검색</button></div>
-      <div class="row" style="margin-top:6px"><button class="sbtn" id="btnMyPhoto">내 사진 불러오기</button><input class="field" id="imgUrl" placeholder="이미지 주소 붙여넣기"></div>
+      <div class="row" style="margin-top:6px"><button class="sbtn" id="btnMyPhoto">내 사진 불러오기</button><button class="sbtn" data-vid>영상 넣기</button><input class="field" id="imgUrl" placeholder="이미지 주소 붙여넣기"></div>
       <input type="file" id="fileIn" accept="image/*" multiple hidden>
+      <input type="file" id="vidIn" accept="video/*" hidden>
     </div>
   </section>
 </main>
@@ -419,7 +428,7 @@ $('#results').onclick = e => {
 /* ===== 가져오기 ===== */
 function updateOpen() { $('#openIg').href = ($('#url').value.trim().split(/\s+/)[0]) || 'https://www.instagram.com/'; }
 let lastAccount = '';
-function resetFetch() { updateOpen(); lastAccount = ''; $('#permitRow').style.display = 'none'; $('#permit').checked = false; }
+function resetFetch() { updateOpen(); lastAccount = ''; $('#vidBox').classList.remove('show'); $('#permitRow').style.display = 'none'; $('#permit').checked = false; }
 $('#url').oninput = resetFetch;
 $('#url').onkeydown = e => { if (e.key === 'Enter') doFetch(); };
 $('#btnFetch').onclick = () => doFetch();
@@ -447,6 +456,9 @@ async function doFetch() {
   msg($('#fetchMsg'), `✅ ${esc(r.post.author)} · ${r.post.type} · ${r.files.length}장을 가져왔어요. 표지 문구와 캡션은 꼭 한 번 확인해 주세요.`, 'ok');
   $('#permitRow').style.display = 'none';
   startProject(r); changed(); loadState();
+  const noVideo = r.post.type === '릴스' && !P.images.some(i => i.video);
+  $('#vidBox').classList.toggle('show', noVideo);
+  if (noVideo) msg($('#fetchMsg'), `✅ ${esc(r.post.author)} 릴스의 표지 사진과 글을 가져왔어요. 영상 장면은 아래에 영상 파일을 넣으면 캡처해요.`, 'ok');
   if ($('#autoFix').checked) fixAll(i => !i.video || $('#autoVideo').checked);
 }
 
@@ -547,6 +559,61 @@ $('#btnImgSearch').onclick = () => {
   window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q), '_blank');
   toast('마음에 드는 이미지를 우클릭 → 이미지 복사 후 여기서 Ctrl+V');
 };
+
+
+/* ===== 영상 파일 → 장면 캡처 (브라우저에서 바로) ===== */
+async function framesFromVideo(file, n = 7) {
+  const url = URL.createObjectURL(file), v = document.createElement('video');
+  v.muted = true; v.preload = 'auto'; v.src = url;
+  await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('이 영상은 열 수 없어요 (mp4 로 녹화해 주세요)')); });
+  const out = [], d = v.duration || 1;
+  for (let i = 0; i < n; i++) {
+    v.currentTime = Math.min(d - 0.05, d * (0.04 + 0.92 * (i + 0.5) / n));
+    await new Promise(r => { v.onseeked = r; });
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    out.push(c.toDataURL('image/jpeg', 0.93));
+  }
+  URL.revokeObjectURL(url);
+  return out;
+}
+async function addVideo(file) {
+  try {
+    showProg('영상 장면 캡처 중', file.name);
+    const shots = await framesFromVideo(file);
+    const account = (P.post?.author || '').replace('@', ''), code = P.post?.code || '';
+    const files = [];
+    for (let i = 0; i < shots.length; i++) {
+      $('#progS').textContent = `${i + 1}/${shots.length}장 저장 중`;
+      const r = await api('/api/upload', { data:shots[i], account, code, frame:i + 1 });
+      if (r.error) throw new Error(r.error);
+      files.push(r.file);
+    }
+    hideProg();
+    const fresh = !P.cards.length || !P.images.some(i => i.video);
+    P.images.push(...files.map(f => ({ src:f, result:null, video:true })));
+    if (fresh) {
+      // 표지 사진 + 영상 장면들로 카드 원고를 다시 짠다
+      draft();
+    }
+    $('#vidBox').classList.remove('show');
+    changed(); toast(`장면 ${files.length}장을 캡처했어요`);
+    if ($('#autoVideo').checked) fixAll(i => i.video);
+  } catch (e) { hideProg(); toast(e.message); }
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-vid]')) $('#vidIn').click(); });
+$('#vidIn').onchange = e => { const f = e.target.files[0]; if (f) addVideo(f); e.target.value = ''; };
+let dragN = 0;
+document.addEventListener('dragenter', e => { if (e.dataTransfer?.types?.includes('Files')) { dragN++; document.body.classList.add('drag'); } });
+document.addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; document.body.classList.remove('drag'); } });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', async e => {
+  e.preventDefault(); dragN = 0; document.body.classList.remove('drag');
+  for (const f of e.dataTransfer.files) {
+    if (f.type.startsWith('video/')) await addVideo(f);
+    else if (f.type.startsWith('image/')) await addUpload({ data:await readFile(f) });
+  }
+});
 
 /* ===== 원고 자동 만들기 ===== */
 function cleanLines(text) {

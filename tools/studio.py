@@ -309,7 +309,7 @@ def fetch(url, account, permitted):
             imgs.append(save_img(folder / f'{i:02d}.jpg', img))
     for vi, v in enumerate(info['videos'], 1):
         try:
-            for fi, fr in enumerate(video_frames(v), 1):
+            for fi, fr in enumerate(video_frames(v, 7), 1):
                 imgs.append(save_img(folder / f'영상{vi}_장면{fi}.jpg', fr))
         except Exception as e:
             print('영상 캡처 실패:', e)
@@ -353,8 +353,8 @@ def save_cards(name, pngs):
     return {'ok': True, 'folder': str(folder), 'count': len(pngs)}
 
 
-def upload(data_url, url):
-    """내 사진(dataURL) 또는 이미지 주소를 작업실/가져온것/내사진 에 저장."""
+def upload(data_url, url, account='', code='', frame=0):
+    """내 사진(dataURL) 또는 이미지 주소를 저장. frame 이 있으면 그 게시물 폴더에 영상 장면으로 저장."""
     if data_url:
         raw = base64.b64decode(data_url.split(',', 1)[-1])
     elif url:
@@ -364,8 +364,11 @@ def upload(data_url, url):
     img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
     if img is None:
         raise RuntimeError('이미지로 읽을 수 없어요.')
-    name = datetime.now().strftime('%m%d_%H%M%S_') + uuid.uuid4().hex[:4]
-    return {'ok': True, 'file': save_img(WORK / '가져온것' / '내사진' / f'{name}.jpg', img)}
+    stamp = datetime.now().strftime('%m%d_%H%M%S_') + uuid.uuid4().hex[:4]
+    if frame:
+        folder = WORK / '가져온것' / safe_name(account or '내영상') / safe_name(code or stamp[:11])
+        return {'ok': True, 'file': save_img(folder / f'영상_장면{int(frame)}_{stamp[-4:]}.jpg', img)}
+    return {'ok': True, 'file': save_img(WORK / '가져온것' / '내사진' / f'{stamp}.jpg', img)}
 
 
 def project_save(name, data):
@@ -440,7 +443,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/save-cards':
                 return self.send(200, save_cards(req.get('name', ''), req.get('pngs', [])))
             if path == '/api/upload':
-                return self.send(200, upload(req.get('data', ''), req.get('url', '')))
+                return self.send(200, upload(req.get('data', ''), req.get('url', ''), req.get('account', ''), req.get('code', ''), req.get('frame', 0)))
             if path == '/api/project-save':
                 return self.send(200, project_save(req.get('name', ''), req.get('data')))
             if path == '/api/project-load':
