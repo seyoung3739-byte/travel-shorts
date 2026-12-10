@@ -190,7 +190,7 @@
           <div class="note">캐러셀: 모든 장을 원본 화질로 가져와요. 처음 보는 계정은 <b>사용 허락 체크</b> 후 가져와요.</div>
           <div class="note">숙소 고르기: <span class="pill" data-goto="find">🔎 숙소 모음</span> 탭에서 해시태그를 누르면 좋아요·댓글순으로 모아줘요 → <b>[링크 넣기]</b></div>
           <div class="note">원본 확인: <a class="pill" id="openIg" target="_blank">📷 인스타에서 열기</a> 를 누르면 게시물이 새 탭에서 열려요</div>
-          <label class="chk"><input type="checkbox" id="autoFix" checked><span>가져온 뒤 AI로 전부 가공 <span class="hint">(GPT · 자막 빼기 · 1장 20초~1분)</span></span></label>
+          <label class="chk"><input type="checkbox" id="autoFix" checked><span>가져온 뒤 AI로 전부 가공 <span class="hint">(자막 빼기 · 1장 30초~2분)</span></span></label>
           <label class="chk"><input type="checkbox" id="autoVideo" checked><span>영상 사진 자동 가공 <span class="hint">(자막 지우기)</span></span></label>
         </div>
         <div class="card" style="margin-top:10px">
@@ -281,7 +281,7 @@
       <div class="frames" id="framesBox" style="display:none"><div class="fh" id="framesHead"></div><div class="fgrid" id="frames"></div>
         <div class="hint" style="font-size:10.5px;margin-top:6px">누르면 이 카드 사진이 그 장면으로 바뀌어요 · 숫자 = 들어간 카드 번호</div></div>
       <div class="frames" id="photosBox" style="display:none"><div class="fh" id="photosHead"></div><div class="fgrid" id="photos"></div>
-        <div class="row" style="margin-top:6px"><select class="field" id="engine" style="flex:1"><option value="gpt">GPT로 글자 빼기</option><option value="local">내 PC AI로 (무료)</option></select><button class="sbtn or" id="btnFixAll">전부 가공</button></div></div>
+        <div class="row" style="margin-top:6px"><select class="field" id="engine" style="flex:1"><option value="codex">ChatGPT 구독으로 빼기</option><option value="gpt">GPT API로 빼기 (충전)</option><option value="local">내 PC AI로 (무료)</option></select><button class="sbtn or" id="btnFixAll">전부 가공</button></div></div>
       <div class="frow"><span class="lab">위치</span><div class="seg" id="segPos"><button data-v="없음">없음</button><button data-v="위">위</button><button data-v="아래">아래</button><button data-v="배경">배경</button></div></div>
       <div class="frow"><span class="lab">확대 (재구도)</span><input type="range" id="fZoom" min="100" max="300" value="100"></div>
       <div class="frow"><span class="lab">가로 위치</span><input type="range" id="fX" min="0" max="100" value="50"></div>
@@ -300,7 +300,9 @@
 <div class="modal" id="mSet"><div class="sheet">
   <h3>설정</h3>
   <div class="stat"><span>인스타 토큰</span><span id="stIg">…</span></div>
-  <div class="stat"><span>GPT (OpenAI) 키</span><span id="stGpt">…</span></div>
+  <div class="stat"><span>ChatGPT 구독 (Codex)</span><span id="stCodex">…</span></div>
+  <button class="sbtn or" id="btnCodex" style="width:100%;margin:4px 0 8px;padding:8px">ChatGPT 로그인 (Codex)</button>
+  <div class="stat"><span>GPT API 키 (충전식)</span><span id="stGpt">…</span></div>
   <button class="sbtn" id="btnKeys" style="width:100%;margin-top:8px;padding:8px">🔑 키 파일 열기</button>
   <div class="hint" style="margin-top:6px">메모장이 열리면 = 뒤에 값을 붙여넣고 저장한 뒤 이 화면을 새로고침하세요. 키는 이 PC에만 저장돼요.</div>
   <div style="font-weight:800;margin-top:16px">허락받은 계정 <span class="hint" id="permitCount"></span></div>
@@ -331,7 +333,7 @@ const FILTERS = { 원본:'none', '따뜻한 필름':'sepia(.22) saturate(1.08) c
 const COLORS = ['#ff5a1f', '#f5b700', '#2f6bff', '#16a34a', '#e64980', '#7c3aed', '#111111', '#0e9f9a', '#f03e3e'];
 const RATIOS = { '4:5':1350, '1:1':1080, '9:16':1920 };
 
-let P = blank(), ST = {}, stopFlag = false, results = [];
+let P = blank(), ST = {}, stopFlag = false, results = [], engineTouched = false;
 const imgCache = {};
 function blank() {
   return { name:'', post:null, images:[], cards:[], cur:0, caption:'', shape:'피드', coverKind:'소개',
@@ -356,7 +358,9 @@ async function loadState() {
   ST = await api('/api/state');
   $('#stIg').innerHTML = ST.hasIg ? '<span class="okc">연결됨</span>' : '<span class="noc">없음</span>';
   $('#stGpt').innerHTML = ST.hasGpt ? '<span class="okc">연결됨</span>' : '<span class="noc">없음 → 내 PC AI 사용</span>';
-  if (!ST.hasGpt) $('#engine').value = 'local';
+  $('#stCodex').innerHTML = ST.codexLogin ? '<span class="okc">연결됨 · 구독 한도 사용</span>' : ST.hasCodex ? '<span class="noc">로그인 필요</span>' : '<span class="noc">Codex 앱 없음</span>';
+  $('#btnCodex').style.display = ST.hasCodex && !ST.codexLogin ? '' : 'none';
+  if (!engineTouched) $('#engine').value = ST.codexLogin ? 'codex' : ST.hasGpt ? 'gpt' : 'local';
   if (!$('#tags').children.length) $('#tags').innerHTML = ST.hashtags.map(t => `<button class="chip" data-tag="${esc(t)}">#${esc(t)}</button>`).join('');
   $('#permitCount').textContent = ST.permits.length + '개';
   $('#permits').innerHTML = ST.permits.map(p => `<div class="stat"><span>@${esc(p.account)}</span><span class="hint">${esc(p.date)}</span></div>`).join('');
@@ -504,7 +508,7 @@ async function fixAll(filter = () => true) {
   stopFlag = false;
   for (let n = 0; n < list.length; n++) {
     if (stopFlag) break;
-    showProg(`${P.post?.author || ''} 자막 빼는 중`, `${n + 1}/${list.length} · ${$('#engine').value === 'gpt' ? 'GPT' : '내 PC AI'}`);
+    showProg(`${P.post?.author || ''} 자막 빼는 중`, `${n + 1}/${list.length} · ${$('#engine').selectedOptions[0].textContent}`);
     if (!await fixOne(list[n])) break;
   }
   hideProg(); toast(stopFlag ? '멈췄어요' : '가공을 마쳤어요');
@@ -918,6 +922,8 @@ $('#plist').onclick = async e => {
 $('#hFolder').onclick = () => api('/api/open-folder');
 $('#hSet').onclick = e => { e.preventDefault(); loadState(); $('#mSet').classList.add('show'); };
 $('#btnKeys').onclick = () => api('/api/open-keys');
+$('#engine').onchange = () => { engineTouched = true; };
+$('#btnCodex').onclick = async () => { const r = await api('/api/codex-login'); toast(r.error || '검은 창과 브라우저가 열리면 ChatGPT 계정으로 로그인하세요. 끝나면 이 화면 F5'); };
 $$('.modal').forEach(m => m.onclick = e => { if (e.target === m || e.target.closest('[data-close]')) m.classList.remove('show'); });
 window.addEventListener('focus', loadState);
 

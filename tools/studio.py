@@ -10,6 +10,7 @@
 키는 %LOCALAPPDATA%\\travel-shorts\\keys.env 에만 저장한다 (GitHub/OneDrive 에 올라가지 않음).
 """
 import base64
+import subprocess
 import io
 import json
 import os
@@ -293,6 +294,88 @@ def gpt_edit(img, mask):
     return (img.astype(np.float32) * (1 - soft) + out.astype(np.float32) * soft).astype(np.uint8)
 
 
+# ---------------- ChatGPT 구독(Codex) 으로 지우기 ----------------
+def codex_exe():
+    import glob
+    import shutil
+    found = shutil.which('codex')
+    if found:
+        return found
+    hits = sorted(glob.glob(r'C:\Program Files\WindowsApps\OpenAI.Codex_*\app\resources\codex.exe'))
+    return hits[-1] if hits else None
+
+
+def codex_logged_in():
+    exe = codex_exe()
+    if not exe:
+        return False
+    try:
+        r = subprocess.run([exe, 'login', 'status'], capture_output=True, text=True, timeout=20, encoding='utf8', errors='ignore')
+        return 'logged in' in (r.stdout + r.stderr).lower() and 'not logged in' not in (r.stdout + r.stderr).lower()
+    except Exception:
+        return False
+
+
+def pad_for_gen(img, mask):
+    """생성 모델이 쓰는 비율(1:1, 2:3, 3:2)에 맞게 여백을 붙여 찌그러짐을 막는다."""
+    h, w = img.shape[:2]
+    target = min((1.0, 2 / 3, 1.5), key=lambda r: abs(np.log((w / h) / r)))
+    if w / h > target:
+        nh, nw = int(round(w / target)), w
+    else:
+        nh, nw = h, int(round(h * target))
+    top, left = (nh - h) // 2, (nw - w) // 2
+    pad = lambda a: cv2.copyMakeBorder(a, top, nh - h - top, left, nw - w - left, cv2.BORDER_REPLICATE)
+    pm = cv2.copyMakeBorder(mask, top, nh - h - top, left, nw - w - left, cv2.BORDER_CONSTANT, value=0)
+    return pad(img), pm, (top, left, h, w)
+
+
+def merge_in_mask(img, out, mask):
+    """결과는 글자 자리(mask)에만 합성 — 나머지 픽셀은 원본 그대로."""
+    h, w = img.shape[:2]
+    out = cv2.resize(out, (w, h), interpolation=cv2.INTER_CUBIC)
+    soft = cv2.GaussianBlur(mask, (0, 0), 1.5).astype(np.float32)[..., None] / 255.0
+    soft = np.maximum(soft, (mask > 0).astype(np.float32)[..., None])
+    return (img.astype(np.float32) * (1 - soft) + out.astype(np.float32) * soft).astype(np.uint8)
+
+
+def codex_edit(img, mask):
+    exe = codex_exe()
+    if not exe:
+        raise RuntimeError('Codex 앱을 찾지 못했어요.')
+    pimg, pmask, (top, left, h, w) = pad_for_gen(img, mask)
+    start = time.time()
+    with tempfile.TemporaryDirectory() as d:
+        src = os.path.join(d, 'input.png')
+        cv2.imwrite(src, pimg)
+        prompt = ('Use your image generation tool to EDIT the attached photo (input.png). '
+                  'Remove ONLY the overlaid text: captions, subtitles, watermarks, usernames and logos. '
+                  'Fill those areas with the natural background. Keep everything else identical: same framing, '
+                  'aspect ratio, colors, lighting, objects and details. Do not add anything. '
+                  'Save the edited image as out.png in the current folder. Do nothing else.')
+        try:
+            r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '-s', 'workspace-write', '-C', d, '-i', src, prompt],
+                               capture_output=True, text=True, timeout=600, encoding='utf8', errors='ignore')
+        except subprocess.TimeoutExpired:
+            raise RuntimeError('Codex 가 10분 안에 끝내지 못했어요.') from None
+        log = (r.stdout or '') + (r.stderr or '')
+        cand = [os.path.join(d, 'out.png')]
+        gen = Path.home() / '.codex' / 'generated_images'
+        if gen.exists():
+            cand += sorted((str(p) for p in gen.rglob('*.png') if p.stat().st_mtime >= start), key=os.path.getmtime, reverse=True)
+        out = next((cv2.imread(c) for c in cand if os.path.exists(c) and cv2.imread(c) is not None), None)
+    if out is None:
+        low = log.lower()
+        if 'not logged in' in low or 'login' in low and 'error' in low:
+            raise RuntimeError('Codex 에 로그인이 필요해요. 설정에서 "Codex 로그인" 을 눌러주세요.')
+        if 'usage limit' in low or 'rate limit' in low:
+            raise RuntimeError('ChatGPT 구독 한도에 걸렸어요. 잠시 뒤에 다시 해주세요.')
+        print('Codex 출력:', log[-2000:])
+        raise RuntimeError('Codex 가 결과 이미지를 만들지 못했어요. (검은 창의 로그 확인)')
+    out = cv2.resize(out, (pimg.shape[1], pimg.shape[0]), interpolation=cv2.INTER_CUBIC)[top:top + h, left:left + w]
+    return merge_in_mask(img, out, mask)
+
+
 # ---------------- 작업 ----------------
 JOBS = {}  # 이미지 경로 → 결과
 
@@ -358,6 +441,8 @@ def fix(file, engine):
         out, n = img.copy(), 0
     elif engine == 'local':
         out, n = rt.remove_text(img)
+    elif engine == 'codex':
+        out, n = codex_edit(img, mask), int(cv2.connectedComponents(mask)[0] - 1)
     else:
         out, n = gpt_edit(img, mask), int(cv2.connectedComponents(mask)[0] - 1)
     rel = src.relative_to(WORK / '가져온것')
@@ -438,7 +523,7 @@ class H(BaseHTTPRequestHandler):
             k = keys()
             return self.send(200, {
                 'hashtags': config().get('instagramHashtags', []),
-                'hasIg': bool(k.get('IG_ACCESS_TOKEN')), 'hasGpt': bool(k.get('OPENAI_API_KEY')),
+                'hasIg': bool(k.get('IG_ACCESS_TOKEN')), 'hasGpt': bool(k.get('OPENAI_API_KEY')), 'hasCodex': bool(codex_exe()), 'codexLogin': codex_logged_in(),
                 'permits': sorted(permits().values(), key=lambda x: x['account']),
                 'workDir': str(WORK), 'keysFile': str(KEYS),
             })
@@ -456,6 +541,12 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {'ok': True})
         if path == '/api/open-keys':
             open_keys_file()
+            return self.send(200, {'ok': True})
+        if path == '/api/codex-login':
+            exe = codex_exe()
+            if not exe:
+                return self.send(200, {'error': 'Codex 앱을 찾지 못했어요.'})
+            subprocess.Popen([exe, 'login'], creationflags=getattr(subprocess, 'CREATE_NEW_CONSOLE', 0))
             return self.send(200, {'ok': True})
         self.send(404, {'error': '없는 주소'})
 
