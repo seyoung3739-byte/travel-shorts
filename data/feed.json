@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-10T20:06:40.519Z",
+ "updatedAt": "2026-12-10T20:11:45.052Z",
  "status": {
   "youtube": {
    "enabled": true,
@@ -8,17 +8,25 @@
   "igHashtag": {
    "enabled": true,
    "errors": [
-    "#감성숙소 top_media: 500 (code 1) Please reduce the amount of data you're asking for, then retry your request",
-    "#이색숙소 top_media: 500 (code 1) Please reduce the amount of data you're asking for, then retry your request",
-    "#겨울여행 top_media: 500 (code 1) Please reduce the amount of data you're asking for, then retry your request",
-    "#호텔 top_media: 500 (code 1) Please reduce the amount of data you're asking for, then retry your request"
+    "#여행: 403 (code 4) (#4) Application request limit reached",
+    "#리조트: 403 (code 4) (#4) Application request limit reached",
+    "#호텔: 403 (code 4) (#4) Application request limit reached",
+    "#키즈풀빌라: 403 (code 4) (#4) Application request limit reached"
    ],
    "expired": false,
-   "count": 480
+   "count": 349
   },
   "igAccounts": {
    "enabled": true,
-   "count": 175
+   "errors": [
+    "@ohayo.to_travel: 403 (code 4) (#4) Application request limit reached",
+    "@lulu__mignon: 403 (code 4) (#4) Application request limit reached",
+    "@gogo.nayoung: 403 (code 4) (#4) Application request limit reached",
+    "@heo.jinny.gogo: 403 (code 4) (#4) Application request limit reached",
+    "@juyoung.stay: 403 (code 4) (#4) Application request limit reached"
+   ],
+   "expired": false,
+   "count": 0
   }
  },
  "items": [
@@ -909,7 +917,7 @@
     "겨울여행"
    ],
    "title": "해가 조금만 더 천천히 졌으면, 이 아이의 어린 시절이 조금만 더 천천히 흘러 갔으면... (수능끝낸 아들과 낚시여행 중 든 생각) #부자지간 #낚시여행​​ #강릉여행​​ #강원도여행 #겨울여행",
-   "likes": 18,
+   "likes": 20,
    "comments": 0,
    "publishedAt": "2026-12-10T16:36:00+0000",
    "popular": false,
@@ -1761,8 +1769,8 @@
     "겨울여행"
    ],
    "title": "이번엔 5! 입니다✋",
-   "likes": 6,
-   "comments": 2,
+   "likes": 7,
+   "comments": 3,
    "publishedAt": "2026-12-10T14:49:16+0000",
    "popular": false,
    "collectedAt": "2026-12-10T20:00:46.363Z"
@@ -6418,7 +6426,7 @@
     "겨울여행"
    ],
    "title": "☃️​ 겨울왕국 대관령양떼목장 ❄️",
-   "likes": 428,
+   "likes": 429,
    "comments": 27,
    "publishedAt": "2026-12-10T02:22:46+0000",
    "popular": true,
@@ -6721,7 +6729,7 @@
     "이색숙소"
    ],
    "title": "눈 덮인 산속에 우주선이 내려앉았어요 ❄️",
-   "likes": 2,
+   "likes": 3,
    "comments": 1,
    "publishedAt": "2026-12-10T00:31:55+0000",
    "popular": false,
@@ -7433,7 +7441,7 @@
     "겨울여행"
    ],
    "title": "겨울 바다 보러 영덕으로 떠나볼까요? 🐳❄",
-   "likes": 945,
+   "likes": 946,
    "comments": 11,
    "publishedAt": "2026-12-09T08:00:01+0000",
    "popular": true,
@@ -7582,6 +7590,22 @@
    "thumb": "https://i.ytimg.com/vi/M4a9gcA4D7w/hqdefault.jpg",
    "publishedAt": "2026-12-09T03:00:15Z",
    "collectedAt": "2026-12-10T18:59:21.828Z"
+  },
+  {
+   "id": "yt:aUVpiO6G-2U",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "aUVpiO6G-2U",
+   "url": "https://www.youtube.com/shorts/aUVpiO6G-2U",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "여행뉴스"
+   ],
+   "title": "노소영 \"아파서 못간다\"더니‥칡 캐고 사파리 여행 #Shorts (MBC뉴스)",
+   "author": "MBCNEWS",
+   "thumb": "https://i.ytimg.com/vi/aUVpiO6G-2U/hqdefault.jpg",
+   "publishedAt": "2026-12-09T02:24:04Z",
+   "collectedAt": "2026-12-10T20:11:45.052Z"
   },
   {
    "id": "yt:aB3zscwdoVY",
@@ -8396,6 +8420,22 @@
    "collectedAt": "2026-12-10T20:06:40.519Z"
   },
   {
+   "id": "ig:Dgo3tlSmAHN",
+   "platform": "ig",
+   "kind": "p",
+   "embedId": "Dgo3tlSmAHN",
+   "url": "https://www.instagram.com/p/Dgo3tlSmAHN/",
+   "type": "캐러셀",
+   "tags": [
+    "이색숙소"
+   ],
+   "title": "숙소 외관에 반해 여행을 계획해 본 적 있나요?",
+   "comments": 3,
+   "publishedAt": "2026-12-07T07:15:45+0000",
+   "popular": true,
+   "collectedAt": "2026-12-10T20:11:45.052Z"
+  },
+  {
    "id": "yt:bz3alqsOaco",
    "platform": "yt",
    "kind": "shorts",
@@ -9141,6 +9181,23 @@
    "collectedAt": "2026-12-10T20:06:40.519Z"
   },
   {
+   "id": "ig:DgjxTtnEw7a",
+   "platform": "ig",
+   "kind": "p",
+   "embedId": "DgjxTtnEw7a",
+   "url": "https://www.instagram.com/p/DgjxTtnEw7a/",
+   "type": "캐러셀",
+   "tags": [
+    "이색숙소"
+   ],
+   "title": "여기 어디일까요?(해외 아님 주의🙅‍♂️)",
+   "likes": 705,
+   "comments": 69,
+   "publishedAt": "2026-12-05T07:43:35+0000",
+   "popular": true,
+   "collectedAt": "2026-12-10T20:11:45.052Z"
+  },
+  {
    "id": "ig:Dgjr5EfTDEv",
    "platform": "ig",
    "kind": "reel",
@@ -9554,7 +9611,7 @@
     "겨울여행"
    ],
    "title": "캬캬캬!!🧖🏻‍♀️🔥",
-   "likes": 17817,
+   "likes": 17818,
    "comments": 123,
    "publishedAt": "2026-12-03T12:12:25+0000",
    "popular": true,
@@ -11346,6 +11403,23 @@
    "collectedAt": "2026-12-10T20:00:46.363Z"
   },
   {
+   "id": "ig:DgCKPY7owTJ",
+   "platform": "ig",
+   "kind": "p",
+   "embedId": "DgCKPY7owTJ",
+   "url": "https://www.instagram.com/p/DgCKPY7owTJ/",
+   "type": "캐러셀",
+   "tags": [
+    "이색숙소"
+   ],
+   "title": "포켓몬들 그동안 볼 안에서 이렇게 지냈던 거야? 🔴⚪",
+   "likes": 1206,
+   "comments": 23,
+   "publishedAt": "2026-11-22T06:27:16+0000",
+   "popular": true,
+   "collectedAt": "2026-12-10T20:11:45.052Z"
+  },
+  {
    "id": "ig:DgByXxRRg8B",
    "platform": "ig",
    "kind": "reel",
@@ -11787,6 +11861,23 @@
    "publishedAt": "2026-11-16T08:30:14+0000",
    "author": "@oneul.sookso",
    "collectedAt": "2026-12-10T20:06:40.519Z"
+  },
+  {
+   "id": "ig:DfysZ2BH7q6",
+   "platform": "ig",
+   "kind": "p",
+   "embedId": "DfysZ2BH7q6",
+   "url": "https://www.instagram.com/p/DfysZ2BH7q6/",
+   "type": "캐러셀",
+   "tags": [
+    "이색숙소"
+   ],
+   "title": "🚨#뜽후트립🚗이벤트🚨",
+   "likes": 221,
+   "comments": 238,
+   "publishedAt": "2026-11-16T06:17:57+0000",
+   "popular": true,
+   "collectedAt": "2026-12-10T20:11:45.052Z"
   },
   {
    "id": "ig:Dfyddbyknt9",
@@ -12371,6 +12462,23 @@
    "collectedAt": "2026-12-10T20:00:46.363Z"
   },
   {
+   "id": "ig:DerGgmyE2T7",
+   "platform": "ig",
+   "kind": "p",
+   "embedId": "DerGgmyE2T7",
+   "url": "https://www.instagram.com/p/DerGgmyE2T7/",
+   "type": "캐러셀",
+   "tags": [
+    "이색숙소"
+   ],
+   "title": "객실 창 너머로 동물을 마주하는 전 세계 이색 호텔 8곳입니다.🐾 수조 속 가오리부터 정글의 코끼리, 설원의 순록, 느긋한 카피바라까지 숙소마다 만나는 주인공이 저마다 다른데요. 침대에 누워 수중 풍경을 감상하거나",
+   "likes": 2975,
+   "comments": 23,
+   "publishedAt": "2026-10-19T11:00:08+0000",
+   "popular": true,
+   "collectedAt": "2026-12-10T20:11:45.052Z"
+  },
+  {
    "id": "ig:DeoND6oE4c3",
    "platform": "ig",
    "kind": "p",
@@ -12554,6 +12662,23 @@
    "publishedAt": "2026-10-03T11:25:02+0000",
    "popular": true,
    "collectedAt": "2026-12-10T20:00:46.363Z"
+  },
+  {
+   "id": "ig:DeBxz1nj2Dm",
+   "platform": "ig",
+   "kind": "p",
+   "embedId": "DeBxz1nj2Dm",
+   "url": "https://www.instagram.com/p/DeBxz1nj2Dm/",
+   "type": "캐러셀",
+   "tags": [
+    "이색숙소"
+   ],
+   "title": "여기 몽골 아니고 한국이라고 합니다.😳",
+   "likes": 14788,
+   "comments": 28952,
+   "publishedAt": "2026-10-03T09:51:00+0000",
+   "popular": true,
+   "collectedAt": "2026-12-10T20:11:45.052Z"
   },
   {
    "id": "ig:Dd1B1NYEoDr",
