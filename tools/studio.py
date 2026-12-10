@@ -295,14 +295,28 @@ def gpt_edit(img, mask):
 
 
 # ---------------- ChatGPT 구독(Codex) 으로 지우기 ----------------
+_CODEX = []
+
+
 def codex_exe():
-    import glob
+    """codex CLI 위치: PATH → Codex 앱(스토어) 안의 codex.exe."""
+    if _CODEX:
+        return _CODEX[0]
     import shutil
     found = shutil.which('codex')
+    if not found:
+        try:
+            r = subprocess.run(['powershell', '-NoProfile', '-Command', '(Get-AppxPackage OpenAI.Codex).InstallLocation'],
+                               capture_output=True, text=True, timeout=30)
+            loc = (r.stdout or '').strip().splitlines()
+            cand = os.path.join(loc[-1].strip(), 'app', 'resources', 'codex.exe') if loc else ''
+            if cand and os.path.exists(cand):
+                found = cand
+        except Exception:
+            pass
     if found:
-        return found
-    hits = sorted(glob.glob(r'C:\Program Files\WindowsApps\OpenAI.Codex_*\app\resources\codex.exe'))
-    return hits[-1] if hits else None
+        _CODEX.append(found)
+    return found
 
 
 def codex_logged_in():
@@ -354,10 +368,10 @@ def codex_edit(img, mask):
                   'aspect ratio, colors, lighting, objects and details. Do not add anything. '
                   'Save the edited image as out.png in the current folder. Do nothing else.')
         try:
-            r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '-s', 'workspace-write', '-C', d, '-i', src, prompt],
-                               capture_output=True, text=True, timeout=600, encoding='utf8', errors='ignore')
+            r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '--enable', 'image_generation', '-c', 'approval_policy="never"',
+                                '-C', d, prompt, f'--image={src}'], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300, encoding='utf8', errors='ignore')
         except subprocess.TimeoutExpired:
-            raise RuntimeError('Codex 가 10분 안에 끝내지 못했어요.') from None
+            raise RuntimeError('Codex 가 5분 안에 끝내지 못했어요.') from None
         log = (r.stdout or '') + (r.stderr or '')
         cand = [os.path.join(d, 'out.png')]
         gen = Path.home() / '.codex' / 'generated_images'
@@ -371,7 +385,7 @@ def codex_edit(img, mask):
         if 'usage limit' in low or 'rate limit' in low:
             raise RuntimeError('ChatGPT 구독 한도에 걸렸어요. 잠시 뒤에 다시 해주세요.')
         print('Codex 출력:', log[-2000:])
-        raise RuntimeError('Codex 가 결과 이미지를 만들지 못했어요. (검은 창의 로그 확인)')
+        raise RuntimeError('Codex 가 이미지를 만들지 못했어요. 지금 Codex 버전은 백그라운드에서 이미지 생성을 지원하지 않아요.')
     out = cv2.resize(out, (pimg.shape[1], pimg.shape[0]), interpolation=cv2.INTER_CUBIC)[top:top + h, left:left + w]
     return merge_in_mask(img, out, mask)
 

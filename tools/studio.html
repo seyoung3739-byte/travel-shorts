@@ -281,7 +281,7 @@
       <div class="frames" id="framesBox" style="display:none"><div class="fh" id="framesHead"></div><div class="fgrid" id="frames"></div>
         <div class="hint" style="font-size:10.5px;margin-top:6px">누르면 이 카드 사진이 그 장면으로 바뀌어요 · 숫자 = 들어간 카드 번호</div></div>
       <div class="frames" id="photosBox" style="display:none"><div class="fh" id="photosHead"></div><div class="fgrid" id="photos"></div>
-        <div class="row" style="margin-top:6px"><select class="field" id="engine" style="flex:1"><option value="codex">ChatGPT 구독으로 빼기</option><option value="gpt">GPT API로 빼기 (충전)</option><option value="local">내 PC AI로 (무료)</option></select><button class="sbtn or" id="btnFixAll">전부 가공</button></div></div>
+        <div class="row" style="margin-top:6px"><select class="field" id="engine" style="flex:1"><option value="gpt">GPT로 빼기 (API 충전)</option><option value="local">내 PC AI로 (무료)</option></select><button class="sbtn or" id="btnFixAll">전부 가공</button></div></div>
       <div class="frow"><span class="lab">위치</span><div class="seg" id="segPos"><button data-v="없음">없음</button><button data-v="위">위</button><button data-v="아래">아래</button><button data-v="배경">배경</button></div></div>
       <div class="frow"><span class="lab">확대 (재구도)</span><input type="range" id="fZoom" min="100" max="300" value="100"></div>
       <div class="frow"><span class="lab">가로 위치</span><input type="range" id="fX" min="0" max="100" value="50"></div>
@@ -358,9 +358,9 @@ async function loadState() {
   ST = await api('/api/state');
   $('#stIg').innerHTML = ST.hasIg ? '<span class="okc">연결됨</span>' : '<span class="noc">없음</span>';
   $('#stGpt').innerHTML = ST.hasGpt ? '<span class="okc">연결됨</span>' : '<span class="noc">없음 → 내 PC AI 사용</span>';
-  $('#stCodex').innerHTML = ST.codexLogin ? '<span class="okc">연결됨 · 구독 한도 사용</span>' : ST.hasCodex ? '<span class="noc">로그인 필요</span>' : '<span class="noc">Codex 앱 없음</span>';
+  $('#stCodex').innerHTML = ST.codexLogin ? '<span class="hint">로그인됨 · 이미지 자동 생성은 아직 미지원</span>' : ST.hasCodex ? '<span class="noc">로그인 필요</span>' : '<span class="noc">Codex 앱 없음</span>';
   $('#btnCodex').style.display = ST.hasCodex && !ST.codexLogin ? '' : 'none';
-  if (!engineTouched) $('#engine').value = ST.codexLogin ? 'codex' : ST.hasGpt ? 'gpt' : 'local';
+  if (!engineTouched) $('#engine').value = ST.hasGpt ? 'gpt' : 'local';
   if (!$('#tags').children.length) $('#tags').innerHTML = ST.hashtags.map(t => `<button class="chip" data-tag="${esc(t)}">#${esc(t)}</button>`).join('');
   $('#permitCount').textContent = ST.permits.length + '개';
   $('#permits').innerHTML = ST.permits.map(p => `<div class="stat"><span>@${esc(p.account)}</span><span class="hint">${esc(p.date)}</span></div>`).join('');
