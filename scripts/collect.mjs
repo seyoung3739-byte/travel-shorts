@@ -164,12 +164,24 @@ async function collectInstagramAccounts() {
     const username = (typeof acc === 'string' ? acc : acc.username).replace(/^@/, '');
     const tags = (typeof acc === 'object' && acc.tags) || [];
     try {
-      const fields = `business_discovery.username(${username}){username,name,media.limit(25){id,media_type,media_product_type,permalink,caption,timestamp,like_count,comments_count}}`;
-      const j = await getJson(`${GRAPH}/${IG_USER_ID}?${new URLSearchParams({ fields, access_token: IG_ACCESS_TOKEN })}`);
+      // 이미지 주소(캐러셀 각 장, 릴스 커버)도 함께 받는다. 데이터가 많다고 거절되면 개수를 줄여 재시도.
+      const base = 'id,media_type,media_product_type,permalink,caption,timestamp,like_count,comments_count,media_url,thumbnail_url,children{media_type,media_url,thumbnail_url}';
+      let j;
+      for (const limit of [25, 12, 6]) {
+        try {
+          const fields = `business_discovery.username(${username}){username,name,media.limit(${limit}){${base}}}`;
+          j = await getJson(`${GRAPH}/${IG_USER_ID}?${new URLSearchParams({ fields, access_token: IG_ACCESS_TOKEN })}`);
+          break;
+        } catch (e) {
+          if (limit === 6 || !/\(code 1\)|reduce the amount/i.test(e.message)) throw e;
+        }
+      }
       const bd = j.business_discovery || {};
       let n = 0;
       for (const m of bd.media?.data || []) {
-        const it = igItem(m, tags, { author: '@' + (bd.username || username) });
+        const images = (m.children?.data?.length ? m.children.data : [m])
+          .map(c => c.media_type === 'VIDEO' ? c.thumbnail_url : c.media_url).filter(Boolean);
+        const it = igItem(m, tags, { author: '@' + (bd.username || username), images, thumb: images[0] || m.thumbnail_url });
         if (it) { out.push(it); n++; }
       }
       console.log(`[인스타 계정] @${username} → ${n}개`);

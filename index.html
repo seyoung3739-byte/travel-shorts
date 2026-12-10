@@ -39,6 +39,18 @@
 
   main { max-width: 1400px; margin: 0 auto; padding: 20px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .list .card { flex-direction: row; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 12px; }
+  .rthumb { width: 60px; height: 76px; border-radius: 8px; flex: none; cursor: pointer; object-fit: cover; background: var(--panel2);
+    display: flex; align-items: center; justify-content: center; font-size: 22px; color: #fff; }
+  .rthumb.ig { background: linear-gradient(135deg, #feda75, #fa7e1e 25%, #d62976 50%, #962fbf 75%, #4f5bd5); }
+  .rthumb.tt { background: #222; }
+  .rmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .rtitle { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rmeta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .rlink { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+  .rlink:hover { color: var(--accent); }
+  @media (max-width: 640px) { .list .card .actions [data-act="view"] { display: none; } }
 
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
   .media { position: relative; background: #000; height: 540px; }
@@ -125,6 +137,8 @@
   <div class="bar">
     <div class="logo">✈️ 여행 <span>숏폼</span> 모아보기<div id="updated" style="font-size:11px;font-weight:400;color:var(--muted)"></div></div>
     <input class="search" id="q" placeholder="제목, 여행지, 태그, 메모 검색…">
+    <button class="btn" id="btnView" title="목록/카드 보기 전환">▦ 카드</button>
+    <button class="btn" id="btnCsv" title="지금 보이는 목록을 엑셀(CSV)로 받기">⬇ 엑셀</button>
     <button class="btn" id="btnPlay">▶ 연속 보기</button>
     <button class="btn" id="btnMore">⋯ 백업</button>
     <button class="btn primary" id="btnAdd">＋ 링크 추가</button>
@@ -217,7 +231,7 @@ const $ = s => document.querySelector(s);
 let items = load();
 let feed = { updatedAt: null, items: [] };
 let prefs = loadPrefs();
-const state = { type: '전체', region: '전체', tag: null, fav: false, src: '전체', q: '', sort: 'new' };
+const state = { type: '전체', region: '전체', tag: null, fav: false, src: '전체', q: '', sort: 'new', view: localStorage.getItem('travel-shorts-view') || 'list' };
 let editingId = null;
 let viewIdx = 0, viewList = [];
 
@@ -347,7 +361,45 @@ function placeholder(it) {
     return `<div class="ph" style="background-image:url('${esc(it.thumb || `https://i.ytimg.com/vi/${it.embedId}/hqdefault.jpg`)}')"><div class="play">▶</div></div>`;
   }
   const label = it.platform === 'ig' ? (it.kind === 'p' ? 'Instagram 게시물' : 'Instagram 릴스') : 'TikTok';
-  return `<div class="ph ${it.platform}"><div class="play">▶</div><div class="lbl">${label}</div></div>`;
+  const bg = it.thumb ? ` style="background-image:url('${esc(it.thumb)}')"` : '';
+  return `<div class="ph ${it.platform}"${bg}><div class="play">▶</div><div class="lbl">${label}</div></div>`;
+}
+
+function thumbUrl(it) {
+  if (it.platform === 'yt') return it.thumb || `https://i.ytimg.com/vi/${it.embedId}/mqdefault.jpg`;
+  return it.thumb || '';
+}
+
+function row(it) {
+  const d = new Date(ts(it));
+  const auto = isAuto(it), fav = isFav(it);
+  const tu = thumbUrl(it);
+  const icon = it.platform === 'ig' ? (it.kind === 'p' ? '▦' : '▶') : '▶';
+  const thumb = tu
+    ? `<img class="rthumb" data-act="view" src="${esc(tu)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;rthumb ${it.platform}&quot; data-act=&quot;view&quot;>${icon}</div>'">`
+    : `<div class="rthumb ${it.platform}" data-act="view">${icon}</div>`;
+  return `<article class="card" data-id="${esc(it.id)}">
+    ${thumb}
+    <div class="rmain">
+      <div class="rtitle">${esc(it.title || '(제목 없음)')}</div>
+      <div class="rmeta">
+        <span class="badge ${it.type}">${it.type}</span>
+        ${it.popular ? `<span class="badge" style="color:var(--star)">🔥 인기</span>` : ''}
+        ${it.author ? `<span>${esc(it.author)}</span>` : ''}
+        ${it.likes != null ? `<span>♥ ${Number(it.likes).toLocaleString()}</span>` : ''}
+        <span>${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}</span>
+        ${(it.tags || []).map(t => `<span class="tag" data-tag="${esc(t)}">#${esc(t)}</span>`).join('')}
+      </div>
+      <a class="rlink" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.url)}</a>
+    </div>
+    <div class="actions">
+      <button class="icon ${fav ? 'fav' : ''}" data-act="fav" title="즐겨찾기">${fav ? '★' : '☆'}</button>
+      <button class="icon" data-act="view" title="크게 보기">⛶</button>
+      <button class="icon" data-act="copy" title="링크 복사">⧉</button>
+      ${auto ? '' : `<button class="icon" data-act="edit" title="수정">✎</button>`}
+      <button class="icon" data-act="del" title="${auto ? '숨기기' : '삭제'}">${auto ? '🙈' : '🗑'}</button>
+    </div>
+  </article>`;
 }
 
 function card(it) {
@@ -380,7 +432,10 @@ function card(it) {
 function render() {
   renderFilters();
   const list = filtered();
-  $('#grid').innerHTML = list.map(card).join('');
+  const g = $('#grid');
+  g.className = state.view === 'list' ? 'list' : 'grid';
+  g.innerHTML = list.map(state.view === 'list' ? row : card).join('');
+  $('#btnView').textContent = state.view === 'list' ? '▦ 카드' : '☰ 목록';
   const empty = $('#empty');
   const upd = feed.updatedAt ? new Date(feed.updatedAt) : null;
   $('#updated').textContent = upd ? `마지막 자동 수집 ${upd.getMonth() + 1}/${upd.getDate()} ${String(upd.getHours()).padStart(2, '0')}:${String(upd.getMinutes()).padStart(2, '0')}` : '';
@@ -421,6 +476,7 @@ $('#grid').addEventListener('click', e => {
     b.classList.toggle('fav', on); b.textContent = on ? '★' : '☆';
     if (state.fav) render();
   }
+  if (act === 'copy') { navigator.clipboard.writeText(it.url).then(() => toast('링크를 복사했어요')); }
   if (act === 'edit') openEdit(it);
   if (act === 'view') openViewer(filtered().findIndex(i => i.id === it.id));
   if (act === 'del') {
@@ -514,6 +570,27 @@ $('#btnSave').addEventListener('click', () => {
 });
 
 $('#btnAdd').addEventListener('click', () => openEdit(null));
+$('#btnView').addEventListener('click', () => {
+  state.view = state.view === 'list' ? 'grid' : 'list';
+  localStorage.setItem('travel-shorts-view', state.view);
+  render();
+});
+$('#btnCsv').addEventListener('click', () => {
+  const list = filtered();
+  const cell = v => `"${String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
+  const rows = [['종류', '계정/채널', '제목', '태그', '좋아요', '날짜', '링크']].concat(list.map(it => {
+    const d = new Date(ts(it));
+    return [it.type, it.author || '', it.title || '', (it.tags || []).map(t => '#' + t).join(' '), it.likes ?? '',
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, it.url];
+  }));
+  const blob = new Blob(['\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `여행숏폼_목록_${list.length}개.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast(`${list.length}개를 엑셀 파일로 받았어요`);
+});
 
 /* ---------- 연속 보기 ---------- */
 function openViewer(start = 0) {

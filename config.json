@@ -9,6 +9,15 @@
     "roomfinder.kr",
     "oneul.sookso"
   ],
+  "textRemovalAccounts": [
+    "ohayo.to_travel",
+    "lulu__mignon",
+    "gogo.nayoung",
+    "heo.jinny.gogo",
+    "juyoung.stay",
+    "roomfinder.kr",
+    "oneul.sookso"
+  ],
   "youtubeQueries": [
     { "q": "감성숙소 #shorts", "type": "여행쇼츠", "tag": "감성숙소" },
     { "q": "이색숙소 #shorts", "type": "여행쇼츠", "tag": "이색숙소" },

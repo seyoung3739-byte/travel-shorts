@@ -1,1 +1,5 @@
 .claude/
+tools/.venv/
+tools/models/
+__pycache__/
+글자제거결과/
