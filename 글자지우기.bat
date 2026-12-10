@@ -2,22 +2,8 @@
 chcp 65001 >nul
 title 글자 지우기
 cd /d "%~dp0"
-set "HOME_DIR=%LOCALAPPDATA%\travel-shorts"
-set "PY=%HOME_DIR%\venv\Scripts\python.exe"
-
-if not exist "%PY%" (
-  echo [처음 한 번만] 필요한 프로그램을 설치하고 있어요. 5~10분 걸릴 수 있어요...
-  python -m venv "%HOME_DIR%\venv" || (echo 파이썬이 설치되어 있지 않아요. & pause & exit /b 1)
-  "%PY%" -m pip install -q --disable-pip-version-check rapidocr_onnxruntime onnxruntime opencv-python-headless numpy || (echo 설치에 실패했어요. & pause & exit /b 1)
-)
-
-if not exist "%HOME_DIR%\models\lama_fp32.onnx" (
-  echo [처음 한 번만] 글자 지우기 AI 모델을 내려받고 있어요. 약 200MB...
-  mkdir "%HOME_DIR%\models" 2>nul
-  curl -L -o "%HOME_DIR%\models\lama_fp32.onnx" "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx" || (echo 모델을 내려받지 못했어요. & pause & exit /b 1)
-)
-
-"%PY%" tools\remove_text.py %*
+call tools\setup.bat || (pause & exit /b 1)
+"%LOCALAPPDATA%\travel-shorts\venv\Scripts\python.exe" tools\remove_text.py %*
 echo.
 if exist "글자제거결과\비교보기.html" start "" "글자제거결과\비교보기.html"
 pause

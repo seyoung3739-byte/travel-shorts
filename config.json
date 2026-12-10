@@ -28,6 +28,7 @@
     { "q": "여행 뉴스 #shorts", "type": "뉴스쇼츠", "tag": "여행뉴스" },
     { "q": "숙박 펜션 뉴스 #shorts", "type": "뉴스쇼츠", "tag": "숙박뉴스" }
   ],
+  "captureEnhance": false,
   "youtubeMaxSeconds": 180,
   "youtubeDaysBack": 14,
   "keepDays": 90,
