@@ -1,5 +1,6 @@
 {
   "instagramHashtags": ["감성숙소", "겨울여행", "키즈펜션", "독채풀빌라"],
+  "instagramAccounts": [],
   "youtubeQueries": [
     { "q": "감성숙소 #shorts", "type": "여행쇼츠", "tag": "감성숙소" },
     { "q": "겨울여행 #shorts", "type": "여행쇼츠", "tag": "겨울여행" },

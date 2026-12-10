@@ -94,20 +94,8 @@ async function collectInstagram() {
         try {
           const j = await getJson(`${GRAPH}/${hid}/${edge}?${new URLSearchParams({ user_id: IG_USER_ID, fields, limit: '50', access_token: IG_ACCESS_TOKEN })}`);
           for (const m of j.data || []) {
-            const sc = /instagram\.com\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]+)/.exec(m.permalink || '');
-            if (!sc) continue;
-            const isReel = m.media_product_type === 'REELS' || sc[1] !== 'p';
-            const isCarousel = m.media_type === 'CAROUSEL_ALBUM';
-            if (!isReel && !isCarousel) continue; // 단일 사진은 제외
-            const kind = isReel ? 'reel' : 'p';
-            out.push({
-              id: `ig:${sc[2]}`, platform: 'ig', kind, embedId: sc[2],
-              url: `https://www.instagram.com/${kind}/${sc[2]}/`,
-              type: isReel ? '릴스' : '캐러셀', tags: [tag],
-              title: (m.caption || '').split('\n')[0].slice(0, 120),
-              likes: m.like_count, comments: m.comments_count,
-              publishedAt: m.timestamp, popular: edge === 'top_media',
-            });
+            const it = igItem(m, [tag], { popular: edge === 'top_media' });
+            if (it) out.push(it);
           }
           console.log(`[인스타] #${tag} ${edge} → ${j.data?.length || 0}개`);
         } catch (e) { console.warn(`[인스타] #${tag} ${edge} 실패: ${e.message}`); }
@@ -118,6 +106,48 @@ async function collectInstagram() {
   return out;
 }
 
+// 인스타 게시물 → feed 항목 (릴스/캐러셀만, 단일 사진 제외)
+function igItem(m, tags, extra = {}) {
+  const sc = /instagram\.com\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]+)/.exec(m.permalink || '');
+  if (!sc) return null;
+  const isReel = m.media_product_type === 'REELS' || sc[1] !== 'p';
+  const isCarousel = m.media_type === 'CAROUSEL_ALBUM';
+  if (!isReel && !isCarousel) return null;
+  const kind = isReel ? 'reel' : 'p';
+  return {
+    id: `ig:${sc[2]}`, platform: 'ig', kind, embedId: sc[2],
+    url: `https://www.instagram.com/${kind}/${sc[2]}/`,
+    type: isReel ? '릴스' : '캐러셀', tags,
+    title: (m.caption || '').split('\n')[0].slice(0, 120),
+    likes: m.like_count, comments: m.comments_count,
+    publishedAt: m.timestamp, ...extra,
+  };
+}
+
+// 구독 계정 (Business Discovery): 다른 비즈니스/크리에이터 계정의 최근 게시물
+async function collectInstagramAccounts() {
+  const accounts = config.instagramAccounts || [];
+  if (!accounts.length) return [];
+  if (!IG_USER_ID || !IG_ACCESS_TOKEN) { console.log('[인스타 계정] IG_USER_ID / IG_ACCESS_TOKEN 없음 → 건너뜀'); return []; }
+  const out = [];
+  for (const acc of accounts) {
+    const username = (typeof acc === 'string' ? acc : acc.username).replace(/^@/, '');
+    const tags = (typeof acc === 'object' && acc.tags) || [];
+    try {
+      const fields = `business_discovery.username(${username}){username,name,media.limit(25){id,media_type,media_product_type,permalink,caption,timestamp,like_count,comments_count}}`;
+      const j = await getJson(`${GRAPH}/${IG_USER_ID}?${new URLSearchParams({ fields, access_token: IG_ACCESS_TOKEN })}`);
+      const bd = j.business_discovery || {};
+      let n = 0;
+      for (const m of bd.media?.data || []) {
+        const it = igItem(m, tags, { author: '@' + (bd.username || username) });
+        if (it) { out.push(it); n++; }
+      }
+      console.log(`[인스타 계정] @${username} → ${n}개`);
+    } catch (e) { console.warn(`[인스타 계정] @${username} 실패: ${e.message}`); }
+  }
+  return out;
+}
+
 // ---- 병합 ----
 let feed = { updatedAt: null, items: [] };
 let hadFile = true;
@@ -125,7 +155,7 @@ try { feed = JSON.parse(await readFile(FEED, 'utf8')); } catch { hadFile = false
 
 const now = new Date().toISOString();
 const byId = new Map(feed.items.map(i => [i.id, i]));
-const fresh = [...await collectYoutube(), ...await collectInstagram()];
+const fresh = [...await collectYoutube(), ...await collectInstagram(), ...await collectInstagramAccounts()];
 if (!fresh.length && hadFile) {
   console.log('수집된 항목이 없어 feed.json 을 그대로 둡니다.');
   process.exit(0);
