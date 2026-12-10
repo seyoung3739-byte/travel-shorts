@@ -324,6 +324,21 @@ def save_cards(name, pngs):
     return {'ok': True, 'folder': str(folder), 'count': len(pngs)}
 
 
+def upload(data_url, url):
+    """내 사진(dataURL) 또는 이미지 주소를 작업실/가져온것/내사진 에 저장."""
+    if data_url:
+        raw = base64.b64decode(data_url.split(',', 1)[-1])
+    elif url:
+        raw = download_bytes(url)
+    else:
+        raise RuntimeError('사진이 없어요.')
+    img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise RuntimeError('이미지로 읽을 수 없어요.')
+    name = datetime.now().strftime('%m%d_%H%M%S_') + uuid.uuid4().hex[:4]
+    return {'ok': True, 'file': save_img(WORK / '가져온것' / '내사진' / f'{name}.jpg', img)}
+
+
 def project_save(name, data):
     d = WORK / '프로젝트'
     d.mkdir(parents=True, exist_ok=True)
@@ -395,6 +410,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, fix(req['file'], req.get('engine', 'gpt')))
             if path == '/api/save-cards':
                 return self.send(200, save_cards(req.get('name', ''), req.get('pngs', [])))
+            if path == '/api/upload':
+                return self.send(200, upload(req.get('data', ''), req.get('url', '')))
             if path == '/api/project-save':
                 return self.send(200, project_save(req.get('name', ''), req.get('data')))
             if path == '/api/project-load':
