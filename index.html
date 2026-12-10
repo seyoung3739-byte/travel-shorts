@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>여행 숏폼 모아보기</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1f232c; --line: #2a2f3a;
+    --text: #e8eaef; --muted: #8b93a3; --accent: #3ecf8e; --accent2: #2bb37a;
+    --ig: #e1306c; --yt: #ff3d3d; --tt: #25f4ee; --news: #f5a524; --star: #ffd166;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  header { position: sticky; top: 0; z-index: 20; background: rgba(15,17,21,.92);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1400px; margin: 0 auto; padding: 14px 20px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .logo { font-weight: 800; font-size: 19px; letter-spacing: -.3px; margin-right: 8px; white-space: nowrap; }
+  .logo span { color: var(--accent); }
+  .search { flex: 1; min-width: 200px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 12px; outline: none; }
+  .search:focus { border-color: var(--accent); }
+  .btn { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; white-space: nowrap; }
+  .btn:hover { border-color: #444b59; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #062014; font-weight: 700; }
+  .btn.primary:hover { background: var(--accent2); }
+
+  .filters { max-width: 1400px; margin: 0 auto; padding: 0 20px 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 14px; }
+  .chip.on { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 700; }
+  .chip .n { opacity: .6; margin-left: 4px; font-size: 12px; }
+  .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  select.chip { padding-right: 8px; }
+
+  main { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .media { position: relative; background: #000; height: 540px; }
+  .media iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+  .media.yt iframe, .media.tt iframe { background: #000; }
+  .ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; color: #fff; cursor: pointer; background-size: cover; background-position: center; }
+  .ph::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.55)); }
+  .ph > * { position: relative; }
+  .ph .play { width: 58px; height: 58px; border-radius: 50%; background: rgba(255,255,255,.92); color: #111;
+    display: flex; align-items: center; justify-content: center; font-size: 22px; padding-left: 4px; }
+  .ph.ig { background: linear-gradient(135deg, #feda75, #fa7e1e 25%, #d62976 50%, #962fbf 75%, #4f5bd5); }
+  .ph.tt { background: linear-gradient(135deg, #111, #2a2a2a); }
+  .ph .lbl { font-weight: 700; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+
+  .info { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .badge { font-size: 12px; font-weight: 700; border-radius: 6px; padding: 3px 7px; background: var(--panel2); }
+  .badge.릴스, .badge.캐러셀 { color: var(--ig); }
+  .badge.여행쇼츠 { color: var(--yt); }
+  .badge.뉴스쇼츠 { color: var(--news); }
+  .badge.틱톡 { color: var(--tt); }
+  .badge.region { color: var(--accent); }
+  .title { font-weight: 600; line-height: 1.4; word-break: break-all; }
+  .memo { color: var(--muted); font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font-size: 12px; color: var(--muted); cursor: pointer; }
+  .tag:hover { color: var(--text); }
+  .actions { display: flex; gap: 4px; margin-left: auto; }
+  .icon { background: none; border: 0; padding: 4px 6px; border-radius: 6px; color: var(--muted); font-size: 16px; }
+  .icon:hover { background: var(--panel2); color: var(--text); }
+  .icon.fav { color: var(--star); }
+  .date { font-size: 12px; color: var(--muted); }
+
+  .empty { text-align: center; padding: 80px 20px; color: var(--muted); line-height: 1.8; }
+  .empty h2 { color: var(--text); margin-bottom: 6px; }
+
+  /* 모달 */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .modal.open { display: flex; }
+  .sheet { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; width: min(560px, 100%); max-height: 92vh; overflow: auto; padding: 22px; }
+  .sheet h3 { margin: 0 0 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .field label { font-size: 13px; color: var(--muted); }
+  .field input, .field select, .field textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; outline: none; }
+  .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--accent); }
+  .field textarea { min-height: 90px; resize: vertical; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .detect { font-size: 13px; min-height: 18px; }
+  .detect.ok { color: var(--accent); } .detect.bad { color: #ff6b6b; }
+  .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+  /* 연속 보기 */
+  .viewer { position: fixed; inset: 0; background: #000; z-index: 60; display: none; }
+  .viewer.open { display: flex; align-items: center; justify-content: center; }
+  .vstage { height: 92vh; aspect-ratio: 9/16; max-width: 92vw; position: relative; }
+  .vstage.ig { aspect-ratio: auto; width: min(480px, 92vw); }
+  .vstage iframe { width: 100%; height: 100%; border: 0; border-radius: 12px; background: #fff; }
+  .vstage.yt iframe, .vstage.tt iframe { background: #000; }
+  .vnav { position: fixed; right: 24px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 12px; }
+  .vbtn { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.12); border: 0; color: #fff; font-size: 20px; }
+  .vbtn:hover { background: rgba(255,255,255,.25); }
+  .vclose { position: fixed; top: 18px; right: 24px; }
+  .vinfo { position: fixed; left: 24px; bottom: 24px; max-width: 360px; color: #fff; }
+  .vinfo .cnt { color: #aaa; font-size: 13px; margin-bottom: 6px; }
+  .vinfo .t { font-weight: 700; font-size: 17px; margin-bottom: 4px; }
+  .vinfo .m { color: #ccc; font-size: 14px; white-space: pre-wrap; }
+  .vinfo a { color: var(--accent); font-size: 13px; }
+  @media (max-width: 760px) {
+    .vinfo { display: none; }
+    .vnav { right: 10px; }
+  }
+
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px); background: var(--text); color: var(--bg);
+    padding: 10px 16px; border-radius: 10px; font-weight: 600; opacity: 0; transition: .25s; z-index: 80; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="logo">✈️ 여행 <span>숏폼</span> 모아보기<div id="updated" style="font-size:11px;font-weight:400;color:var(--muted)"></div></div>
+    <input class="search" id="q" placeholder="제목, 여행지, 태그, 메모 검색…">
+    <button class="btn" id="btnPlay">▶ 연속 보기</button>
+    <button class="btn" id="btnMore">⋯ 백업</button>
+    <button class="btn primary" id="btnAdd">＋ 링크 추가</button>
+  </div>
+  <div class="filters" id="filters"></div>
+</header>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden></div>
+</main>
+
+<!-- 추가/수정 모달 -->
+<div class="modal" id="mEdit">
+  <div class="sheet">
+    <h3 id="editTitle">링크 추가</h3>
+    <div class="field">
+      <label>링크 (여러 개면 한 줄에 하나씩)</label>
+      <textarea id="fUrl" placeholder="https://www.instagram.com/reel/...&#10;https://youtube.com/shorts/..."></textarea>
+      <div class="detect" id="detect"></div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>분류</label>
+        <select id="fType">
+          <option value="auto">자동</option>
+          <option>릴스</option><option>캐러셀</option><option>여행쇼츠</option><option>뉴스쇼츠</option><option>틱톡</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>여행지</label>
+        <input id="fRegion" list="regionList" placeholder="예: 일본 오사카">
+        <datalist id="regionList"></datalist>
+      </div>
+    </div>
+    <div class="field">
+      <label>제목 (비워두면 유튜브는 자동으로 가져와요)</label>
+      <input id="fTitle" placeholder="예: 오사카 3박4일 숙소 추천">
+    </div>
+    <div class="field">
+      <label>태그 (쉼표로 구분)</label>
+      <input id="fTags" placeholder="숙소, 맛집, 가성비">
+    </div>
+    <div class="field">
+      <label>메모</label>
+      <textarea id="fMemo" placeholder="기억해둘 내용"></textarea>
+    </div>
+    <div class="foot">
+      <button class="btn" data-close>취소</button>
+      <button class="btn primary" id="btnSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 백업 모달 -->
+<div class="modal" id="mMore">
+  <div class="sheet">
+    <h3>백업 / 복원</h3>
+    <p class="hint">데이터는 이 브라우저에만 저장돼요. 다른 PC나 브라우저로 옮기거나 백업하려면 파일로 내보내세요.</p>
+    <div class="foot" style="justify-content:flex-start; flex-wrap:wrap">
+      <button class="btn" id="btnExport">⬇ JSON 내보내기</button>
+      <button class="btn" id="btnImport">⬆ JSON 불러오기</button>
+      <input type="file" id="fileImport" accept="application/json" hidden>
+      <button class="btn" id="btnUnhide">🙈 숨긴 항목 되돌리기</button>
+    </div>
+    <div class="foot"><button class="btn" data-close>닫기</button></div>
+  </div>
+</div>
+
+<!-- 연속 보기 -->
+<div class="viewer" id="viewer">
+  <div class="vstage" id="vstage"></div>
+  <div class="vinfo" id="vinfo"></div>
+  <button class="vbtn vclose" id="vClose" title="닫기 (Esc)">✕</button>
+  <div class="vnav">
+    <button class="vbtn" id="vPrev" title="이전 (↑)">▲</button>
+    <button class="vbtn" id="vNext" title="다음 (↓)">▼</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY = 'travel-shorts-v1';          // 직접 추가한 항목
+const PREF = 'travel-shorts-prefs-v1';   // 즐겨찾기 / 숨김 (자동 수집 항목용)
+const TYPES = ['릴스', '캐러셀', '여행쇼츠', '뉴스쇼츠', '틱톡'];
+const $ = s => document.querySelector(s);
+
+let items = load();
+let feed = { updatedAt: null, items: [] };
+let prefs = loadPrefs();
+const state = { type: '전체', region: '전체', tag: null, fav: false, src: '전체', q: '', sort: 'new' };
+let editingId = null;
+let viewIdx = 0, viewList = [];
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; }
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(items)); }
+function loadPrefs() {
+  try { return { fav: [], hidden: [], ...JSON.parse(localStorage.getItem(PREF)) }; } catch { return { fav: [], hidden: [] }; }
+}
+function savePrefs() { localStorage.setItem(PREF, JSON.stringify(prefs)); }
+
+const isAuto = it => !!it.collectedAt;
+const isFav = it => !!it.fav || prefs.fav.includes(it.id);
+const ts = it => Date.parse(it.publishedAt) || it.addedAt || 0;
+function all() {
+  const hidden = new Set(prefs.hidden);
+  return [...items, ...feed.items.filter(i => !hidden.has(i.id))];
+}
+function toggleFav(it) {
+  if (isAuto(it)) {
+    prefs.fav = isFav(it) ? prefs.fav.filter(x => x !== it.id) : [...prefs.fav, it.id];
+    savePrefs();
+  } else { it.fav = !it.fav; save(); }
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
+
+/* ---------- 링크 해석 ---------- */
+function parseUrl(raw) {
+  let u;
+  try { u = new URL(raw.trim()); } catch { return null; }
+  const host = u.hostname.replace(/^www\.|^m\./, '');
+  const path = u.pathname;
+  let m;
+  if (host === 'instagram.com') {
+    m = path.match(/^\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]+)/);
+    if (!m) return null;
+    const kind = m[1] === 'p' ? 'p' : 'reel';
+    return { platform: 'ig', kind, embedId: m[2], url: `https://www.instagram.com/${kind}/${m[2]}/`, type: kind === 'p' ? '캐러셀' : '릴스' };
+  }
+  if (host === 'youtube.com' || host === 'youtu.be' || host === 'youtube-nocookie.com') {
+    let id = null, kind = 'video';
+    if (host === 'youtu.be') id = path.slice(1, 12);
+    else if ((m = path.match(/^\/(shorts|embed|live)\/([\w-]{11})/))) { id = m[2]; if (m[1] === 'shorts') kind = 'shorts'; }
+    else if (u.searchParams.get('v')) id = u.searchParams.get('v');
+    if (!id || !/^[\w-]{11}$/.test(id)) return null;
+    return { platform: 'yt', kind, embedId: id, url: kind === 'shorts' ? `https://www.youtube.com/shorts/${id}` : `https://www.youtube.com/watch?v=${id}`, type: '여행쇼츠' };
+  }
+  if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
+    m = path.match(/\/video\/(\d+)/);
+    if (!m) return null;
+    return { platform: 'tt', kind: 'video', embedId: m[1], url: u.origin + path, type: '틱톡' };
+  }
+  return null;
+}
+
+function embedSrc(it, autoplay) {
+  if (it.platform === 'yt') {
+    const p = new URLSearchParams({ rel: '0', playsinline: '1', modestbranding: '1' });
+    if (autoplay) p.set('autoplay', '1');
+    return `https://www.youtube.com/embed/${it.embedId}?${p}`;
+  }
+  if (it.platform === 'ig') return `https://www.instagram.com/${it.kind}/${it.embedId}/embed/captioned/`;
+  if (it.platform === 'tt') return `https://www.tiktok.com/embed/v2/${it.embedId}`;
+  return '';
+}
+function iframeHtml(it, autoplay) {
+  return `<iframe src="${embedSrc(it, autoplay)}" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+}
+
+async function fetchYtTitle(it) {
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(it.url)}`);
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j.title && !it.title) { it.title = j.title; it.author = j.author_name; save(); render(); }
+  } catch { /* 제목을 못 가져와도 무시 */ }
+}
+
+/* ---------- 필터 ---------- */
+function filtered() {
+  const q = state.q.toLowerCase();
+  let list = all().filter(it =>
+    (state.type === '전체' || it.type === state.type) &&
+    (state.region === '전체' || it.region === state.region) &&
+    (!state.tag || (it.tags || []).includes(state.tag)) &&
+    (!state.fav || isFav(it)) &&
+    (state.src === '전체' || (state.src === '자동' ? isAuto(it) : !isAuto(it))) &&
+    (!q || [it.title, it.region, it.memo, it.author, ...(it.tags || [])].join(' ').toLowerCase().includes(q))
+  );
+  list.sort((a, b) => state.sort === 'new' ? ts(b) - ts(a) : ts(a) - ts(b));
+  return list;
+}
+
+function renderFilters() {
+  const pool = all();
+  const count = t => t === '전체' ? pool.length : pool.filter(i => i.type === t).length;
+  const regions = [...new Set(pool.map(i => i.region).filter(Boolean))].sort();
+  const tagCount = {};
+  pool.forEach(i => (i.tags || []).forEach(t => tagCount[t] = (tagCount[t] || 0) + 1));
+  const tags = Object.keys(tagCount).sort((a, b) => tagCount[b] - tagCount[a]);
+  if (state.region !== '전체' && !regions.includes(state.region)) state.region = '전체';
+  if (state.tag && !tags.includes(state.tag)) state.tag = null;
+
+  let h = ['전체', ...TYPES].filter(t => t === '전체' || count(t))
+    .map(t => `<button class="chip ${state.type === t ? 'on' : ''}" data-type="${t}">${t}<span class="n">${count(t)}</span></button>`).join('');
+  h += `<button class="chip ${state.fav ? 'on' : ''}" data-fav>★ 즐겨찾기</button>`;
+  h += `<span class="sep"></span><select class="chip" id="selSrc">${[['전체', '출처 전체'], ['자동', '🤖 자동 수집'], ['직접', '✋ 직접 추가']].map(([v, l]) => `<option value="${v}" ${state.src === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  if (regions.length) {
+    h += `<select class="chip" id="selRegion"><option value="전체">📍 여행지 전체</option>${regions.map(r => `<option ${state.region === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`;
+  }
+  h += `<select class="chip" id="selSort"><option value="new" ${state.sort === 'new' ? 'selected' : ''}>최신순</option><option value="old" ${state.sort === 'old' ? 'selected' : ''}>오래된순</option></select>`;
+  if (tags.length) {
+    h += `<span class="sep"></span>` + tags.slice(0, 14).map(t =>
+      `<button class="chip ${state.tag === t ? 'on' : ''}" data-tagchip="${esc(t)}">#${esc(t)}<span class="n">${tagCount[t]}</span></button>`).join('');
+  }
+  if (state.tag && !tags.slice(0, 14).includes(state.tag)) h += `<button class="chip on" data-cleartag>#${esc(state.tag)} ✕</button>`;
+  $('#filters').innerHTML = h;
+  $('#regionList').innerHTML = regions.map(r => `<option value="${esc(r)}">`).join('');
+}
+
+/* ---------- 카드 ---------- */
+function placeholder(it) {
+  if (it.platform === 'yt') {
+    return `<div class="ph" style="background-image:url('${esc(it.thumb || `https://i.ytimg.com/vi/${it.embedId}/hqdefault.jpg`)}')"><div class="play">▶</div></div>`;
+  }
+  const label = it.platform === 'ig' ? (it.kind === 'p' ? 'Instagram 게시물' : 'Instagram 릴스') : 'TikTok';
+  return `<div class="ph ${it.platform}"><div class="play">▶</div><div class="lbl">${label}</div></div>`;
+}
+
+function card(it) {
+  const d = new Date(ts(it));
+  const auto = isAuto(it), fav = isFav(it);
+  const stats = it.likes != null ? ` · ♥ ${Number(it.likes).toLocaleString()}` : '';
+  return `<article class="card" data-id="${esc(it.id)}">
+    <div class="media ${it.platform}">${placeholder(it)}</div>
+    <div class="info">
+      <div class="top">
+        <span class="badge ${it.type}">${it.type}</span>
+        ${it.popular ? `<span class="badge" style="color:var(--star)">🔥 인기</span>` : ''}
+        ${it.region ? `<span class="badge region">📍 ${esc(it.region)}</span>` : ''}
+        <div class="actions">
+          <button class="icon ${fav ? 'fav' : ''}" data-act="fav" title="즐겨찾기">${fav ? '★' : '☆'}</button>
+          <button class="icon" data-act="view" title="크게 보기">⛶</button>
+          <a class="icon" href="${esc(it.url)}" target="_blank" rel="noopener" title="원본 열기">↗</a>
+          ${auto ? '' : `<button class="icon" data-act="edit" title="수정">✎</button>`}
+          <button class="icon" data-act="del" title="${auto ? '숨기기' : '삭제'}">${auto ? '🙈' : '🗑'}</button>
+        </div>
+      </div>
+      ${it.title ? `<div class="title">${esc(it.title)}</div>` : ''}
+      ${it.memo ? `<div class="memo">${esc(it.memo)}</div>` : ''}
+      ${(it.tags || []).length ? `<div class="tags">${it.tags.map(t => `<span class="tag" data-tag="${esc(t)}">#${esc(t)}</span>`).join('')}</div>` : ''}
+      <div class="date">${auto ? '🤖 ' : ''}${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}${auto ? '' : ' 추가'}${it.author ? ' · ' + esc(it.author) : ''}${stats}</div>
+    </div>
+  </article>`;
+}
+
+function render() {
+  renderFilters();
+  const list = filtered();
+  $('#grid').innerHTML = list.map(card).join('');
+  const empty = $('#empty');
+  const upd = feed.updatedAt ? new Date(feed.updatedAt) : null;
+  $('#updated').textContent = upd ? `마지막 자동 수집 ${upd.getMonth() + 1}/${upd.getDate()} ${String(upd.getHours()).padStart(2, '0')}:${String(upd.getMinutes()).padStart(2, '0')}` : '';
+  if (!all().length) {
+    empty.hidden = false;
+    empty.innerHTML = `<h2>아직 모은 영상이 없어요</h2>
+      오른쪽 위 <b>＋ 링크 추가</b>를 눌러 인스타 릴스·게시물, 유튜브 쇼츠, 틱톡 링크를 붙여넣으세요.<br>
+      링크 여러 개를 한 번에 붙여넣어도 돼요.`;
+  } else if (!list.length) {
+    empty.hidden = false;
+    empty.innerHTML = `<h2>조건에 맞는 영상이 없어요</h2>필터나 검색어를 바꿔보세요.`;
+  } else empty.hidden = true;
+}
+
+/* 카드의 썸네일을 누르면 그 자리에서 재생 */
+$('#grid').addEventListener('click', e => {
+  const cardEl = e.target.closest('.card');
+  if (!cardEl) return;
+  const it = all().find(i => i.id === cardEl.dataset.id);
+  if (!it) return;
+  if (e.target.closest('.ph')) {
+    cardEl.querySelector('.media').innerHTML = iframeHtml(it, true);
+    return;
+  }
+  const tagEl = e.target.closest('[data-tag]');
+  if (tagEl) { state.tag = tagEl.dataset.tag; render(); return; }
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'fav') {
+    toggleFav(it);
+    const b = cardEl.querySelector('[data-act="fav"]'), on = isFav(it);
+    b.classList.toggle('fav', on); b.textContent = on ? '★' : '☆';
+    if (state.fav) render();
+  }
+  if (act === 'edit') openEdit(it);
+  if (act === 'view') openViewer(filtered().findIndex(i => i.id === it.id));
+  if (act === 'del') {
+    if (isAuto(it)) { prefs.hidden.push(it.id); savePrefs(); toast('숨겼어요 (백업 메뉴에서 되돌릴 수 있어요)'); }
+    else { items = items.filter(i => i.id !== it.id); save(); toast('삭제했어요'); }
+    render();
+  }
+});
+
+$('#filters').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.type) state.type = b.dataset.type;
+  if (b.dataset.tagchip) state.tag = state.tag === b.dataset.tagchip ? null : b.dataset.tagchip;
+  if ('fav' in b.dataset) state.fav = !state.fav;
+  if ('cleartag' in b.dataset) state.tag = null;
+  render();
+});
+$('#filters').addEventListener('change', e => {
+  if (e.target.id === 'selRegion') state.region = e.target.value;
+  if (e.target.id === 'selSrc') state.src = e.target.value;
+  if (e.target.id === 'selSort') state.sort = e.target.value;
+  render();
+});
+$('#q').addEventListener('input', e => { state.q = e.target.value; render(); });
+
+/* ---------- 추가 / 수정 ---------- */
+function openModal(id) { $(id).classList.add('open'); }
+function closeModals() { document.querySelectorAll('.modal').forEach(m => m.classList.remove('open')); }
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => {
+  if (e.target === m || e.target.closest('[data-close]')) closeModals();
+}));
+
+function openEdit(it) {
+  editingId = it?.id || null;
+  $('#editTitle').textContent = it ? '수정하기' : '링크 추가';
+  $('#fUrl').value = it?.url || '';
+  $('#fUrl').disabled = !!it;
+  $('#fType').value = it?.type || 'auto';
+  $('#fRegion').value = it?.region || (state.region !== '전체' ? state.region : '');
+  $('#fTitle').value = it?.title || '';
+  $('#fTags').value = (it?.tags || []).join(', ');
+  $('#fMemo').value = it?.memo || '';
+  updateDetect();
+  openModal('#mEdit');
+  setTimeout(() => (it ? $('#fTitle') : $('#fUrl')).focus(), 50);
+}
+
+function urlLines() { return $('#fUrl').value.split(/\s+/).map(s => s.trim()).filter(Boolean); }
+function updateDetect() {
+  const el = $('#detect');
+  if (editingId) { el.textContent = ''; return; }
+  const lines = urlLines();
+  if (!lines.length) { el.textContent = ''; el.className = 'detect'; return; }
+  const ok = lines.map(parseUrl).filter(Boolean);
+  const bad = lines.length - ok.length;
+  const names = { ig: '인스타', yt: '유튜브', tt: '틱톡' };
+  const summary = Object.entries(ok.reduce((a, p) => (a[names[p.platform]] = (a[names[p.platform]] || 0) + 1, a), {}))
+    .map(([k, v]) => `${k} ${v}개`).join(', ');
+  el.className = 'detect ' + (bad ? 'bad' : 'ok');
+  el.textContent = (summary ? `✓ ${summary} 인식` : '') + (bad ? `  ✕ 인식 못한 링크 ${bad}개` : '');
+}
+$('#fUrl').addEventListener('input', updateDetect);
+
+$('#btnSave').addEventListener('click', () => {
+  const type = $('#fType').value;
+  const region = $('#fRegion').value.trim();
+  const title = $('#fTitle').value.trim();
+  const tags = [...new Set($('#fTags').value.split(/[,#]/).map(s => s.trim()).filter(Boolean))];
+  const memo = $('#fMemo').value.trim();
+
+  if (editingId) {
+    const it = items.find(i => i.id === editingId);
+    Object.assign(it, { type: type === 'auto' ? it.type : type, region, title, tags, memo });
+    save(); closeModals(); render(); toast('수정했어요');
+    return;
+  }
+
+  const parsed = urlLines().map(parseUrl).filter(Boolean);
+  if (!parsed.length) { toast('인식할 수 있는 링크가 없어요'); return; }
+  let added = 0, dup = 0;
+  const base = Date.now();
+  parsed.forEach((p, i) => {
+    if (all().some(x => x.platform === p.platform && x.embedId === p.embedId)) { dup++; return; }
+    const it = { id: uid(), ...p, type: type === 'auto' ? p.type : type, region, title: parsed.length === 1 ? title : '', tags, memo, fav: false, addedAt: base - i };
+    items.push(it); added++;
+    if (it.platform === 'yt' && !it.title) fetchYtTitle(it);
+  });
+  save(); closeModals(); render();
+  toast(`${added}개 추가했어요` + (dup ? ` (중복 ${dup}개 건너뜀)` : ''));
+});
+
+$('#btnAdd').addEventListener('click', () => openEdit(null));
+
+/* ---------- 연속 보기 ---------- */
+function openViewer(start = 0) {
+  viewList = filtered();
+  if (!viewList.length) { toast('볼 영상이 없어요'); return; }
+  viewIdx = Math.max(0, start);
+  $('#viewer').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  showView();
+}
+function showView() {
+  const it = viewList[viewIdx];
+  const st = $('#vstage');
+  st.className = 'vstage ' + it.platform;
+  st.innerHTML = iframeHtml(it, true);
+  $('#vinfo').innerHTML = `<div class="cnt">${viewIdx + 1} / ${viewList.length} · ${it.type}${it.region ? ' · 📍 ' + esc(it.region) : ''}</div>
+    ${it.title ? `<div class="t">${esc(it.title)}</div>` : ''}
+    ${it.memo ? `<div class="m">${esc(it.memo)}</div>` : ''}
+    <a href="${esc(it.url)}" target="_blank" rel="noopener">원본 열기 ↗</a>`;
+}
+function step(d) { viewIdx = (viewIdx + d + viewList.length) % viewList.length; showView(); }
+function closeViewer() { $('#viewer').classList.remove('open'); $('#vstage').innerHTML = ''; document.body.style.overflow = ''; }
+$('#btnPlay').addEventListener('click', () => openViewer(0));
+$('#vPrev').addEventListener('click', () => step(-1));
+$('#vNext').addEventListener('click', () => step(1));
+$('#vClose').addEventListener('click', closeViewer);
+let wheelLock = 0;
+$('#viewer').addEventListener('wheel', e => {
+  if (Date.now() < wheelLock || Math.abs(e.deltaY) < 30) return;
+  wheelLock = Date.now() + 600; step(e.deltaY > 0 ? 1 : -1);
+});
+document.addEventListener('keydown', e => {
+  if ($('#viewer').classList.contains('open')) {
+    if (e.key === 'Escape') closeViewer();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+    return;
+  }
+  if (e.key === 'Escape') closeModals();
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && $('#mEdit').classList.contains('open')) $('#btnSave').click();
+});
+
+/* ---------- 백업 ---------- */
+$('#btnMore').addEventListener('click', () => openModal('#mMore'));
+$('#btnExport').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ items, prefs }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const d = new Date();
+  a.download = `여행숏폼_백업_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$('#btnImport').addEventListener('click', () => $('#fileImport').click());
+$('#fileImport').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const raw = JSON.parse(await f.text());
+    const data = Array.isArray(raw) ? raw : raw.items;
+    if (!Array.isArray(data)) throw 0;
+    if (raw.prefs) {
+      prefs.fav = [...new Set([...prefs.fav, ...(raw.prefs.fav || [])])];
+      prefs.hidden = [...new Set([...prefs.hidden, ...(raw.prefs.hidden || [])])];
+      savePrefs();
+    }
+    let added = 0;
+    data.forEach(d => {
+      if (!d.platform || !d.embedId || items.some(x => x.platform === d.platform && x.embedId === d.embedId)) return;
+      items.push({ ...d, id: d.id || uid() }); added++;
+    });
+    save(); render(); closeModals(); toast(`${added}개 불러왔어요`);
+  } catch { toast('파일을 읽지 못했어요'); }
+  e.target.value = '';
+});
+$('#btnUnhide').addEventListener('click', () => {
+  const n = prefs.hidden.length;
+  prefs.hidden = []; savePrefs(); render(); closeModals();
+  toast(n ? `${n}개를 다시 보이게 했어요` : '숨긴 항목이 없어요');
+});
+
+render();
+fetch('data/feed.json', { cache: 'no-store' })
+  .then(r => r.ok ? r.json() : null)
+  .then(j => { if (j?.items) { feed = j; render(); } })
+  .catch(() => { /* 로컬에서 file:// 로 열었거나 아직 수집 전 */ });
+</script>
+</body>
+</html>

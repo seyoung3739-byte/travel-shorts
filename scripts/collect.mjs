@@ -1,0 +1,153 @@
+// 여행 숏폼 자동 수집기
+// - 유튜브: YOUTUBE_API_KEY 가 있으면 config.json 의 검색어로 최근 쇼츠를 수집
+// - 인스타: IG_USER_ID, IG_ACCESS_TOKEN 이 있으면 config.json 의 해시태그 인기/최신 게시물을 수집
+// 결과는 data/feed.json 에 누적 저장된다 (중복 제거, 오래된 항목 정리).
+
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const FEED = join(ROOT, 'data', 'feed.json');
+const GRAPH = 'https://graph.facebook.com/v21.0';
+
+const config = JSON.parse(await readFile(join(ROOT, 'config.json'), 'utf8'));
+const { YOUTUBE_API_KEY, IG_USER_ID, IG_ACCESS_TOKEN } = process.env;
+
+async function getJson(url) {
+  const r = await fetch(url);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) {
+    const msg = j.error?.message || r.statusText;
+    throw new Error(`${r.status} ${msg}`);
+  }
+  return j;
+}
+
+// ISO 8601 duration (PT1M5S) → 초
+function seconds(iso) {
+  const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso || '');
+  if (!m) return Infinity;
+  return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+}
+
+async function collectYoutube() {
+  if (!YOUTUBE_API_KEY) { console.log('[유튜브] YOUTUBE_API_KEY 없음 → 건너뜀'); return []; }
+  const after = new Date(Date.now() - config.youtubeDaysBack * 864e5).toISOString();
+  const found = new Map(); // videoId → {type, tags}
+
+  for (const { q, type, tag } of config.youtubeQueries) {
+    try {
+      const p = new URLSearchParams({
+        part: 'snippet', type: 'video', videoDuration: 'short', order: 'date',
+        q, maxResults: '25', publishedAfter: after, regionCode: 'KR', relevanceLanguage: 'ko', key: YOUTUBE_API_KEY,
+      });
+      const j = await getJson(`https://www.googleapis.com/youtube/v3/search?${p}`);
+      for (const it of j.items || []) {
+        const id = it.id?.videoId;
+        if (!id) continue;
+        const prev = found.get(id);
+        if (prev) prev.tags.add(tag);
+        else found.set(id, { type, tags: new Set([tag]) });
+      }
+      console.log(`[유튜브] "${q}" → ${j.items?.length || 0}개`);
+    } catch (e) { console.warn(`[유튜브] "${q}" 실패: ${e.message}`); }
+  }
+
+  // 길이 확인 (search 의 'short' 는 4분 미만이라 쇼츠 길이로 한 번 더 거른다)
+  const ids = [...found.keys()];
+  const out = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    try {
+      const p = new URLSearchParams({ part: 'snippet,contentDetails', id: ids.slice(i, i + 50).join(','), key: YOUTUBE_API_KEY });
+      const j = await getJson(`https://www.googleapis.com/youtube/v3/videos?${p}`);
+      for (const v of j.items || []) {
+        if (seconds(v.contentDetails?.duration) > config.youtubeMaxSeconds) continue;
+        const meta = found.get(v.id);
+        out.push({
+          id: `yt:${v.id}`, platform: 'yt', kind: 'shorts', embedId: v.id,
+          url: `https://www.youtube.com/shorts/${v.id}`,
+          type: meta.type, tags: [...meta.tags],
+          title: v.snippet.title, author: v.snippet.channelTitle,
+          thumb: v.snippet.thumbnails?.high?.url || `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
+          publishedAt: v.snippet.publishedAt,
+        });
+      }
+    } catch (e) { console.warn(`[유튜브] 상세 조회 실패: ${e.message}`); }
+  }
+  console.log(`[유튜브] 쇼츠 ${out.length}개 수집`);
+  return out;
+}
+
+async function collectInstagram() {
+  if (!IG_USER_ID || !IG_ACCESS_TOKEN) { console.log('[인스타] IG_USER_ID / IG_ACCESS_TOKEN 없음 → 건너뜀'); return []; }
+  const out = [];
+  const fields = 'id,media_type,media_product_type,permalink,caption,timestamp,like_count,comments_count';
+
+  for (const tag of config.instagramHashtags) {
+    try {
+      const s = await getJson(`${GRAPH}/ig_hashtag_search?${new URLSearchParams({ user_id: IG_USER_ID, q: tag, access_token: IG_ACCESS_TOKEN })}`);
+      const hid = s.data?.[0]?.id;
+      if (!hid) { console.warn(`[인스타] #${tag} 해시태그 ID 없음`); continue; }
+
+      for (const edge of ['top_media', 'recent_media']) {
+        try {
+          const j = await getJson(`${GRAPH}/${hid}/${edge}?${new URLSearchParams({ user_id: IG_USER_ID, fields, limit: '50', access_token: IG_ACCESS_TOKEN })}`);
+          for (const m of j.data || []) {
+            const sc = /instagram\.com\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]+)/.exec(m.permalink || '');
+            if (!sc) continue;
+            const isReel = m.media_product_type === 'REELS' || sc[1] !== 'p';
+            const isCarousel = m.media_type === 'CAROUSEL_ALBUM';
+            if (!isReel && !isCarousel) continue; // 단일 사진은 제외
+            const kind = isReel ? 'reel' : 'p';
+            out.push({
+              id: `ig:${sc[2]}`, platform: 'ig', kind, embedId: sc[2],
+              url: `https://www.instagram.com/${kind}/${sc[2]}/`,
+              type: isReel ? '릴스' : '캐러셀', tags: [tag],
+              title: (m.caption || '').split('\n')[0].slice(0, 120),
+              likes: m.like_count, comments: m.comments_count,
+              publishedAt: m.timestamp, popular: edge === 'top_media',
+            });
+          }
+          console.log(`[인스타] #${tag} ${edge} → ${j.data?.length || 0}개`);
+        } catch (e) { console.warn(`[인스타] #${tag} ${edge} 실패: ${e.message}`); }
+      }
+    } catch (e) { console.warn(`[인스타] #${tag} 검색 실패: ${e.message}`); }
+  }
+  console.log(`[인스타] 릴스/캐러셀 ${out.length}개 수집`);
+  return out;
+}
+
+// ---- 병합 ----
+let feed = { updatedAt: null, items: [] };
+let hadFile = true;
+try { feed = JSON.parse(await readFile(FEED, 'utf8')); } catch { hadFile = false; }
+
+const now = new Date().toISOString();
+const byId = new Map(feed.items.map(i => [i.id, i]));
+const fresh = [...await collectYoutube(), ...await collectInstagram()];
+if (!fresh.length && hadFile) {
+  console.log('수집된 항목이 없어 feed.json 을 그대로 둡니다.');
+  process.exit(0);
+}
+let added = 0;
+for (const it of fresh) {
+  const prev = byId.get(it.id);
+  if (prev) {
+    // 태그는 합치고, 좋아요 수 등은 최신값으로
+    Object.assign(prev, { ...it, tags: [...new Set([...(prev.tags || []), ...it.tags])], collectedAt: prev.collectedAt, popular: prev.popular || it.popular });
+  } else {
+    byId.set(it.id, { ...it, collectedAt: now });
+    added++;
+  }
+}
+
+const cutoff = Date.now() - config.keepDays * 864e5;
+const items = [...byId.values()]
+  .filter(i => new Date(i.publishedAt || i.collectedAt).getTime() >= cutoff)
+  .sort((a, b) => new Date(b.publishedAt || b.collectedAt) - new Date(a.publishedAt || a.collectedAt))
+  .slice(0, config.maxItems);
+
+await mkdir(dirname(FEED), { recursive: true });
+await writeFile(FEED, JSON.stringify({ updatedAt: now, items }, null, 1) + '\n');
+console.log(`완료: 새 항목 ${added}개, 전체 ${items.length}개`);

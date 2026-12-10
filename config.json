@@ -1,0 +1,15 @@
+{
+  "instagramHashtags": ["감성숙소", "겨울여행", "키즈펜션", "독채풀빌라"],
+  "youtubeQueries": [
+    { "q": "감성숙소 #shorts", "type": "여행쇼츠", "tag": "감성숙소" },
+    { "q": "겨울여행 #shorts", "type": "여행쇼츠", "tag": "겨울여행" },
+    { "q": "키즈펜션 #shorts", "type": "여행쇼츠", "tag": "키즈펜션" },
+    { "q": "독채풀빌라 #shorts", "type": "여행쇼츠", "tag": "독채풀빌라" },
+    { "q": "여행 뉴스 #shorts", "type": "뉴스쇼츠", "tag": "여행뉴스" },
+    { "q": "숙박 펜션 뉴스 #shorts", "type": "뉴스쇼츠", "tag": "숙박뉴스" }
+  ],
+  "youtubeMaxSeconds": 180,
+  "youtubeDaysBack": 14,
+  "keepDays": 90,
+  "maxItems": 800
+}
