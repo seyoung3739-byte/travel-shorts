@@ -186,12 +186,12 @@
           <div class="vidbox" id="vidBox"><b>🎬 영상 파일을 넣어주세요</b>
             <p>이 릴스는 인스타가 영상 파일을 주지 않아요 (음원 저작권 릴스 등). 릴스를 <b>화면 녹화</b>(윈도우키+Alt+R 또는 캡처 도구 → 녹화)하거나 휴대폰에서 저장한 영상을 넣으면 <b>장면 7장</b>을 캡처해요.</p>
             <button class="bbtn" data-vid style="width:100%">영상 파일 고르기 (또는 끌어다 놓기)</button></div>
-          <div class="note">릴스: 영상 장면을 캡처해 <b>작업실\가져온것</b> 폴더에 저장해요 (직접 가공용)</div>
+          <div class="note">릴스: 영상을 받아 <b>장면 7장을 자동 촬영</b>해요 (<b>작업실\가져온것</b> 폴더에도 저장)</div>
           <div class="note">캐러셀: 모든 장을 원본 화질로 가져와요. 처음 보는 계정은 <b>사용 허락 체크</b> 후 가져와요.</div>
           <div class="note">숙소 고르기: <span class="pill" data-goto="find">🔎 숙소 모음</span> 탭에서 해시태그를 누르면 좋아요·댓글순으로 모아줘요 → <b>[링크 넣기]</b></div>
           <div class="note">원본 확인: <a class="pill" id="openIg" target="_blank">📷 인스타에서 열기</a> 를 누르면 게시물이 새 탭에서 열려요</div>
           <label class="chk"><input type="checkbox" id="autoFix" checked><span>가져온 뒤 AI로 전부 가공 <span class="hint">(GPT · 자막 빼기 · 1장 20초~1분)</span></span></label>
-          <label class="chk"><input type="checkbox" id="autoVideo"><span>영상 사진 자동 가공 <span class="hint">(자막 지우기)</span></span></label>
+          <label class="chk"><input type="checkbox" id="autoVideo" checked><span>영상 사진 자동 가공 <span class="hint">(자막 지우기)</span></span></label>
         </div>
         <div class="card" style="margin-top:10px">
           <div class="step"><b>2</b>원고</div>
@@ -458,6 +458,7 @@ async function doFetch() {
   startProject(r); changed(); loadState();
   const noVideo = r.post.type === '릴스' && !P.images.some(i => i.video);
   $('#vidBox').classList.toggle('show', noVideo);
+  if (r.note) toast(r.note);
   if (noVideo) msg($('#fetchMsg'), `✅ ${esc(r.post.author)} 릴스의 표지 사진과 글을 가져왔어요. 영상 장면은 아래에 영상 파일을 넣으면 캡처해요.`, 'ok');
   if ($('#autoFix').checked) fixAll(i => !i.video || $('#autoVideo').checked);
 }

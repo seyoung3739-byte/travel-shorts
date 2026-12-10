@@ -200,24 +200,46 @@ def download_bytes(url):
         return r.read()
 
 
-def video_frames(url, n=6):
-    """릴스 영상을 받아 고르게 n 장면을 캡처."""
+def frames_from_file(path, n=7):
+    """영상 파일에서 처음~끝을 고르게 n 장면 캡처."""
+    cap = cv2.VideoCapture(str(path))
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
+    frames = []
+    for i in range(n):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * (0.04 + 0.92 * (i + 0.5) / n)))
+        ok, fr = cap.read()
+        if ok:
+            frames.append(fr)
+    cap.release()
+    return frames
+
+
+def video_frames(url, n=7):
+    """릴스 영상 주소를 받아 장면 캡처."""
     with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as f:
         f.write(download_bytes(url))
         path = f.name
     try:
-        cap = cv2.VideoCapture(path)
-        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
-        frames = []
-        for i in range(n):
-            cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * (i + 0.5) / n))
-            ok, fr = cap.read()
-            if ok:
-                frames.append(fr)
-        cap.release()
-        return frames
+        return frames_from_file(path, n)
     finally:
         os.unlink(path)
+
+
+def ytdlp_frames(post_url, n=7):
+    """인스타가 API 로 영상을 주지 않는 릴스: yt-dlp 로 받아서 장면 캡처."""
+    try:
+        import yt_dlp
+    except ImportError:
+        raise RuntimeError('yt-dlp 가 설치돼 있지 않아요.') from None
+    with tempfile.TemporaryDirectory() as d:
+        opts = {'quiet': True, 'no_warnings': True, 'noprogress': True, 'noplaylist': True, 'format': 'best[ext=mp4]/best',
+                'outtmpl': os.path.join(d, 'v.%(ext)s'), 'socket_timeout': 30}
+        with yt_dlp.YoutubeDL(opts) as y:
+            y.download([post_url])
+        files = [os.path.join(d, x) for x in os.listdir(d)]
+        if not files:
+            raise RuntimeError('영상을 받지 못했어요.')
+        return frames_from_file(max(files, key=os.path.getsize), n)
 
 
 def save_img(path, img):
@@ -313,9 +335,17 @@ def fetch(url, account, permitted):
                 imgs.append(save_img(folder / f'영상{vi}_장면{fi}.jpg', fr))
         except Exception as e:
             print('영상 캡처 실패:', e)
+    note = ''
+    if info['kind'] == 'reel' and not any('장면' in x for x in imgs):
+        try:
+            for fi, fr in enumerate(ytdlp_frames(info['url']), 1):
+                imgs.append(save_img(folder / f'영상1_장면{fi}.jpg', fr))
+        except Exception as e:
+            print('yt-dlp 영상 캡처 실패:', e)
+            note = '영상 자동 촬영에 실패했어요. 영상 파일을 넣으면 장면을 캡처해요.'
     if not imgs:
         raise RuntimeError('이미지를 받지 못했어요. 저작권 음원 릴스 등은 인스타가 파일을 주지 않아요. 캡처자동보정을 써주세요.')
-    return {'ok': True, 'post': {**info, 'images': None, 'videos': None}, 'files': imgs}
+    return {'ok': True, 'post': {**info, 'images': None, 'videos': None}, 'files': imgs, 'note': note}
 
 
 def fix(file, engine):

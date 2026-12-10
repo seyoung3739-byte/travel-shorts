@@ -9,7 +9,7 @@ if not exist "%PY%" (
 )
 "%PY%" -c "import rapidocr_onnxruntime, onnxruntime, cv2, PIL" 2>nul || (
   echo 필요한 프로그램을 설치하고 있어요...
-  "%PY%" -m pip install -q --disable-pip-version-check rapidocr_onnxruntime onnxruntime opencv-python-headless numpy pillow || (echo 설치에 실패했어요. & exit /b 1)
+  "%PY%" -m pip install -q --disable-pip-version-check rapidocr_onnxruntime onnxruntime opencv-python-headless numpy pillow yt-dlp || (echo 설치에 실패했어요. & exit /b 1)
 )
 
 if not exist "%HOME_DIR%\models\lama_fp32.onnx" (
