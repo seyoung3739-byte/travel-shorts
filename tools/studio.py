@@ -468,7 +468,7 @@ def merge_in_mask(img, out, mask):
     return (img.astype(np.float32) * (1 - soft) + out.astype(np.float32) * soft).astype(np.uint8)
 
 
-def codex_edit(img, mask, retouch=False):
+def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
     exe = codex_exe()
     if not exe:
         raise RuntimeError('Codex 앱을 찾지 못했어요.')
@@ -487,10 +487,32 @@ def codex_edit(img, mask, retouch=False):
                       'Then apply only a very light photo correction, like a gentle editing filter: '
                       'slightly brighter and cleaner, a touch more color. The result must look almost identical to the original. '
                       'Keep the same place, framing, aspect ratio, objects and layout. Do not add or remove any objects. ')
+        if mode == 'ai':
+            prompt = ('Use your image generation tool to EDIT the attached photo (input.png) of a travel accommodation. '
+                      'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
+                      'Improve the image quality: sharper details, less noise and blur, clean natural colors and good exposure. '
+                      'Show the same scene from a slightly different camera angle, as if a photographer took another shot a few steps away. '
+                      'It must clearly be the same place with the same objects, materials and layout. Do not invent new rooms or objects. ')
+        ref_args = []
+        if mode == 'style':
+            for k, rimg in enumerate(refs[:3], 1):
+                rp = os.path.join(d, f'style_ref{k}.jpg')
+                cv2.imwrite(rp, rimg)
+                ref_args.append(f'--image={rp}')
+            prompt = ('Use your image generation tool to EDIT the FIRST attached photo (input.png) of a travel accommodation. '
+                      'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
+                      'Improve the quality: sharp, clean, well exposed. ')
+            if ref_args:
+                prompt += (f'The other attached images (style_ref*.jpg) are posts from the Instagram account @{account}. '
+                           'Re-edit input.png so it matches their look: the same color grading, tone, contrast, warmth and the same kind of '
+                           'composition (level horizon, centered wide framing, crop feel). Do not copy any content from the reference images. ')
+            else:
+                prompt += 'Give it a bright, warm, clean premium travel-magazine look with a level horizon and a well balanced wide composition. '
+            prompt += 'It must clearly be the same place with the same objects and layout. Do not invent new objects. '
         prompt += 'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.'
         try:
             r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '--enable', 'image_generation', '-c', 'approval_policy="never"',
-                                '-s', 'read-only', '-C', d, prompt, f'--image={src}'], stdin=subprocess.DEVNULL, env=codex_env(), capture_output=True, text=True, timeout=300, encoding='utf8', errors='ignore')
+                                '-s', 'read-only', '-C', d, prompt, f'--image={src}', *ref_args], stdin=subprocess.DEVNULL, env=codex_env(), capture_output=True, text=True, timeout=300, encoding='utf8', errors='ignore')
         except subprocess.TimeoutExpired:
             raise RuntimeError('Codex 가 5분 안에 끝내지 못했어요.') from None
         log = (r.stdout or '') + (r.stderr or '')
@@ -507,7 +529,89 @@ def codex_edit(img, mask, retouch=False):
         print('Codex 출력:', log[-2000:])
         raise RuntimeError('Codex 가 이미지를 만들지 못했어요. Codex 에 Pro 계정으로 로그인돼 있는지 확인해 주세요.')
     out = cv2.resize(out, (pimg.shape[1], pimg.shape[0]), interpolation=cv2.INTER_CUBIC)[top:top + h, left:left + w]
-    return out if retouch else merge_in_mask(img, out, mask)
+    return out if (retouch or mode) else merge_in_mask(img, out, mask)
+
+
+STYLE_CACHE = {}
+
+
+def style_refs(account):
+    """@계정의 최근 사진 3장 (색감·구도 참고용). 비즈니스·크리에이터 계정이면 공식 API 로 가져온다."""
+    account = (account or '').strip().lstrip('@').lower()
+    if not account:
+        return []
+    if account in STYLE_CACHE:
+        return STYLE_CACHE[account]
+    folder = WORK / '스타일' / account
+    refs = [rt.imread(f) for f in sorted(folder.glob('*.jpg'))][:3] if folder.exists() else []
+    refs = [r for r in refs if r is not None]
+    if not refs:
+        try:
+            uid = keys().get('IG_USER_ID')
+            r = ig_get(uid, {'fields': f'business_discovery.username({account}){{media.limit(12){{media_type,media_url,thumbnail_url}}}}'})
+            for m in r.get('business_discovery', {}).get('media', {}).get('data', []):
+                u = m.get('thumbnail_url') if m.get('media_type') == 'VIDEO' else m.get('media_url')
+                if not u:
+                    continue
+                img = cv2.imdecode(np.frombuffer(download_bytes(u), np.uint8), cv2.IMREAD_COLOR)
+                if img is not None:
+                    refs.append(img)
+                    save_img(folder / f'{len(refs):02d}.jpg', img)
+                if len(refs) >= 3:
+                    break
+        except Exception as e:
+            print(f'@{account} 스타일 사진 가져오기 실패:', e)
+    refs = [cv2.resize(r, (768, int(768 * r.shape[0] / r.shape[1]))) for r in refs]
+    STYLE_CACHE[account] = refs
+    return refs
+
+
+SCENES = ['전경', '외관', '수영장·온천', '시설', '객실', '음식·뷰']
+
+
+def scene_order(files):
+    """Codex 가 사진을 보고 전경→외관→수영장·온천→시설→통창 객실→음식·뷰 순서로 정렬."""
+    exe = codex_exe()
+    if not exe:
+        raise RuntimeError('Codex 앱을 찾지 못했어요.')
+    files = files[:20]
+    with tempfile.TemporaryDirectory() as d:
+        args, keep = [], []
+        for f in files:
+            img = rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1)))
+            if img is None:
+                continue
+            img = cv2.resize(img, (384, int(384 * img.shape[0] / img.shape[1])))
+            p = os.path.join(d, f'img{len(args) + 1:02d}.jpg')
+            cv2.imwrite(p, img)
+            args.append(f'--image={p}')
+            keep.append(f)
+        files = keep
+        if len(files) < 2:
+            return {'ok': True, 'files': files, 'labels': ['기타'] * len(files)}
+        outp = os.path.join(d, 'answer.txt')
+        prompt = (f'There are {len(args)} attached photos of one travel accommodation, named img01.jpg, img02.jpg, ... in the given order. '
+                  'Classify each photo into exactly one category: '
+                  '"전경" (wide/aerial overview of the whole property or landscape), "외관" (building exterior, entrance), '
+                  '"수영장·온천" (pool, hot tub, spa, onsen), "시설" (facilities: lounge, bbq, garden, kitchen, amenities), '
+                  '"객실" (bedroom, living room, bathroom, windows), "음식·뷰" (food, dining, scenic view), "기타" (people, text slides, other). '
+                  'Answer ONLY a JSON array of category strings, one per photo, in order. No other text. Do not run code.')
+        try:
+            r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '-c', 'approval_policy="never"', '-s', 'read-only', '-C', d,
+                                '-o', outp, prompt, *args], stdin=subprocess.DEVNULL, env=codex_env(), capture_output=True,
+                               text=True, timeout=240, encoding='utf8', errors='ignore')
+        except subprocess.TimeoutExpired:
+            raise RuntimeError('장면 고르기가 너무 오래 걸려서 멈췄어요.') from None
+        ans = Path(outp).read_text(encoding='utf8', errors='ignore') if os.path.exists(outp) else (r.stdout or '')
+    m = re.findall(r'\[[^\[\]]*\]', ans, re.S)
+    if not m:
+        print('장면 고르기 출력:', ((r.stdout or '') + (r.stderr or ''))[-1500:])
+        raise RuntimeError('Codex 가 장면을 고르지 못했어요.')
+    labels = json.loads(m[-1])
+    labels = (list(labels) + ['기타'] * len(files))[:len(files)]
+    rank = {c: k for k, c in enumerate(SCENES)}
+    order = sorted(range(len(files)), key=lambda k: (rank.get(labels[k], len(SCENES)), k))
+    return {'ok': True, 'files': [files[k] for k in order], 'labels': [labels[k] for k in order]}
 
 
 def enhance_light(img):
@@ -597,7 +701,7 @@ def fetch(url, account, permitted):
     return {'ok': True, 'post': {**info, 'images': None, 'videos': None}, 'files': imgs, 'note': note}
 
 
-def fix(file, engine, level='light'):
+def fix(file, engine, level='light', account=''):
     """level: text(자막만) / light(자막 + 살짝 보정) / ai(AI 가 자막 빼고 전체 리터치)"""
     src = WORK / urllib.parse.unquote(file.replace('/files/', '', 1))
     img = rt.imread(src)
@@ -605,7 +709,13 @@ def fix(file, engine, level='light'):
         raise RuntimeError('이미지를 열 수 없어요.')
     mask = rt.text_mask(img)
     n = int(cv2.connectedComponents(mask)[0] - 1) if mask is not None else 0
-    if level == 'ai' and engine in ('codex', 'gpt'):
+    if level in ('ai', 'style'):
+        if engine != 'codex':
+            raise RuntimeError('AI 전부 가공·스타일 가공은 "ChatGPT 구독으로 빼기"(Codex) 에서만 돼요. 이미지 칸에서 바꿔주세요.')
+        m = mask if mask is not None else np.zeros(img.shape[:2], np.uint8)
+        out = codex_edit(img, m, mode=level, refs=style_refs(account) if level == 'style' else (), account=account)
+        level = level + ('_' + safe_name(account) if level == 'style' and account else '')
+    elif level == 'retouch' and engine in ('codex', 'gpt'):
         m = mask if mask is not None else np.zeros(img.shape[:2], np.uint8)
         out = codex_edit(img, m, True) if engine == 'codex' else gpt_edit(img, m, True)
     else:
@@ -735,7 +845,9 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/fetch':
                 return self.send(200, fetch(req.get('url'), req.get('account'), req.get('permitted')))
             if path == '/api/fix':
-                return self.send(200, fix(req['file'], req.get('engine', 'gpt'), req.get('level', 'light')))
+                return self.send(200, fix(req['file'], req.get('engine', 'gpt'), req.get('level', 'light'), req.get('account', '')))
+            if path == '/api/order':
+                return self.send(200, scene_order(req.get('files') or []))
             if path == '/api/save-cards':
                 return self.send(200, save_cards(req.get('name', ''), req.get('pngs', [])))
             if path == '/api/info':
