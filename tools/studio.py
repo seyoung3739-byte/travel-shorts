@@ -201,13 +201,16 @@ def ytdlp_info(post_url, code, kind):
     except ImportError:
         return None
     try:
-        with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'noprogress': True, 'socket_timeout': 30}) as y:
+        with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'noprogress': True, 'socket_timeout': 30,
+                               'ignore_no_formats_error': True}) as y:   # 사진만 있는 게시물도 정보는 받기
             info = y.extract_info(post_url, download=False)
     except Exception as e:
         print('yt-dlp 정보 가져오기 실패:', e)
         return None
     ents = [e for e in (info.get('entries') or [info]) if e]
     def best_thumb(e):
+        if e.get('thumbnail'):          # 잘리지 않은 원본 크기
+            return e['thumbnail']
         th = [t for t in (e.get('thumbnails') or []) if t.get('url')]
         th.sort(key=lambda t: (t.get('width') or 0) * (t.get('height') or 0))
         return th[-1]['url'] if th else e.get('thumbnail')
@@ -221,7 +224,8 @@ def ytdlp_info(post_url, code, kind):
         'caption': (info.get('description') or (ents[0].get('description') if ents else '') or '')[:2000],
         'likes': info.get('like_count'), 'comments': info.get('comment_count'),
         'date': datetime.fromtimestamp(ts).isoformat() if ts else None,
-        'images': images[:1] if is_reel else images, 'videos': [], 'author': None,
+        'images': images[:1] if is_reel else images, 'videos': [],
+        'author': ('@' + info['channel']) if re.fullmatch(r'[\w.]+', info.get('channel') or '') else None,
     }
 
 
@@ -460,13 +464,18 @@ def fetch(url, account, permitted):
         raise RuntimeError('인스타 게시물/릴스 링크가 아니에요. (instagram.com/p/… 또는 /reel/…)')
     code = sc.group(2)
     account = (account or '').strip().lstrip('@').lower()
+    clean = url.split('?')[0]
     info = SEARCH_CACHE.get(code)
+    if info and not (info['images'] or info['videos']):
+        info = None
+    # 1) 링크로 바로 가져오기 (yt-dlp) — 계정 종류와 상관없이 공개 게시물이면 됨
+    if not info:
+        info = ytdlp_info(clean, code, sc.group(1))
     if not account:
-        account = (info or {}).get('author', '') or lookup_author(code)
-        account = (account or '').lstrip('@').lower()
+        account = ((info or {}).get('author') or lookup_author(code) or '').lstrip('@').lower()
     if not account:
-        raise RuntimeError('이 게시물의 계정을 자동으로 찾지 못했어요 (비공개·삭제·연령 제한 게시물일 수 있어요). '
-                           '링크 뒤에 한 칸 띄우고 @계정아이디 를 붙여서 다시 가져와 주세요.')
+        raise RuntimeError('이 게시물을 열 수 없어요 (비공개·삭제·연령 제한 게시물일 수 있어요). '
+                           '링크가 맞는지 인스타에서 열어 확인해 주세요.')
     p = permits()
     if account not in p:
         if not permitted:
@@ -474,11 +483,14 @@ def fetch(url, account, permitted):
                     'message': f'@{account} 은(는) 처음 보는 계정이에요. 사용 허락을 받았다면 체크해 주세요.'}
         p[account] = {'account': account, 'date': datetime.now().strftime('%Y-%m-%d %H:%M'), 'note': f'작업실에서 체크 ({url})'}
         save_permits(p)
-    if not info or not (info['images'] or info['videos']):
-        info = find_in_account(account, code) or ytdlp_info(url.split('?')[0], code, sc.group(1))
-        if not info:
-            raise RuntimeError(f'@{account} 의 게시물을 가져오지 못했어요. '
-                               '계정 아이디가 맞는지 확인해 주세요. 개인 계정이면 API 로 가져올 수 없어서 캡처자동보정을 써주세요.')
+    # 2) 안 되면 공식 API (비즈니스·크리에이터 계정의 최근 100개)
+    if not info:
+        try:
+            info = find_in_account(account, code)
+        except Exception as e:
+            print('API 로 찾기 실패:', e)
+    if not info:
+        raise RuntimeError(f'@{account} 의 게시물을 가져오지 못했어요. 잠시 뒤 다시 해 보거나, 안 되면 화면 캡처 후 캡처자동보정을 써주세요.')
     info['author'] = '@' + account
     folder = WORK / '가져온것' / account / code
     imgs = []
