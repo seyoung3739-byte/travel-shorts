@@ -70,6 +70,20 @@ def save_permits(p):
     PERMIT.write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding='utf8')
 
 
+SETTINGS = WORK / '설정.json'
+
+
+def settings():
+    if SETTINGS.exists():
+        return json.loads(SETTINGS.read_text(encoding='utf8'))
+    return {'permitAll': True, 'since': datetime.now().strftime('%Y-%m-%d %H:%M')}   # 사용자 요청(2026-12-11): 허락 체크 생략
+
+
+def save_settings(d):
+    WORK.mkdir(parents=True, exist_ok=True)
+    SETTINGS.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf8')
+
+
 # ---------------- 인스타 ----------------
 def ig_get(path, params):
     k = keys()
@@ -515,10 +529,13 @@ def fetch(url, account, permitted):
                            '링크가 맞는지 인스타에서 열어 확인해 주세요.')
     p = permits()
     if account not in p:
+        if settings().get('permitAll'):   # 전체 허락 설정: 묻지 않고 기록만 남김
+            permitted = True
+            url = f'{url} · 전체 허락 설정'
         if not permitted:
             return {'need': 'permit', 'code': code, 'account': account,
                     'message': f'@{account} 은(는) 처음 보는 계정이에요. 사용 허락을 받았다면 체크해 주세요.'}
-        p[account] = {'account': account, 'date': datetime.now().strftime('%Y-%m-%d %H:%M'), 'note': f'작업실에서 체크 ({url})'}
+        p[account] = {'account': account, 'date': datetime.now().strftime('%Y-%m-%d %H:%M'), 'note': f'작업실 ({url})'}
         save_permits(p)
     # 2) 안 되면 공식 API (비즈니스·크리에이터 계정의 최근 100개)
     if not info:
@@ -660,6 +677,7 @@ class H(BaseHTTPRequestHandler):
                 'hashtags': config().get('instagramHashtags', []),
                 'hasIg': bool(k.get('IG_ACCESS_TOKEN')), 'hasGpt': bool(k.get('OPENAI_API_KEY')), 'hasCodex': bool(codex_exe()), 'codexLogin': codex_logged_in(),
                 'permits': sorted(permits().values(), key=lambda x: x['account']),
+                'permitAll': bool(settings().get('permitAll')),
                 'workDir': str(WORK), 'keysFile': str(KEYS),
             })
         if path.startswith('/files/'):
@@ -698,6 +716,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, fix(req['file'], req.get('engine', 'gpt'), req.get('level', 'light')))
             if path == '/api/save-cards':
                 return self.send(200, save_cards(req.get('name', ''), req.get('pngs', [])))
+            if path == '/api/settings':
+                d = settings()
+                d.update({k: v for k, v in req.items() if k in ('permitAll',)})
+                d['since'] = datetime.now().strftime('%Y-%m-%d %H:%M')
+                save_settings(d)
+                return self.send(200, {'ok': True, **d})
             if path == '/api/upload':
                 return self.send(200, upload(req.get('data', ''), req.get('url', ''), req.get('account', ''), req.get('code', ''), req.get('frame', 0)))
             if path == '/api/project-save':

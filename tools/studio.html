@@ -188,7 +188,7 @@
             <button class="bbtn" id="btnRetry" style="width:100%">다시 촬영하기</button>
             <p style="margin:8px 0 0">그래도 안 되면 <a href="#" data-vid style="color:inherit;font-weight:700">영상 파일 직접 넣기</a></p></div>
           <div class="note">릴스: 영상을 받아 <b>장면 7장을 자동 촬영</b>해요 (<b>작업실\가져온것</b> 폴더에도 저장)</div>
-          <div class="note">캐러셀: 모든 장을 원본 화질로 가져와요. 처음 보는 계정은 <b>사용 허락 체크</b> 후 가져와요.</div>
+          <div class="note">캐러셀: 모든 장을 원본 화질로 가져와요. 어떤 계정을 썼는지는 설정의 <b>사용한 계정 기록</b>에 남아요.</div>
           <div class="note">숙소 고르기: <span class="pill" data-goto="find">🔎 숙소 모음</span> 탭에서 해시태그를 누르면 좋아요·댓글순으로 모아줘요 → <b>[링크 넣기]</b></div>
           <div class="note">원본 확인: <a class="pill" id="openIg" target="_blank">📷 인스타에서 열기</a> 를 누르면 게시물이 새 탭에서 열려요</div>
           <label class="chk"><input type="checkbox" id="autoFix" checked><span>가져온 뒤 AI로 전부 가공 <span class="hint">(자막 빼기 · 1장 30초~2분)</span></span></label>
@@ -308,7 +308,8 @@
   <div class="stat"><span>GPT API 키 (충전식)</span><span id="stGpt">…</span></div>
   <button class="sbtn" id="btnKeys" style="width:100%;margin-top:8px;padding:8px">🔑 키 파일 열기</button>
   <div class="hint" style="margin-top:6px">메모장이 열리면 = 뒤에 값을 붙여넣고 저장한 뒤 이 화면을 새로고침하세요. 키는 이 PC에만 저장돼요.</div>
-  <div style="font-weight:800;margin-top:16px">허락받은 계정 <span class="hint" id="permitCount"></span></div>
+  <label class="chk" style="margin-top:14px;font-size:12px"><input type="checkbox" id="permitAll"><span><b>허락 체크 없이 모든 계정 가져오기</b><br><span class="hint">가져오는 계정들에게 사용 허락을 받았다는 뜻이에요. 어떤 계정을 언제 썼는지는 아래에 기록돼요.</span></span></label>
+  <div style="font-weight:800;margin-top:16px">사용한 계정 기록 <span class="hint" id="permitCount"></span></div>
   <div id="permits" style="max-height:220px;overflow:auto;font-size:12px"></div>
   <div style="text-align:right;margin-top:12px"><button class="sbtn" data-close>닫기</button></div>
 </div></div>
@@ -366,6 +367,7 @@ async function loadState() {
   if (!engineTouched) $('#engine').value = ST.codexLogin ? 'codex' : ST.hasGpt ? 'gpt' : 'local';
   if (!$('#tags').children.length) $('#tags').innerHTML = ST.hashtags.map(t => `<button class="chip" data-tag="${esc(t)}">#${esc(t)}</button>`).join('');
   $('#permitCount').textContent = ST.permits.length + '개';
+  $('#permitAll').checked = !!ST.permitAll;
   $('#permits').innerHTML = ST.permits.map(p => `<div class="stat"><span>@${esc(p.account)}</span><span class="hint">${esc(p.date)}</span></div>`).join('');
 }
 
@@ -924,6 +926,7 @@ $('#plist').onclick = async e => {
 $('#hFolder').onclick = () => api('/api/open-folder');
 $('#hSet').onclick = e => { e.preventDefault(); loadState(); $('#mSet').classList.add('show'); };
 $('#btnKeys').onclick = () => api('/api/open-keys');
+$('#permitAll').onchange = async e => { await api('/api/settings', { permitAll:e.target.checked }); toast(e.target.checked ? '이제 모든 계정을 바로 가져와요' : '처음 보는 계정은 허락 체크를 물어봐요'); };
 $('#engine').onchange = () => { engineTouched = true; };
 $('#btnCodex').onclick = async () => { const r = await api('/api/codex-login'); toast(r.error || '검은 창과 브라우저가 열리면 ChatGPT 계정으로 로그인하세요. 끝나면 이 화면 F5'); };
 $$('.modal').forEach(m => m.onclick = e => { if (e.target === m || e.target.closest('[data-close]')) m.classList.remove('show'); });
