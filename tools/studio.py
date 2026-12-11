@@ -368,7 +368,8 @@ def codex_exe():
     if _CODEX:
         return _CODEX[0]
     import shutil
-    found = shutil.which('codex')
+    npm = os.path.join(os.environ.get('APPDATA', ''), 'npm', 'codex.cmd')   # npm 으로 깐 최신 Codex
+    found = npm if os.path.exists(npm) else shutil.which('codex')
     if not found:
         try:
             r = subprocess.run(['powershell', '-NoProfile', '-Command', '(Get-AppxPackage OpenAI.Codex).InstallLocation'],
@@ -384,12 +385,21 @@ def codex_exe():
     return found
 
 
+def codex_env():
+    """codex.cmd 는 node 가 필요 — node·npm 폴더를 PATH 에 보탠다."""
+    env = dict(os.environ)
+    extra = [os.path.join(os.environ.get('ProgramFiles', r'C:\Program Files'), 'nodejs'),
+             os.path.join(os.environ.get('APPDATA', ''), 'npm')]
+    env['PATH'] = os.pathsep.join(extra + [env.get('PATH', '')])
+    return env
+
+
 def codex_logged_in():
     exe = codex_exe()
     if not exe:
         return False
     try:
-        r = subprocess.run([exe, 'login', 'status'], capture_output=True, text=True, timeout=20, encoding='utf8', errors='ignore')
+        r = subprocess.run([exe, 'login', 'status'], capture_output=True, text=True, timeout=20, encoding='utf8', errors='ignore', env=codex_env())
         return 'logged in' in (r.stdout + r.stderr).lower() and 'not logged in' not in (r.stdout + r.stderr).lower()
     except Exception:
         return False
@@ -434,7 +444,7 @@ def codex_edit(img, mask):
                   'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
         try:
             r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '--enable', 'image_generation', '-c', 'approval_policy="never"',
-                                '-s', 'read-only', '-C', d, prompt, f'--image={src}'], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300, encoding='utf8', errors='ignore')
+                                '-s', 'read-only', '-C', d, prompt, f'--image={src}'], stdin=subprocess.DEVNULL, env=codex_env(), capture_output=True, text=True, timeout=300, encoding='utf8', errors='ignore')
         except subprocess.TimeoutExpired:
             raise RuntimeError('Codex 가 5분 안에 끝내지 못했어요.') from None
         log = (r.stdout or '') + (r.stderr or '')
@@ -636,7 +646,7 @@ class H(BaseHTTPRequestHandler):
             exe = codex_exe()
             if not exe:
                 return self.send(200, {'error': 'Codex 앱을 찾지 못했어요.'})
-            subprocess.Popen([exe, 'login'], creationflags=getattr(subprocess, 'CREATE_NEW_CONSOLE', 0))
+            subprocess.Popen([exe, 'login'], env=codex_env(), creationflags=getattr(subprocess, 'CREATE_NEW_CONSOLE', 0))
             return self.send(200, {'ok': True})
         self.send(404, {'error': '없는 주소'})
 
