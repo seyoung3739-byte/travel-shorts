@@ -39,7 +39,7 @@ KEYS = HOME / 'keys.env'
 WORK = ROOT / '작업실'
 PERMIT = WORK / '허락기록.json'
 GRAPH = 'https://graph.facebook.com/v21.0'
-PORT = 8790
+PORT = int(os.environ.get('STUDIO_PORT', '8790'))
 SHORT = re.compile(r'instagram\.com/(?:[\w.]+/)?(p|reel|reels|tv)/([\w-]+)')
 
 

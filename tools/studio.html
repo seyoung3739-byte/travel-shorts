@@ -198,7 +198,7 @@
           <div class="step"><b>2</b>원고</div>
           <div class="hint">게시물 원문이에요. 고친 뒤 버튼을 누르면 카드 원고를 다시 만들어요.</div>
           <textarea class="field" id="caption" rows="5" style="margin-top:8px" placeholder="가져오면 게시물 글이 들어와요"></textarea>
-          <button class="bbtn full" id="btnDraft">원문으로 카드 다시 만들기</button>
+          <button class="bbtn full" id="btnDraft">사진으로 카드 다시 만들기</button>
         </div>
       </div>
 
@@ -282,7 +282,8 @@
       <div class="frames" id="framesBox" style="display:none"><div class="fh" id="framesHead"></div><div class="fgrid" id="frames"></div>
         <div class="hint" style="font-size:10.5px;margin-top:6px">누르면 이 카드 사진이 그 장면으로 바뀌어요 · 숫자 = 들어간 카드 번호</div></div>
       <div class="frames" id="photosBox" style="display:none"><div class="fh" id="photosHead"></div><div class="fgrid" id="photos"></div>
-        <div class="row" style="margin-top:6px"><select class="field" id="engine" style="flex:1"><option value="codex">ChatGPT 구독으로 빼기</option><option value="gpt">GPT로 빼기 (API 충전)</option><option value="local">내 PC AI로 (무료)</option></select><button class="sbtn or" id="btnFixAll">전부 가공</button></div></div>
+        <div class="row" style="margin-top:6px"><select class="field" id="engine" style="flex:1"><option value="codex">ChatGPT 구독으로 빼기</option><option value="gpt">GPT로 빼기 (API 충전)</option><option value="local">내 PC AI로 (무료)</option></select></div>
+        <div class="row" style="margin-top:6px"><button class="sbtn" id="btnFixOne" style="flex:1">이 사진만 가공</button><button class="sbtn or" id="btnFixAll" style="flex:1">전부 가공</button></div></div>
       <div class="frow"><span class="lab">위치</span><div class="seg" id="segPos"><button data-v="없음">없음</button><button data-v="위">위</button><button data-v="아래">아래</button><button data-v="배경">배경</button></div></div>
       <div class="frow"><span class="lab">확대 (재구도)</span><input type="range" id="fZoom" min="100" max="300" value="100"></div>
       <div class="frow"><span class="lab">가로 위치</span><input type="range" id="fX" min="0" max="100" value="50"></div>
@@ -358,7 +359,7 @@ function touch() {
 async function loadState() {
   ST = await api('/api/state');
   $('#stIg').innerHTML = ST.hasIg ? '<span class="okc">연결됨</span>' : '<span class="noc">없음</span>';
-  $('#stGpt').innerHTML = ST.hasGpt ? '<span class="okc">연결됨</span>' : '<span class="noc">없음 → 내 PC AI 사용</span>';
+  $('#stGpt').innerHTML = ST.hasGpt ? '<span class="okc">연결됨</span>' : (ST.codexLogin ? '<span class="hint">필요 없음 (구독 사용 중)</span>' : '<span class="noc">없음 → 내 PC AI 사용</span>');
   $('#stCodex').innerHTML = ST.codexLogin ? '<span class="okc">연결됨 · 구독 한도 사용</span>' : ST.hasCodex ? '<span class="noc">로그인 필요</span>' : '<span class="noc">Codex 앱 없음</span>';
   $('#btnCodex').style.display = ST.hasCodex && !ST.codexLogin ? '' : 'none';
   if (!engineTouched) $('#engine').value = ST.codexLogin ? 'codex' : ST.hasGpt ? 'gpt' : 'local';
@@ -515,6 +516,14 @@ async function fixAll(filter = () => true) {
   hideProg(); toast(stopFlag ? '멈췄어요' : '가공을 마쳤어요');
 }
 $('#btnFixAll').onclick = () => fixAll();
+$('#btnFixOne').onclick = async () => {
+  const c = cur(); if (!c || !c.img) return toast('이 카드에 사진이 없어요');
+  const i = P.images.find(x => imgUrl(x) === c.img || x.src === c.img);
+  if (!i) return toast('가져온 사진이 아니라 가공할 수 없어요');
+  if (i.result) toast('이미 가공한 사진이라 원본으로 다시 가공해요');
+  showProg(`${P.post?.author || ''} 이 사진 자막 빼는 중`, $('#engine').selectedOptions[0].textContent);
+  stopFlag = false; await fixOne(i); hideProg();
+};
 $('#progStop').onclick = () => { stopFlag = true; $('#progS').textContent = '이번 장까지만 하고 멈춰요…'; };
 function showProg(t, s) { $('#progT').textContent = t; $('#progS').textContent = s; $('#prog').classList.add('show'); }
 function hideProg() { $('#prog').classList.remove('show'); }
@@ -629,25 +638,13 @@ function cleanLines(text) {
 const defaultPos = t => ({ 표지:'배경', 본문:'위', 숙소:'위', 지도:'위', 피드표지:'위', 사진:'배경', 마무리:'없음' }[t] || '위');
 function mk(type, o = {}) { return { type, label:'', title:'', body:'', source:P.post?.author || '', size:100, zoom:100, x:50, y:50, img:null, pos:defaultPos(type), ...o }; }
 function draft() {
+  // 글자는 넣지 않고 가져온 사진만 카드로 (사진 1장 = 카드 1장)
   P.caption = $('#caption').value || P.caption;
-  const lines = cleanLines(P.caption);
-  const imgs = P.images.filter(i => !i.video).concat(P.images.filter(i => i.video)).map(imgUrl).slice(0, 11);
-  const event = P.coverKind === '이벤트';
-  const cards = [mk('표지', { label:event ? '숙박권 이벤트' : '오늘의 숙소', title:lines[0] || '오늘의 숙소', img:imgs[0] || null, pos:'배경' })];
-  const rest = lines.slice(1), pics = imgs.slice(1);
-  if (P.shape === '지도') {
-    cards.push(mk('지도', { label:'위치', title:'숙소 이름', body:rest.slice(0, 3).join('\n'), img:pics[0] || null }));
-    cards.push(mk('숙소', { label:'숙소 정보', title:'숙소 이름', body:'위치: \n가격: \n체크인: \n예약: ', img:pics[1] || pics[0] || null }));
-  } else {
-    pics.forEach((u, k) => cards.push(mk('사진', { title:rest[k] || '', img:u })));
-    if (P.shape === '피드') cards.push(mk('숙소', { label:'숙소 정보', title:'숙소 이름', body:'위치: \n가격: \n체크인: \n예약: ', pos:'없음' }));
-  }
-  cards.push(mk('마무리', event
-    ? { label:'EVENT', title:'==숙박권== 받아가세요', body:'- 이 게시물 저장하기\n- 함께 갈 친구 태그하기\n- 댓글로 가고 싶은 이유 남기기' }
-    : { title:'저장해두고\n==여행== 갈 때 꺼내보세요' }));
-  P.cards = cards; P.cur = 0;
+  const imgs = P.images.filter(i => !i.video).concat(P.images.filter(i => i.video)).map(imgUrl).slice(0, 20);
+  P.cards = imgs.map(u => mk('사진', { img:u, source:'', pos:'배경' }));
+  P.cur = 0;
 }
-$('#btnDraft').onclick = () => { if (!P.images.length && !$('#caption').value) return toast('먼저 링크를 가져오세요'); draft(); changed(); toast('원고를 다시 만들었어요'); };
+$('#btnDraft').onclick = () => { if (!P.images.length && !$('#caption').value) return toast('먼저 링크를 가져오세요'); draft(); changed(); toast('사진 카드로 다시 만들었어요'); };
 
 /* ===== 카드 그리기 ===== */
 const W = 1080, M = 72;
