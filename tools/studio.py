@@ -459,11 +459,59 @@ def pad_for_gen(img, mask):
     return pad(img), pm, (top, left, h, w)
 
 
-def merge_in_mask(img, out, mask):
-    """결과는 글자 자리(mask)에만 합성 — 나머지 픽셀은 원본 그대로."""
+def halo_mask(img, mask):
+    """글자만이 아니라 자막의 빛 번짐·그림자·바탕 상자까지 지울 범위에 넣는다."""
+    if mask is None:
+        return None
+    h, w = mask.shape
+    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(np.int16)
+    out = mask.copy()
+    n, _, stats, _ = cv2.connectedComponentsWithStats(mask)
+    for i in range(1, n):
+        x, y, bw, bh, _ = stats[i]
+        th = max(8, bh)
+        px, py = int(th * 1.0), int(th * 0.9)
+        x0, y0, x1, y1 = max(0, x - px), max(0, y - py), min(w, x + bw + px), min(h, y + bh + py)
+        win, mwin = lab[y0:y1, x0:x1], mask[y0:y1, x0:x1]
+        ring = np.concatenate([win[0], win[-1], win[:, 0], win[:, -1]])
+        bg = np.median(ring, 0)
+        cand = (np.abs(win - bg).max(-1) > 18).astype(np.uint8)   # 배경과 색이 다른 곳 (번짐·상자)
+        cand[mwin > 0] = 1
+        _, lb = cv2.connectedComponents(cand)
+        keep = np.unique(lb[mwin > 0])
+        sel = np.isin(lb, keep[keep > 0])
+        out[y0:y1, x0:x1][sel] = 255
+        cv2.rectangle(out, (max(0, x - int(th * .25)), max(0, y - int(th * .3))),
+                      (min(w - 1, x + bw + int(th * .25)), min(h - 1, y + bh + int(th * .3))), 255, -1)
+    k = max(3, int(min(h, w) * 0.006)) | 1
+    return cv2.dilate(out, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+
+
+def align_to(img, out, mask):
+    """AI 결과가 조금 밀리거나 커져 있으면 원본에 딱 맞게 맞춘다."""
     h, w = img.shape[:2]
     out = cv2.resize(out, (w, h), interpolation=cv2.INTER_CUBIC)
-    soft = cv2.GaussianBlur(mask, (0, 0), 1.5).astype(np.float32)[..., None] / 255.0
+    try:
+        f = 512 / max(h, w)
+        sz = (max(1, int(w * f)), max(1, int(h * f)))
+        g1 = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), sz).astype(np.float32)
+        g2 = cv2.resize(cv2.cvtColor(out, cv2.COLOR_BGR2GRAY), sz).astype(np.float32)
+        m = (cv2.resize(mask, sz, interpolation=cv2.INTER_NEAREST) == 0).astype(np.uint8)
+        warp = np.eye(2, 3, dtype=np.float32)
+        cv2.findTransformECC(g1, g2, warp, cv2.MOTION_AFFINE, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 60, 1e-5), m, 5)
+        a = warp[:, :2]
+        if np.abs(a - np.eye(2)).max() > 0.12 or np.abs(warp[:, 2]).max() > 0.08 * max(sz):
+            return out
+        warp[:, 2] /= f
+        return cv2.warpAffine(out, warp, (w, h), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+    except cv2.error:
+        return out
+
+
+def merge_in_mask(img, out, mask):
+    """결과는 글자 자리(mask)에만 합성 — 나머지 픽셀은 원본 그대로."""
+    out = align_to(img, out, mask)
+    soft = cv2.GaussianBlur(mask, (0, 0), 3).astype(np.float32)[..., None] / 255.0
     soft = np.maximum(soft, (mask > 0).astype(np.float32)[..., None])
     return (img.astype(np.float32) * (1 - soft) + out.astype(np.float32) * soft).astype(np.uint8)
 
@@ -709,6 +757,8 @@ def fix(file, engine, level='light', account=''):
         raise RuntimeError('이미지를 열 수 없어요.')
     mask = rt.text_mask(img)
     n = int(cv2.connectedComponents(mask)[0] - 1) if mask is not None else 0
+    if engine in ('codex', 'gpt'):
+        mask = halo_mask(img, mask)
     if level in ('ai', 'style'):
         if engine != 'codex':
             raise RuntimeError('AI 전부 가공·스타일 가공은 "ChatGPT 구독으로 빼기"(Codex) 에서만 돼요. 이미지 칸에서 바꿔주세요.')
