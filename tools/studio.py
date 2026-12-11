@@ -194,6 +194,37 @@ def find_in_account(username, code):
     return None
 
 
+def ytdlp_info(post_url, code, kind):
+    """API 로 못 찾은 게시물: yt-dlp 로 글·사진(각 장 대표 이미지)을 가져온다."""
+    try:
+        import yt_dlp
+    except ImportError:
+        return None
+    try:
+        with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'noprogress': True, 'socket_timeout': 30}) as y:
+            info = y.extract_info(post_url, download=False)
+    except Exception as e:
+        print('yt-dlp 정보 가져오기 실패:', e)
+        return None
+    ents = [e for e in (info.get('entries') or [info]) if e]
+    def best_thumb(e):
+        th = [t for t in (e.get('thumbnails') or []) if t.get('url')]
+        th.sort(key=lambda t: (t.get('width') or 0) * (t.get('height') or 0))
+        return th[-1]['url'] if th else e.get('thumbnail')
+    images = [u for u in (best_thumb(e) for e in ents) if u]
+    is_reel = kind != 'p' or (len(ents) == 1 and ents[0].get('vcodec') not in (None, 'none'))
+    ts = info.get('timestamp') or (ents[0].get('timestamp') if ents else None)
+    return {
+        'code': code, 'kind': 'reel' if is_reel else 'p',
+        'type': '릴스' if is_reel else ('캐러셀' if len(ents) > 1 else '사진'),
+        'url': f"https://www.instagram.com/{'reel' if is_reel else 'p'}/{code}/",
+        'caption': (info.get('description') or (ents[0].get('description') if ents else '') or '')[:2000],
+        'likes': info.get('like_count'), 'comments': info.get('comment_count'),
+        'date': datetime.fromtimestamp(ts).isoformat() if ts else None,
+        'images': images[:1] if is_reel else images, 'videos': [], 'author': None,
+    }
+
+
 # ---------------- 이미지 ----------------
 def download_bytes(url):
     req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
@@ -444,9 +475,9 @@ def fetch(url, account, permitted):
         p[account] = {'account': account, 'date': datetime.now().strftime('%Y-%m-%d %H:%M'), 'note': f'작업실에서 체크 ({url})'}
         save_permits(p)
     if not info or not (info['images'] or info['videos']):
-        info = find_in_account(account, code)
+        info = find_in_account(account, code) or ytdlp_info(url.split('?')[0], code, sc.group(1))
         if not info:
-            raise RuntimeError(f'@{account} 의 최근 게시물 100개 안에서 이 링크를 찾지 못했어요. '
+            raise RuntimeError(f'@{account} 의 게시물을 가져오지 못했어요. '
                                '계정 아이디가 맞는지 확인해 주세요. 개인 계정이면 API 로 가져올 수 없어서 캡처자동보정을 써주세요.')
     info['author'] = '@' + account
     folder = WORK / '가져온것' / account / code
