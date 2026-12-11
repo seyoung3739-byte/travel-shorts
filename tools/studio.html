@@ -141,6 +141,26 @@
   .modal.show { display:flex; }
   .sheet { background:#fff; border-radius:14px; width:min(460px,92vw); max-height:80vh; overflow:auto; padding:20px; }
   .sheet h3 { margin:0 0 12px; font-size:15px; }
+  .sheet.wide { width:min(780px,95vw); max-height:90vh; display:flex; flex-direction:column; padding:0; overflow:hidden; }
+  .fhd { display:flex; align-items:center; gap:8px; padding:16px 20px 10px; } .fhd h3 { margin:0; } .fhd .sp { flex:1; }
+  .fbody { overflow:auto; padding:0 20px 18px; }
+  .tagme { font-size:11px; color:var(--faint); background:#f1f1f2; border-radius:6px; padding:2px 7px; }
+  .fsteps { font-size:12px; color:#555; line-height:2; }
+  .fsteps b.n { display:inline-block; width:16px; height:16px; border-radius:50%; border:1px solid #bbb; font-size:10px; text-align:center; line-height:15px; margin-right:4px; }
+  .bmpill { display:inline-block; background:#ffe3d6; color:#c2410c; border-radius:999px; padding:2px 10px; font-weight:700; text-decoration:none; cursor:grab; }
+  .ffilters { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 6px; } .ffilters select { width:auto; }
+  .fstat { font-size:11.5px; color:var(--muted); margin-bottom:8px; }
+  .frow2 { display:grid; grid-template-columns:22px 64px 1fr auto; gap:10px; align-items:center; border:1px solid var(--line); border-radius:11px; padding:10px; margin-bottom:8px; }
+  .frow2.used { opacity:.55; }
+  .frow2 .ck { text-align:center; font-size:11px; color:var(--faint); } .frow2 .ck input { display:block; margin:0 auto 4px; }
+  .frow2 img, .frow2 .ni { width:64px; height:80px; object-fit:cover; border-radius:7px; background:#eee; }
+  .frow2 .who { font-weight:800; font-size:13px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .frow2 .new { color:#dc2626; background:#fee2e2; border-radius:4px; padding:0 5px; font-size:10.5px; }
+  .frow2 .when { color:var(--faint); font-weight:400; font-size:11px; }
+  .frow2 .cp { font-size:12px; color:#444; margin:3px 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:420px; }
+  .frow2 .nm { font-size:12.5px; display:flex; gap:12px; } .frow2 .nm .h { color:#e11d48; }
+  .frow2 .bt { display:flex; flex-direction:column; gap:4px; } .frow2 .bt .sbtn { min-width:76px; text-align:center; text-decoration:none; }
+  .ffoot { border-top:1px solid var(--line); padding:10px 20px; display:flex; gap:8px; align-items:center; }
   .plist div { display:flex; justify-content:space-between; align-items:center; padding:9px 4px; border-bottom:1px solid var(--line2); cursor:pointer; }
   .plist div:hover { background:#fafafa; }
   .stat { display:flex; justify-content:space-between; padding:5px 0; font-size:12px; }
@@ -165,6 +185,7 @@
   <div class="sp"></div>
   <button class="hbtn" id="hNew">새로 만들기</button>
   <button class="hbtn" id="hLoad">불러오기</button>
+  <button class="hbtn" id="hFind">🔎 숙소 인스타 찾기</button>
   <span class="saved" id="saved"></span>
   <button class="hbtn" id="hFolder">결과 폴더</button>
   <button class="png" id="hPng">PNG로 저장</button>
@@ -313,6 +334,30 @@
   <div id="permits" style="max-height:220px;overflow:auto;font-size:12px"></div>
   <div style="text-align:right;margin-top:12px"><button class="sbtn" data-close>닫기</button></div>
 </div></div>
+<div class="modal" id="mFind"><div class="sheet wide">
+  <div class="fhd"><h3>🔎 숙소 인스타 찾기</h3><span class="tagme">나만 보기</span><span class="sp"></span><button class="sbtn" data-close>닫기</button></div>
+  <div class="fbody">
+    <div class="fsteps">
+      <div><b class="n">1</b>처음 한 번만: 이 버튼을 <b>크롬 즐겨찾기 막대</b>로 끌어다 놓기 → <a id="bmk" class="bmpill" title="즐겨찾기 막대로 끌어다 놓으세요">📥 숙소 릴스 모으기</a></div>
+      <div><b class="n">2</b><b>[인스타 열기]</b> → 열린 인스타 화면에서 즐겨찾기의 <b>📥 숙소 릴스 모으기</b> 클릭</div>
+      <div><b class="n">3</b>아래 검색어를 하나씩 돌며 인기 릴스·캐러셀을 모아요 (검색어 1개에 10초쯤) → 오른쪽 아래 <b>[▶ 숙소딸깍에서 순위 보기]</b> 클릭</div>
+    </div>
+    <div class="row" style="margin-top:8px"><input class="field" id="fKw"><button class="png" id="btnIg" style="white-space:nowrap">인스타 열기</button></div>
+    <div class="hint" style="margin-top:4px">검색어는 쉼표로 구분해 바꿀 수 있어요 (최대 15개). 인스타에 로그인돼 있어야 모을 수 있어요.</div>
+    <details style="margin-top:6px;font-size:12px"><summary style="cursor:pointer">링크 직접 붙여넣기</summary>
+      <textarea class="field" id="fPaste" rows="3" style="margin-top:6px" placeholder="인스타 릴스·게시물 링크를 붙여넣으세요 (여러 개 가능)"></textarea>
+      <button class="sbtn" id="btnPaste" style="margin-top:4px">목록에 추가</button></details>
+    <div class="ffilters">
+      <select class="field" id="fSort"><option value="likes">좋아요 많은 순</option><option value="comments">댓글 많은 순</option><option value="engage">좋아요+댓글 순</option><option value="new">최신 순</option></select>
+      <select class="field" id="fDays"><option value="30">최근 1개월</option><option value="90" selected>최근 3개월</option><option value="180">최근 6개월</option><option value="0">전체 기간</option></select>
+      <select class="field" id="fKind"><option value="">릴스+캐러셀</option><option>릴스</option><option>캐러셀</option></select>
+      <select class="field" id="fUsed"><option value="unused">안 쓴 것만</option><option value="">쓴 것도 보기</option></select>
+    </div>
+    <div class="fstat" id="fStat"></div>
+    <div id="fList"></div>
+  </div>
+  <div class="ffoot"><span class="hint" id="fSel">체크한 것 0개</span><span class="sp" style="flex:1"></span><button class="sbtn" id="btnSelAll">전체 선택</button><button class="sbtn or" id="btnSelBulk">체크한 것 숙소 모음에</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -426,10 +471,12 @@ function renderResults() {
   const s = $('#sort').value, k = $('#kind').value;
   const score = { engage:i => (i.likes ?? 0) + (i.comments ?? 0) * 3, likes:i => i.likes ?? -1, comments:i => i.comments ?? -1, new:i => Date.parse(i.date) || 0 }[s];
   $('#results').innerHTML = results.filter(i => !k || i.type === k).sort((a, b) => score(b) - score(a)).map(i => {
-    const d = new Date(i.date), th = i.images?.[0];
+    const d = new Date(i.date), th = i.images?.[0], when = isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()}`;
+    const nums = i.loading ? '<span>불러오는 중…</span>' : i.failed ? '<span>정보 없음</span>'
+      : `<span>♥ ${(i.likes ?? 0).toLocaleString()}</span><span>💬 ${(i.comments ?? 0).toLocaleString()}</span><span>${when}</span>${i.author ? `<span>${esc(i.author)}</span>` : ''}`;
     return `<div class="res">${th ? `<img src="${esc(th)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.outerHTML='<div class=ni></div>'">` : '<div class="ni"></div>'}
-      <div class="bd"><div class="meta"><span class="badge ${i.type}">${i.type}</span>${i.popular ? '<span class="badge hot">🔥</span>' : ''}<span>♥ ${(i.likes ?? 0).toLocaleString()}</span><span>💬 ${(i.comments ?? 0).toLocaleString()}</span><span>${d.getMonth() + 1}/${d.getDate()}</span></div>
-      <div class="cap">${esc(i.caption || '(글 없음)')}</div>
+      <div class="bd"><div class="meta"><span class="badge ${i.type}">${i.type}</span>${i.popular ? '<span class="badge hot">🔥</span>' : ''}${nums}</div>
+      <div class="cap">${esc(i.caption || (i.loading ? '' : '(글 없음)'))}</div>
       <div class="acts"><a class="sbtn" href="${esc(i.url)}" target="_blank" rel="noopener" style="text-decoration:none">인스타 ↗</a><button class="sbtn" data-copy="${esc(i.url)}">복사</button><button class="sbtn or" data-use="${esc(i.url)}">링크 넣기</button></div></div></div>`;
   }).join('');
 }
@@ -442,6 +489,161 @@ $('#results').onclick = e => {
   const u = e.target.closest('[data-use]');
   if (u) { $('#url').value = u.dataset.use; resetFetch(); showTab('link'); doFetch(); }
 };
+
+/* ===== 숙소 릴스 모으기 (즐겨찾기) ===== */
+function collector() {
+  if (!/(^|\.)instagram\.com$/.test(location.hostname)) { alert('인스타그램(instagram.com) 화면에서 눌러주세요.'); return; }
+  var STUDIO = '__STUDIO__';
+  var kws = ['감성숙소', '숙소추천', '풀빌라', '독채펜션', '오션뷰숙소', '온수풀', '한옥스테이', '프라이빗숙소'];
+  var tk = location.hash.match(/tk=([^&]+)/);
+  if (tk) kws = decodeURIComponent(tk[1]).split('|').map(function (s) { return s.replace(/^#/, '').trim(); }).filter(Boolean);
+  var old = document.getElementById('sukso-box'); if (old) old.remove();
+  var box = document.createElement('div'); box.id = 'sukso-box';
+  box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#111;color:#fff;padding:14px 16px;border-radius:12px;font:14px/1.6 sans-serif;width:280px;box-shadow:0 8px 28px rgba(0,0,0,.45)';
+  var txt = document.createElement('div'); box.appendChild(txt); document.body.appendChild(box);
+  var lists = [], i = 0;
+  function grab(into, seen) {
+    document.querySelectorAll('main a[href*="/reel/"], main a[href*="/p/"]').forEach(function (a) {
+      var m = (a.getAttribute('href') || '').match(/\/(reel|p)\/([\w-]+)/);
+      if (m && !seen[m[2]]) { seen[m[2]] = 1; into.push(m[1] + '/' + m[2]); }
+    });
+  }
+  function step() {
+    if (i >= kws.length) return done();
+    txt.textContent = '🔎 ' + (i + 1) + '/' + kws.length + '  #' + kws[i] + ' 모으는 중…';
+    history.pushState(null, '', '/explore/search/keyword/?q=' + encodeURIComponent(kws[i]));
+    dispatchEvent(new PopStateEvent('popstate'));
+    var got = [], seen = {}, t = 0, scrolls = 0, last = -1, still = 0;
+    function tick() {
+      t += 800;
+      if (t < 2400) return setTimeout(tick, 800);           // 화면이 바뀔 시간
+      grab(got, seen);
+      still = got.length === last ? still + 1 : 0; last = got.length;
+      if (got.length && still >= 2) {                       // 다 불러왔으면 아래로 내려서 더 불러오기
+        if (scrolls < 1) { scrolls++; still = 0; scrollBy(0, 2500); return setTimeout(tick, 800); }
+        return next();
+      }
+      if (t > 16000) return next();
+      setTimeout(tick, 800);
+    }
+    function next() { lists.push(got); i++; scrollTo(0, 0); step(); }
+    setTimeout(tick, 800);
+  }
+  function done() {
+    var all = [], seen = {}, max = Math.max.apply(null, lists.map(function (l) { return l.length; }).concat([0]));
+    for (var r = 0; r < max; r++) lists.forEach(function (l) { var c = l[r]; if (c && !seen[c]) { seen[c] = 1; all.push(c); } });
+    all = all.slice(0, 200);
+    txt.textContent = all.length ? '✅ 릴스·게시물 ' + all.length + '개를 모았어요!' : '😢 못 찾았어요. 인스타에 로그인돼 있는지 확인하고 다시 눌러주세요.';
+    if (all.length) {
+      var a = document.createElement('a'); a.href = STUDIO + '#ig=' + all.join(','); a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = '▶ 숙소딸깍에서 순위 보기';
+      a.style.cssText = 'display:block;margin-top:10px;padding:9px;border-radius:8px;background:#ff6a2b;color:#fff;text-align:center;font-weight:700;text-decoration:none';
+      box.appendChild(a);
+    }
+    var x = document.createElement('div'); x.textContent = '닫기';
+    x.style.cssText = 'margin-top:8px;text-align:center;opacity:.6;cursor:pointer;font-size:12px';
+    x.onclick = function () { box.remove(); }; box.appendChild(x);
+  }
+  step();
+}
+$('#bmk').href = 'javascript:' + encodeURIComponent('(' + collector.toString().replace('__STUDIO__', location.origin + '/') + ')()');
+$('#bmk').onclick = e => { e.preventDefault(); toast('클릭 말고, 크롬 즐겨찾기 막대로 끌어다 놓아 주세요 (Ctrl+Shift+B 로 막대 보이기)'); };
+
+/* 모아온 목록 (이 PC 브라우저에 저장) */
+const DEF_KW = '감성숙소, 숙소추천, 풀빌라, 독채펜션, 오션뷰숙소, 온수풀, 한옥스테이, 프라이빗숙소, 가성비숙소, 숙소, 료칸';
+let COL = JSON.parse(localStorage.getItem('suksoCollected') || '[]'), lastAdd = { added:0 }, enriching = false;
+const saveCol = () => localStorage.setItem('suksoCollected', JSON.stringify(COL));
+const codeOf = u => (String(u).match(/(reel|reels|p|tv)\/([\w-]+)/) || [])[2];
+$('#fKw').value = localStorage.getItem('suksoKw') || DEF_KW;
+$('#fKw').onchange = () => localStorage.setItem('suksoKw', $('#fKw').value);
+$('#hFind').onclick = () => { renderFind(); $('#mFind').classList.add('show'); };
+$('#btnIg').onclick = () => {
+  const kws = $('#fKw').value.split(/[,，\n]/).map(s => s.replace(/^#/, '').trim()).filter(Boolean).slice(0, 15);
+  localStorage.setItem('suksoKw', $('#fKw').value);
+  window.open('https://www.instagram.com/#tk=' + encodeURIComponent(kws.join('|')), '_blank');
+};
+function addCodes(list) {
+  const have = new Set(COL.map(c => c.code)); let added = 0;
+  COL.forEach(c => c.fresh = false);
+  list.forEach(s => {
+    const m = String(s).match(/(reel|reels|p|tv)\/([\w-]+)/); if (!m || have.has(m[2])) return;
+    have.add(m[2]); added++;
+    const kind = m[1] === 'p' ? 'p' : 'reel';
+    COL.push({ code:m[2], url:`https://www.instagram.com/${kind}/${m[2]}/`, type:kind === 'reel' ? '릴스' : '게시물', added:Date.now(), fresh:true, loading:true });
+  });
+  lastAdd = { added }; saveCol(); renderFind(); enrich();
+}
+async function enrich() {
+  if (enriching) return; enriching = true;
+  const todo = () => COL.find(c => c.loading && !c.taken);
+  const worker = async () => {
+    for (let it; (it = todo());) {
+      it.taken = true;
+      const r = await api('/api/info', { url:it.url });
+      delete it.taken; it.loading = false;
+      if (r.error || !r.code) it.failed = true;
+      else Object.assign(it, { type:r.type || it.type, likes:r.likes, comments:r.comments, date:r.date, author:r.author, caption:r.caption, thumb:(r.images || [])[0] || '' });
+      saveCol(); renderFind();
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  enriching = false; renderFind();
+}
+function shown() {
+  const days = +$('#fDays').value, k = $('#fKind').value, unused = $('#fUsed').value === 'unused';
+  const score = { likes:i => i.likes ?? -1, comments:i => i.comments ?? -1, engage:i => (i.likes ?? 0) + (i.comments ?? 0) * 3, new:i => Date.parse(i.date) || 0 }[$('#fSort').value];
+  return COL.filter(i => (!k || i.type === k) && (!unused || !i.used) && (i.loading || i.failed || !days || !i.date || Date.now() - Date.parse(i.date) < days * 864e5))
+    .sort((a, b) => (a.loading - b.loading) || score(b) - score(a));
+}
+const fmtN = n => n == null ? '-' : n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + '만' : n.toLocaleString();
+function renderFind() {
+  if (!$('#mFind').classList.contains('show') && !enriching) return;
+  const L = shown(), loading = COL.filter(c => c.loading).length, failed = COL.filter(c => c.failed).length;
+  $('#fStat').innerHTML = `저장된 ${COL.length}개 (쓴 것 ${COL.filter(c => c.used).length}개)` + (lastAdd.added ? ` · 새로 ${lastAdd.added}개 추가` : '') +
+    (failed ? ` · ${failed}개는 못 읽음` : '') + ` · 조건에 맞는 것 <b>${L.length}개</b>` + (loading ? ` · <span class="spin"></span> 좋아요·댓글 확인 중 ${loading}개 남음` : '');
+  const checked = new Set($$('#fList input[data-ck]:checked').map(x => x.dataset.ck));
+  $('#fList').innerHTML = L.length ? L.map((i, n) => {
+    const d = new Date(i.date), when = isNaN(d) ? '' : `${String(d.getFullYear()).slice(2)}. ${d.getMonth() + 1}. ${d.getDate()}.`;
+    return `<div class="frow2 ${i.used ? 'used' : ''}"><div class="ck"><input type="checkbox" data-ck="${i.code}" ${checked.has(i.code) ? 'checked' : ''}>${n + 1}</div>
+      ${i.thumb ? `<img src="${esc(i.thumb)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.outerHTML='<div class=ni></div>'">` : '<div class="ni"></div>'}
+      <div style="min-width:0"><div class="who">${esc(i.author || (i.loading ? '불러오는 중…' : i.failed ? '정보를 못 읽었어요' : ''))} <span class="badge ${i.type}">${i.type === '릴스' ? '🎬 ' : ''}${i.type}</span>${i.fresh ? '<span class="new">NEW</span>' : ''}${i.used ? '<span class="when">쓴 것</span>' : ''}<span class="when">${when}</span></div>
+      <div class="cp">${esc((i.caption || '').split('\n')[0])}</div>
+      <div class="nm">${i.loading ? '<span class="hint"><span class="spin"></span></span>' : `<span class="h">♥ ${fmtN(i.likes)}</span><span>💬 ${fmtN(i.comments)}</span>`}</div></div>
+      <div class="bt"><a class="sbtn" href="${esc(i.url)}" target="_blank" rel="noopener">열기 ↗</a><button class="sbtn" data-bulk="${i.code}">숙소 모음에</button><button class="sbtn or" data-link="${i.code}">링크 요약</button><button class="sbtn" data-del="${i.code}">빼기</button></div></div>`;
+  }).join('') : `<div class="hint" style="padding:30px;text-align:center">${COL.length ? '조건에 맞는 게 없어요. 위 기간·종류를 바꿔보세요.' : '아직 모은 게 없어요. 위 1·2·3 순서대로 해보세요!'}</div>`;
+  $('#fSel').textContent = `체크한 것 ${checked.size}개`;
+}
+['#fSort', '#fDays', '#fKind', '#fUsed'].forEach(s => $(s).onchange = renderFind);
+const toBulk = codes => {
+  const urls = codes.map(c => COL.find(i => i.code === c)?.url).filter(Boolean);
+  const cur = $('#bulk').value.trim(), add = urls.filter(u => !cur.includes(u));
+  $('#bulk').value = (cur ? cur + '\n' : '') + add.join('\n');
+  toast(`숙소 모음에 ${add.length}개 넣었어요 (왼쪽 '숙소 모음' 탭)`); showTab('find');
+};
+$('#fList').onclick = e => {
+  const t = e.target.closest('[data-bulk],[data-link],[data-del]');
+  if (e.target.matches('[data-ck]')) return $('#fSel').textContent = `체크한 것 ${$$('#fList input[data-ck]:checked').length}개`;
+  if (!t) return;
+  if (t.dataset.bulk) toBulk([t.dataset.bulk]);
+  if (t.dataset.del) { COL = COL.filter(i => i.code !== t.dataset.del); saveCol(); renderFind(); }
+  if (t.dataset.link) {
+    const it = COL.find(i => i.code === t.dataset.link);
+    $('#mFind').classList.remove('show'); $('#url').value = it.url; resetFetch(); showTab('link'); doFetch();
+  }
+};
+$('#btnSelAll').onclick = () => { const b = $$('#fList input[data-ck]'), on = b.some(x => !x.checked); b.forEach(x => x.checked = on); $('#fSel').textContent = `체크한 것 ${on ? b.length : 0}개`; };
+$('#btnSelBulk').onclick = () => { const c = $$('#fList input[data-ck]:checked').map(x => x.dataset.ck); if (!c.length) return toast('먼저 체크해 주세요'); toBulk(c); };
+$('#btnPaste').onclick = () => { addCodes($('#fPaste').value.split(/\s+/)); $('#fPaste').value = ''; };
+function markUsed(code) { const it = COL.find(i => i.code === code); if (it && !it.used) { it.used = true; saveCol(); } }
+
+function loadCollected() {
+  const m = location.hash.match(/ig=([^&]+)/); if (!m) return;
+  history.replaceState(null, '', location.pathname);
+  $('#mFind').classList.add('show');
+  addCodes(decodeURIComponent(m[1]).split(','));
+}
+// 예전에 저장해 둔 것 중 확인 못 한 것 이어서
+if (COL.some(c => c.loading)) { COL.forEach(c => delete c.taken); enrich(); }
 
 /* ===== 가져오기 ===== */
 function updateOpen() { $('#openIg').href = ($('#url').value.trim().split(/\s+/)[0]) || 'https://www.instagram.com/'; }
@@ -473,6 +675,7 @@ async function doFetch() {
   if (r.need === 'permit') { lastAccount = r.account; $('#permitName').textContent = '@' + r.account; $('#permitRow').style.display = 'flex'; return msg($('#fetchMsg'), esc(r.message)); }
   msg($('#fetchMsg'), `✅ ${esc(r.post.author)} · ${r.post.type} · ${r.files.length}장을 가져왔어요. 표지 문구와 캡션은 꼭 한 번 확인해 주세요.`, 'ok');
   $('#permitRow').style.display = 'none';
+  markUsed(r.post.code);
   startProject(r); changed(); loadState();
   const noVideo = r.post.type === '릴스' && !P.images.some(i => i.video);
   $('#vidBox').classList.toggle('show', noVideo);
@@ -945,6 +1148,7 @@ $$('.modal').forEach(m => m.onclick = e => { if (e.target === m || e.target.clos
 window.addEventListener('focus', loadState);
 
 loadState(); updateOpen(); head(); renderDesign(); renderEditor();
+loadCollected(); addEventListener("hashchange", loadCollected);
 </script>
 </body>
 </html>

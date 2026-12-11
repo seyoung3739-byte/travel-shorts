@@ -243,6 +243,28 @@ def ytdlp_info(post_url, code, kind):
     }
 
 
+INFO_CACHE = {}
+
+
+def post_info(url):
+    """모아온 링크 하나의 좋아요·댓글·썸네일·글 (순위 매기기용, 사진은 받지 않음)."""
+    sc = SHORT.search(url or '')
+    if not sc:
+        raise RuntimeError('인스타 링크가 아니에요.')
+    code = sc.group(2)
+    if code in INFO_CACHE:
+        return INFO_CACHE[code]
+    info = SEARCH_CACHE.get(code) or ytdlp_info(f'https://www.instagram.com/{sc.group(1)}/{code}/', code, sc.group(1))
+    if not info:
+        out = {'code': code, 'url': f'https://www.instagram.com/{sc.group(1)}/{code}/', 'error': True}
+    else:
+        out = {k: info.get(k) for k in ('code', 'kind', 'type', 'url', 'likes', 'comments', 'date', 'author')}
+        out['caption'] = (info.get('caption') or '')[:300]
+        out['images'] = (info.get('images') or [])[:1]
+    INFO_CACHE[code] = out
+    return out
+
+
 # ---------------- 이미지 ----------------
 def download_bytes(url):
     req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
@@ -716,6 +738,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, fix(req['file'], req.get('engine', 'gpt'), req.get('level', 'light')))
             if path == '/api/save-cards':
                 return self.send(200, save_cards(req.get('name', ''), req.get('pngs', [])))
+            if path == '/api/info':
+                return self.send(200, post_info(req.get('url', '')))
             if path == '/api/settings':
                 d = settings()
                 d.update({k: v for k, v in req.items() if k in ('permitAll',)})
