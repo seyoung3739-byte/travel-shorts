@@ -344,7 +344,7 @@
       <div><b class="n">2</b><b>[인스타 열기]</b> → 열린 인스타 화면에서 즐겨찾기의 <b>📥 숙소 릴스 모으기</b> 클릭</div>
       <div><b class="n">3</b>아래 검색어를 하나씩 돌며 인기 릴스·캐러셀을 모아요 (검색어 1개에 10초쯤) → 오른쪽 아래 <b>[▶ 숙소딸깍에서 순위 보기]</b> 클릭</div>
     </div>
-    <div class="row" style="margin-top:8px"><input class="field" id="fKw"><button class="png" id="btnIg" style="white-space:nowrap">인스타 열기</button></div>
+    <div class="row" style="margin-top:8px"><input class="field" id="fKw"><button class="png ready" id="btnIg" style="white-space:nowrap">인스타 열기</button></div>
     <div class="hint" style="margin-top:4px">검색어는 쉼표로 구분해 바꿀 수 있어요 (최대 15개). 인스타에 로그인돼 있어야 모을 수 있어요.</div>
     <details style="margin-top:6px;font-size:12px"><summary style="cursor:pointer">링크 직접 붙여넣기</summary>
       <textarea class="field" id="fPaste" rows="3" style="margin-top:6px" placeholder="인스타 릴스·게시물 링크를 붙여넣으세요 (여러 개 가능)"></textarea>
@@ -558,7 +558,12 @@ const saveCol = () => localStorage.setItem('suksoCollected', JSON.stringify(COL)
 const codeOf = u => (String(u).match(/(reel|reels|p|tv)\/([\w-]+)/) || [])[2];
 $('#fKw').value = localStorage.getItem('suksoKw') || DEF_KW;
 $('#fKw').onchange = () => localStorage.setItem('suksoKw', $('#fKw').value);
-$('#hFind').onclick = () => { renderFind(); $('#mFind').classList.add('show'); };
+function openFind() {
+  if (!enriching) COL = JSON.parse(localStorage.getItem('suksoCollected') || '[]');   // 다른 탭에서 모은 것도 보이게
+  $('#mFind').classList.add('show'); renderFind();
+}
+$('#hFind').onclick = openFind;
+addEventListener('storage', e => { if (e.key === 'suksoCollected' && !enriching && $('#mFind').classList.contains('show')) openFind(); });
 $('#btnIg').onclick = () => {
   const kws = $('#fKw').value.split(/[,，\n]/).map(s => s.replace(/^#/, '').trim()).filter(Boolean).slice(0, 15);
   localStorage.setItem('suksoKw', $('#fKw').value);
