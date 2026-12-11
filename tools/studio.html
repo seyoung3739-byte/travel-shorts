@@ -320,7 +320,16 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t.h); t.h = setTimeout(() => t.classList.remove('show'), 2000); };
 const msg = (el, text, kind = 'info') => { el.className = 'msg ' + (text ? 'show ' + kind : ''); el.innerHTML = text || ''; };
-const api = async (path, body) => (await fetch(path, body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) } : {})).json();
+const api = async (path, body, ms = 420000) => {
+  // 프로그램(검은 창)이 꺼져 있거나 너무 오래 걸리면 무한정 기다리지 않음
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(path, { signal:ctl.signal, ...(body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) } : {}) });
+    return await r.json();
+  } catch (e) {
+    return { error: e.name === 'AbortError' ? '너무 오래 걸려서 멈췄어요. 다시 눌러 주세요.' : '숙소딸깍 프로그램(검은 창)이 꺼져 있어요. 숙소작업실.bat 을 다시 실행한 뒤 F5 를 눌러 주세요.' };
+  } finally { clearTimeout(t); }
+};
 
 /* ===== 디자인 옵션 ===== */
 const THEMES = {
@@ -529,9 +538,14 @@ $('#btnFixOne').onclick = async () => {
   showProg(`${P.post?.author || ''} 이 사진 자막 빼는 중`, $('#engine').selectedOptions[0].textContent);
   stopFlag = false; await fixOne(i); hideProg();
 };
-$('#progStop').onclick = () => { stopFlag = true; $('#progS').textContent = '이번 장까지만 하고 멈춰요…'; };
-function showProg(t, s) { $('#progT').textContent = t; $('#progS').textContent = s; $('#prog').classList.add('show'); }
-function hideProg() { $('#prog').classList.remove('show'); }
+$('#progStop').onclick = () => { stopFlag = true; $('#progS').dataset.base = '이번 장까지만 하고 멈춰요…'; };
+let progTimer, progStart;
+function showProg(t, s) {
+  $('#progT').textContent = t; $('#progS').dataset.base = s; $('#progS').textContent = s; $('#prog').classList.add('show');
+  progStart = Date.now(); clearInterval(progTimer);
+  progTimer = setInterval(() => { const sec = Math.round((Date.now() - progStart) / 1000); $('#progS').textContent = `${$('#progS').dataset.base} · ${Math.floor(sec / 60)}분 ${sec % 60}초`; }, 1000);
+}
+function hideProg() { clearInterval(progTimer); $('#prog').classList.remove('show'); }
 
 function renderImages() {
   const used = {};
