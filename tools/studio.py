@@ -332,8 +332,8 @@ def gpt_edit(img, mask, retouch=False):
               'Fill them with the natural background so it looks like the original photo without any text. '
               'Do not change anything else: same composition, colors, lighting, objects and details.')
     if retouch:
-        prompt = ('Remove all overlaid text, captions, subtitles, watermarks and logos. Then apply a subtle natural retouch: '
-                  'slightly better lighting, white balance, clarity and realistic vivid colors. Keep the same place, framing, '
+        prompt = ('Remove all overlaid text, captions, subtitles, watermarks and logos. Then apply only a very light photo '
+                  'correction like a gentle filter (slightly brighter, a touch more color); it must look almost identical to the original. Keep the same place, framing, '
                   'objects and layout; do not add or remove objects.')
     last = None
     for model in models:
@@ -448,8 +448,8 @@ def codex_edit(img, mask, retouch=False):
         if retouch:
             prompt = ('Use your image generation tool to EDIT the attached photo (input.png). '
                       'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
-                      'Then give the photo a subtle, natural professional retouch: slightly better lighting and white balance, '
-                      'a bit more clarity and vivid but realistic colors, like a polished accommodation photo. '
+                      'Then apply only a very light photo correction, like a gentle editing filter: '
+                      'slightly brighter and cleaner, a touch more color. The result must look almost identical to the original. '
                       'Keep the same place, framing, aspect ratio, objects and layout. Do not add or remove any objects. ')
         prompt += 'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.'
         try:
@@ -475,19 +475,20 @@ def codex_edit(img, mask, retouch=False):
 
 
 def enhance_light(img):
-    """살짝 보정: 밝기 대비 조금, 색감 조금, 선명도 조금, 가장자리 2% 정리."""
+    """살짝 보정: 원본 느낌 그대로, 보정 필터를 은은하게 (밝기·대비·색감 조금, 아주 약한 선명도)."""
     lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
     l, a, b = cv2.split(lab)
-    l2 = cv2.createCLAHE(clipLimit=1.4, tileGridSize=(8, 8)).apply(l)
-    l = cv2.addWeighted(l, 0.55, l2, 0.45, 0)
-    out = cv2.cvtColor(cv2.merge([l, a, b]), cv2.COLOR_LAB2BGR)
+    l2 = cv2.createCLAHE(clipLimit=1.2, tileGridSize=(8, 8)).apply(l)
+    l = cv2.addWeighted(l, 0.75, l2, 0.25, 0)
+    out = cv2.cvtColor(cv2.merge([l, a, b]), cv2.COLOR_LAB2BGR).astype(np.float32)
+    out = 255.0 * (out / 255.0) ** 0.96            # 아주 조금 밝게
+    out[..., 2] *= 1.015                            # 아주 조금 따뜻하게
+    out[..., 0] *= 0.99
+    out = np.clip(out, 0, 255).astype(np.uint8)
     hsv = cv2.cvtColor(out, cv2.COLOR_BGR2HSV).astype(np.float32)
-    hsv[..., 1] = np.clip(hsv[..., 1] * 1.08, 0, 255)
+    hsv[..., 1] = np.clip(hsv[..., 1] * 1.05, 0, 255)
     out = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
-    out = cv2.addWeighted(out, 1.3, cv2.GaussianBlur(out, (0, 0), 1.0), -0.3, 0)
-    h, w = out.shape[:2]
-    dy, dx = int(h * 0.02), int(w * 0.02)
-    return cv2.resize(out[dy:h - dy, dx:w - dx], (w, h), interpolation=cv2.INTER_CUBIC)
+    return cv2.addWeighted(out, 1.12, cv2.GaussianBlur(out, (0, 0), 1.0), -0.12, 0)
 
 
 # ---------------- 작업 ----------------
