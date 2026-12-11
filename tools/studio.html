@@ -183,9 +183,10 @@
           </div>
           <label class="chk" id="permitRow" style="display:none"><input type="checkbox" id="permit"><span><b id="permitName"></b> 계정에 사용 허락을 받았어요 <span class="hint">(계정·날짜 기록)</span> → 다시 <b>가져오기</b></span></label>
           <div class="msg" id="fetchMsg"></div>
-          <div class="vidbox" id="vidBox"><b>🎬 영상 파일을 넣어주세요</b>
-            <p>이 릴스는 인스타가 영상 파일을 주지 않아요 (음원 저작권 릴스 등). 릴스를 <b>화면 녹화</b>(윈도우키+Alt+R 또는 캡처 도구 → 녹화)하거나 휴대폰에서 저장한 영상을 넣으면 <b>장면 7장</b>을 캡처해요.</p>
-            <button class="bbtn" data-vid style="width:100%">영상 파일 고르기 (또는 끌어다 놓기)</button></div>
+          <div class="vidbox" id="vidBox"><b>🎬 영상 장면 촬영이 잠깐 실패했어요</b>
+            <p>인스타 연결이 잠깐 끊기면 이럴 수 있어요. 아래 버튼을 누르면 다시 7장을 찍어요.</p>
+            <button class="bbtn" id="btnRetry" style="width:100%">다시 촬영하기</button>
+            <p style="margin:8px 0 0">그래도 안 되면 <a href="#" data-vid style="color:inherit;font-weight:700">영상 파일 직접 넣기</a></p></div>
           <div class="note">릴스: 영상을 받아 <b>장면 7장을 자동 촬영</b>해요 (<b>작업실\가져온것</b> 폴더에도 저장)</div>
           <div class="note">캐러셀: 모든 장을 원본 화질로 가져와요. 처음 보는 계정은 <b>사용 허락 체크</b> 후 가져와요.</div>
           <div class="note">숙소 고르기: <span class="pill" data-goto="find">🔎 숙소 모음</span> 탭에서 해시태그를 누르면 좋아요·댓글순으로 모아줘요 → <b>[링크 넣기]</b></div>
@@ -463,7 +464,7 @@ async function doFetch() {
   const noVideo = r.post.type === '릴스' && !P.images.some(i => i.video);
   $('#vidBox').classList.toggle('show', noVideo);
   if (r.note) toast(r.note);
-  if (noVideo) msg($('#fetchMsg'), `✅ ${esc(r.post.author)} 릴스의 표지 사진과 글을 가져왔어요. 영상 장면은 아래에 영상 파일을 넣으면 캡처해요.`, 'ok');
+  if (noVideo) msg($('#fetchMsg'), `✅ ${esc(r.post.author)} 릴스의 표지 사진과 글을 가져왔어요.`, 'ok');
   if ($('#autoFix').checked) fixAll(i => !i.video || $('#autoVideo').checked);
 }
 
@@ -606,7 +607,8 @@ async function addVideo(file) {
     if ($('#autoVideo').checked) fixAll(i => i.video);
   } catch (e) { hideProg(); toast(e.message); }
 }
-document.addEventListener('click', e => { if (e.target.closest('[data-vid]')) $('#vidIn').click(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-vid]')) { e.preventDefault(); $('#vidIn').click(); } });
+$('#btnRetry').onclick = () => { $('#vidBox').classList.remove('show'); doFetch(); };
 $('#vidIn').onchange = e => { const f = e.target.files[0]; if (f) addVideo(f); e.target.value = ''; };
 let dragN = 0;
 document.addEventListener('dragenter', e => { if (e.dataTransfer?.types?.includes('Files')) { dragN++; document.body.classList.add('drag'); } });

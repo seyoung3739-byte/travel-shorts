@@ -506,12 +506,16 @@ def fetch(url, account, permitted):
             print('영상 캡처 실패:', e)
     note = ''
     if info['kind'] == 'reel' and not any('장면' in x for x in imgs):
-        try:
-            for fi, fr in enumerate(ytdlp_frames(info['url']), 1):
-                imgs.append(save_img(folder / f'영상1_장면{fi}.jpg', fr))
-        except Exception as e:
-            print('yt-dlp 영상 캡처 실패:', e)
-            note = '영상 자동 촬영에 실패했어요. 영상 파일을 넣으면 장면을 캡처해요.'
+        for attempt in range(3):   # 인스타 연결이 잠깐 끊겨도 다시 시도
+            try:
+                for fi, fr in enumerate(ytdlp_frames(info['url']), 1):
+                    imgs.append(save_img(folder / f'영상1_장면{fi}.jpg', fr))
+                break
+            except Exception as e:
+                print(f'yt-dlp 영상 캡처 실패 ({attempt + 1}/3):', e)
+                time.sleep(3)
+        else:
+            note = '영상 자동 촬영이 잠깐 실패했어요. [다시 촬영하기]를 눌러주세요.'
     if not imgs:
         raise RuntimeError('이미지를 받지 못했어요. 저작권 음원 릴스 등은 인스타가 파일을 주지 않아요. 캡처자동보정을 써주세요.')
     return {'ok': True, 'post': {**info, 'images': None, 'videos': None}, 'files': imgs, 'note': note}
