@@ -311,7 +311,7 @@ def _gpt_call(api_key, fields, image_png, mask_png):
         return None, err
 
 
-def gpt_edit(img, mask):
+def gpt_edit(img, mask, retouch=False):
     """글자 자리(mask)만 GPT 로 지우고, 그 자리만 원본에 합성. 기본: 가장 싼 모델 + 낮은 품질."""
     k = keys()
     api_key = k.get('OPENAI_API_KEY')
@@ -326,11 +326,15 @@ def gpt_edit(img, mask):
     smask = cv2.resize(pmask, (gw, gh), interpolation=cv2.INTER_NEAREST)
     rgba = np.dstack([cv2.cvtColor(small, cv2.COLOR_BGR2RGB), np.full((gh, gw), 255, np.uint8)])
     m = rgba.copy()
-    m[..., 3] = np.where(smask > 0, 0, 255).astype(np.uint8)
+    m[..., 3] = 0 if retouch else np.where(smask > 0, 0, 255).astype(np.uint8)
     png = lambda a: cv2.imencode('.png', cv2.cvtColor(a, cv2.COLOR_RGBA2BGRA))[1].tobytes()
     prompt = ('Remove every piece of overlaid text, captions, subtitles, watermarks and logos in the masked areas. '
               'Fill them with the natural background so it looks like the original photo without any text. '
               'Do not change anything else: same composition, colors, lighting, objects and details.')
+    if retouch:
+        prompt = ('Remove all overlaid text, captions, subtitles, watermarks and logos. Then apply a subtle natural retouch: '
+                  'slightly better lighting, white balance, clarity and realistic vivid colors. Keep the same place, framing, '
+                  'objects and layout; do not add or remove objects.')
     last = None
     for model in models:
         fields = {'model': model, 'prompt': prompt, 'n': '1', 'size': f'{gw}x{gh}', 'quality': quality}
@@ -356,7 +360,7 @@ def gpt_edit(img, mask):
         raise RuntimeError(f'GPT 오류: {last}')
     out = cv2.imdecode(np.frombuffer(base64.b64decode(res['data'][0]['b64_json']), np.uint8), cv2.IMREAD_COLOR)
     out = cv2.resize(out, (pimg.shape[1], pimg.shape[0]), interpolation=cv2.INTER_CUBIC)[top:top + h, left:left + w]
-    return merge_in_mask(img, out, mask)
+    return out if retouch else merge_in_mask(img, out, mask)
 
 
 # ---------------- ChatGPT 구독(Codex) 으로 지우기 ----------------
@@ -428,7 +432,7 @@ def merge_in_mask(img, out, mask):
     return (img.astype(np.float32) * (1 - soft) + out.astype(np.float32) * soft).astype(np.uint8)
 
 
-def codex_edit(img, mask):
+def codex_edit(img, mask, retouch=False):
     exe = codex_exe()
     if not exe:
         raise RuntimeError('Codex 앱을 찾지 못했어요.')
@@ -440,8 +444,14 @@ def codex_edit(img, mask):
         prompt = ('Use your image generation tool to EDIT the attached photo (input.png). '
                   'Remove ONLY the overlaid text: captions, subtitles, watermarks, usernames and logos. '
                   'Fill those areas with the natural background. Keep everything else identical: same framing, '
-                  'aspect ratio, colors, lighting, objects and details. Do not add anything. '
-                  'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
+                  'aspect ratio, colors, lighting, objects and details. Do not add anything. ')
+        if retouch:
+            prompt = ('Use your image generation tool to EDIT the attached photo (input.png). '
+                      'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
+                      'Then give the photo a subtle, natural professional retouch: slightly better lighting and white balance, '
+                      'a bit more clarity and vivid but realistic colors, like a polished accommodation photo. '
+                      'Keep the same place, framing, aspect ratio, objects and layout. Do not add or remove any objects. ')
+        prompt += 'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.'
         try:
             r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '--enable', 'image_generation', '-c', 'approval_policy="never"',
                                 '-s', 'read-only', '-C', d, prompt, f'--image={src}'], stdin=subprocess.DEVNULL, env=codex_env(), capture_output=True, text=True, timeout=300, encoding='utf8', errors='ignore')
@@ -461,7 +471,23 @@ def codex_edit(img, mask):
         print('Codex 출력:', log[-2000:])
         raise RuntimeError('Codex 가 이미지를 만들지 못했어요. Codex 에 Pro 계정으로 로그인돼 있는지 확인해 주세요.')
     out = cv2.resize(out, (pimg.shape[1], pimg.shape[0]), interpolation=cv2.INTER_CUBIC)[top:top + h, left:left + w]
-    return merge_in_mask(img, out, mask)
+    return out if retouch else merge_in_mask(img, out, mask)
+
+
+def enhance_light(img):
+    """살짝 보정: 밝기 대비 조금, 색감 조금, 선명도 조금, 가장자리 2% 정리."""
+    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+    l, a, b = cv2.split(lab)
+    l2 = cv2.createCLAHE(clipLimit=1.4, tileGridSize=(8, 8)).apply(l)
+    l = cv2.addWeighted(l, 0.55, l2, 0.45, 0)
+    out = cv2.cvtColor(cv2.merge([l, a, b]), cv2.COLOR_LAB2BGR)
+    hsv = cv2.cvtColor(out, cv2.COLOR_BGR2HSV).astype(np.float32)
+    hsv[..., 1] = np.clip(hsv[..., 1] * 1.08, 0, 255)
+    out = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
+    out = cv2.addWeighted(out, 1.3, cv2.GaussianBlur(out, (0, 0), 1.0), -0.3, 0)
+    h, w = out.shape[:2]
+    dy, dx = int(h * 0.02), int(w * 0.02)
+    return cv2.resize(out[dy:h - dy, dx:w - dx], (w, h), interpolation=cv2.INTER_CUBIC)
 
 
 # ---------------- 작업 ----------------
@@ -531,22 +557,30 @@ def fetch(url, account, permitted):
     return {'ok': True, 'post': {**info, 'images': None, 'videos': None}, 'files': imgs, 'note': note}
 
 
-def fix(file, engine):
+def fix(file, engine, level='light'):
+    """level: text(자막만) / light(자막 + 살짝 보정) / ai(AI 가 자막 빼고 전체 리터치)"""
     src = WORK / urllib.parse.unquote(file.replace('/files/', '', 1))
     img = rt.imread(src)
     if img is None:
         raise RuntimeError('이미지를 열 수 없어요.')
     mask = rt.text_mask(img)
-    if mask is None:
-        out, n = img.copy(), 0
-    elif engine == 'local':
-        out, n = rt.remove_text(img)
-    elif engine == 'codex':
-        out, n = codex_edit(img, mask), int(cv2.connectedComponents(mask)[0] - 1)
+    n = int(cv2.connectedComponents(mask)[0] - 1) if mask is not None else 0
+    if level == 'ai' and engine in ('codex', 'gpt'):
+        m = mask if mask is not None else np.zeros(img.shape[:2], np.uint8)
+        out = codex_edit(img, m, True) if engine == 'codex' else gpt_edit(img, m, True)
     else:
-        out, n = gpt_edit(img, mask), int(cv2.connectedComponents(mask)[0] - 1)
+        if mask is None:
+            out = img.copy()
+        elif engine == 'local':
+            out, n = rt.remove_text(img)
+        elif engine == 'codex':
+            out = codex_edit(img, mask)
+        else:
+            out = gpt_edit(img, mask)
+        if level == 'light':
+            out = enhance_light(out)
     rel = src.relative_to(WORK / '가져온것')
-    dst = WORK / '결과' / rel.parent / f'{rel.stem}_{engine}.jpg'
+    dst = WORK / '결과' / rel.parent / f'{rel.stem}_{engine}_{level}.jpg'
     return {'ok': True, 'result': save_img(dst, out), 'areas': n}
 
 
@@ -660,7 +694,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/fetch':
                 return self.send(200, fetch(req.get('url'), req.get('account'), req.get('permitted')))
             if path == '/api/fix':
-                return self.send(200, fix(req['file'], req.get('engine', 'gpt')))
+                return self.send(200, fix(req['file'], req.get('engine', 'gpt'), req.get('level', 'light')))
             if path == '/api/save-cards':
                 return self.send(200, save_cards(req.get('name', ''), req.get('pngs', [])))
             if path == '/api/upload':

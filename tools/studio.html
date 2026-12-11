@@ -283,6 +283,7 @@
         <div class="hint" style="font-size:10.5px;margin-top:6px">누르면 이 카드 사진이 그 장면으로 바뀌어요 · 숫자 = 들어간 카드 번호</div></div>
       <div class="frames" id="photosBox" style="display:none"><div class="fh" id="photosHead"></div><div class="fgrid" id="photos"></div>
         <div class="row" style="margin-top:6px"><select class="field" id="engine" style="flex:1"><option value="codex">ChatGPT 구독으로 빼기</option><option value="gpt">GPT로 빼기 (API 충전)</option><option value="local">내 PC AI로 (무료)</option></select></div>
+        <div class="row" style="margin-top:6px"><select class="field" id="level" style="flex:1"><option value="light">자막 빼기 + 살짝 보정</option><option value="text">자막만 빼기 (원본 그대로)</option><option value="ai">AI 리터치 (자막 빼고 전체 보정)</option></select></div>
         <div class="row" style="margin-top:6px"><button class="sbtn" id="btnFixOne" style="flex:1">이 사진만 가공</button><button class="sbtn or" id="btnFixAll" style="flex:1">전부 가공</button></div></div>
       <div class="frow"><span class="lab">위치</span><div class="seg" id="segPos"><button data-v="없음">없음</button><button data-v="위">위</button><button data-v="아래">아래</button><button data-v="배경">배경</button></div></div>
       <div class="frow"><span class="lab">확대 (재구도)</span><input type="range" id="fZoom" min="100" max="300" value="100"></div>
@@ -495,7 +496,7 @@ $('#btnBulk').onclick = async () => {
 const imgUrl = i => i.result || i.src;
 async function fixOne(i) {
   i.busy = true; renderImages();
-  const r = await api('/api/fix', { file:i.src, engine:$('#engine').value });
+  const r = await api('/api/fix', { file:i.src, engine:$('#engine').value, level:$('#level').value });
   i.busy = false;
   if (r.error) { toast(r.error); renderImages(); return false; }
   const old = imgUrl(i);
@@ -515,6 +516,8 @@ async function fixAll(filter = () => true) {
   }
   hideProg(); toast(stopFlag ? '멈췄어요' : '가공을 마쳤어요');
 }
+$('#level').value = localStorage.getItem('fixLevel') || 'light';
+$('#level').onchange = e => localStorage.setItem('fixLevel', e.target.value);
 $('#btnFixAll').onclick = () => fixAll();
 $('#btnFixOne').onclick = async () => {
   const c = cur(); if (!c || !c.img) return toast('이 카드에 사진이 없어요');
