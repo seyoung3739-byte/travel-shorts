@@ -396,17 +396,16 @@ def codex_edit(img, mask):
                   'Remove ONLY the overlaid text: captions, subtitles, watermarks, usernames and logos. '
                   'Fill those areas with the natural background. Keep everything else identical: same framing, '
                   'aspect ratio, colors, lighting, objects and details. Do not add anything. '
-                  'Save the edited image as out.png in the current folder. Do nothing else.')
+                  'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
         try:
             r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '--enable', 'image_generation', '-c', 'approval_policy="never"',
-                                '-C', d, prompt, f'--image={src}'], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300, encoding='utf8', errors='ignore')
+                                '-s', 'read-only', '-C', d, prompt, f'--image={src}'], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300, encoding='utf8', errors='ignore')
         except subprocess.TimeoutExpired:
             raise RuntimeError('Codex 가 5분 안에 끝내지 못했어요.') from None
         log = (r.stdout or '') + (r.stderr or '')
-        cand = [os.path.join(d, 'out.png')]
+        # 진짜 이미지 생성 결과만 사용 (Codex 가 코드로 흉내 낸 파일은 쓰지 않음)
         gen = Path.home() / '.codex' / 'generated_images'
-        if gen.exists():
-            cand += sorted((str(p) for p in gen.rglob('*.png') if p.stat().st_mtime >= start), key=os.path.getmtime, reverse=True)
+        cand = sorted((str(p) for p in gen.rglob('*.png') if p.stat().st_mtime >= start), key=os.path.getmtime, reverse=True) if gen.exists() else []
         out = next((cv2.imread(c) for c in cand if os.path.exists(c) and cv2.imread(c) is not None), None)
     if out is None:
         low = log.lower()
@@ -415,7 +414,7 @@ def codex_edit(img, mask):
         if 'usage limit' in low or 'rate limit' in low:
             raise RuntimeError('ChatGPT 구독 한도에 걸렸어요. 잠시 뒤에 다시 해주세요.')
         print('Codex 출력:', log[-2000:])
-        raise RuntimeError('Codex 가 이미지를 만들지 못했어요. 지금 Codex 버전은 백그라운드에서 이미지 생성을 지원하지 않아요.')
+        raise RuntimeError('Codex 가 이미지를 만들지 못했어요. Codex 에 Pro 계정으로 로그인돼 있는지 확인해 주세요.')
     out = cv2.resize(out, (pimg.shape[1], pimg.shape[0]), interpolation=cv2.INTER_CUBIC)[top:top + h, left:left + w]
     return merge_in_mask(img, out, mask)
 
