@@ -248,30 +248,17 @@ def save_img(path, img):
     return '/files/' + path.relative_to(WORK).as_posix()
 
 
-def gpt_edit(img, mask):
-    """글자 자리(mask)만 GPT 로 지우고, 그 자리만 원본에 합성."""
-    k = keys()
-    api_key = k.get('OPENAI_API_KEY')
-    if not api_key:
-        raise RuntimeError('OpenAI 키가 없어요. keys.env 에 OPENAI_API_KEY 를 넣어주세요.')
-    model = k.get('OPENAI_IMAGE_MODEL', 'gpt-image-1')
-    h, w = img.shape[:2]
-    # OpenAI 마스크: 투명한 곳이 수정 대상
-    rgba = np.dstack([cv2.cvtColor(img, cv2.COLOR_BGR2RGB), np.full((h, w), 255, np.uint8)])
-    m = rgba.copy()
-    m[..., 3] = np.where(mask > 0, 0, 255).astype(np.uint8)
-    png = lambda a: cv2.imencode('.png', cv2.cvtColor(a, cv2.COLOR_RGBA2BGRA))[1].tobytes()
-    prompt = ('Remove every piece of overlaid text, captions, subtitles, watermarks and logos in the masked areas. '
-              'Fill them with the natural background so it looks like the original photo without any text. '
-              'Do not change anything else: same composition, colors, lighting, objects and details.')
-    fields = {'model': model, 'prompt': prompt, 'n': '1', 'size': 'auto'}
-    if model.startswith('gpt-image-1'):
-        fields['input_fidelity'] = 'high'
+GEN_SIZES = {1.0: (1024, 1024), 2 / 3: (1024, 1536), 1.5: (1536, 1024)}
+GPT_MODELS = ['gpt-image-2', 'gpt-image-1-mini', 'gpt-image-1.5', 'gpt-image-1']   # 싼 것부터, 없어진 모델은 건너뜀
+_GPT_OK = []
+
+
+def _gpt_call(api_key, fields, image_png, mask_png):
     boundary = uuid.uuid4().hex
     body = io.BytesIO()
     for name, val in fields.items():
         body.write(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{val}\r\n'.encode())
-    for name, data in (('image', png(rgba)), ('mask', png(m))):
+    for name, data in (('image', image_png), ('mask', mask_png)):
         body.write(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{name}.png"\r\nContent-Type: image/png\r\n\r\n'.encode())
         body.write(data)
         body.write(b'\r\n')
@@ -280,18 +267,61 @@ def gpt_edit(img, mask):
                                  headers={'Authorization': f'Bearer {api_key}', 'Content-Type': f'multipart/form-data; boundary={boundary}'})
     try:
         with urllib.request.urlopen(req, timeout=300) as r:
-            res = json.loads(r.read().decode('utf8'))
+            return json.loads(r.read().decode('utf8')), None
     except urllib.error.HTTPError as e:
         try:
-            msg = json.loads(e.read().decode('utf8')).get('error', {}).get('message', str(e))
+            err = json.loads(e.read().decode('utf8')).get('error', {})
         except Exception:
-            msg = str(e)
-        raise RuntimeError(f'GPT 오류: {msg}') from None
+            err = {'message': str(e)}
+        return None, err
+
+
+def gpt_edit(img, mask):
+    """글자 자리(mask)만 GPT 로 지우고, 그 자리만 원본에 합성. 기본: 가장 싼 모델 + 낮은 품질."""
+    k = keys()
+    api_key = k.get('OPENAI_API_KEY')
+    if not api_key:
+        raise RuntimeError('OpenAI 키가 없어요. keys.env 에 OPENAI_API_KEY 를 넣어주세요.')
+    quality = k.get('OPENAI_IMAGE_QUALITY', 'low')
+    models = [k['OPENAI_IMAGE_MODEL']] if k.get('OPENAI_IMAGE_MODEL') else (_GPT_OK[:1] or GPT_MODELS)
+    pimg, pmask, (top, left, h, w) = pad_for_gen(img, mask)
+    ratio = min(GEN_SIZES, key=lambda r: abs(np.log((pimg.shape[1] / pimg.shape[0]) / r)))
+    gw, gh = GEN_SIZES[ratio]
+    small = cv2.resize(pimg, (gw, gh), interpolation=cv2.INTER_AREA)
+    smask = cv2.resize(pmask, (gw, gh), interpolation=cv2.INTER_NEAREST)
+    rgba = np.dstack([cv2.cvtColor(small, cv2.COLOR_BGR2RGB), np.full((gh, gw), 255, np.uint8)])
+    m = rgba.copy()
+    m[..., 3] = np.where(smask > 0, 0, 255).astype(np.uint8)
+    png = lambda a: cv2.imencode('.png', cv2.cvtColor(a, cv2.COLOR_RGBA2BGRA))[1].tobytes()
+    prompt = ('Remove every piece of overlaid text, captions, subtitles, watermarks and logos in the masked areas. '
+              'Fill them with the natural background so it looks like the original photo without any text. '
+              'Do not change anything else: same composition, colors, lighting, objects and details.')
+    last = None
+    for model in models:
+        fields = {'model': model, 'prompt': prompt, 'n': '1', 'size': f'{gw}x{gh}', 'quality': quality}
+        res, err = _gpt_call(api_key, fields, png(rgba), png(m))
+        if res:
+            if model not in _GPT_OK:
+                _GPT_OK.insert(0, model)
+            break
+        last = err.get('message', '')
+        low = (last + ' ' + str(err.get('code', ''))).lower()
+        if any(x in low for x in ('model', 'not found', 'does not exist', 'deprecated', 'not supported', 'invalid value')) \
+                and 'billing' not in low and 'quota' not in low:
+            continue   # 그 모델이 없거나 안 맞음 → 다음 모델
+        break
+    else:
+        res = None
+    if not res:
+        low = (last or '').lower()
+        if 'quota' in low or 'billing' in low or 'credit' in low:
+            raise RuntimeError('GPT 크레딧이 부족해요. platform.openai.com → Billing 에서 충전해 주세요.')
+        if 'verif' in low:
+            raise RuntimeError('OpenAI 조직 인증이 필요해요. platform.openai.com → Organization → Verify 를 해주세요.')
+        raise RuntimeError(f'GPT 오류: {last}')
     out = cv2.imdecode(np.frombuffer(base64.b64decode(res['data'][0]['b64_json']), np.uint8), cv2.IMREAD_COLOR)
-    out = cv2.resize(out, (w, h), interpolation=cv2.INTER_CUBIC)
-    soft = cv2.GaussianBlur(mask, (0, 0), 1.5).astype(np.float32)[..., None] / 255.0
-    soft = np.maximum(soft, (mask > 0).astype(np.float32)[..., None])
-    return (img.astype(np.float32) * (1 - soft) + out.astype(np.float32) * soft).astype(np.uint8)
+    out = cv2.resize(out, (pimg.shape[1], pimg.shape[0]), interpolation=cv2.INTER_CUBIC)[top:top + h, left:left + w]
+    return merge_in_mask(img, out, mask)
 
 
 # ---------------- ChatGPT 구독(Codex) 으로 지우기 ----------------
@@ -598,7 +628,7 @@ def open_keys_file():
             '# 숙소 작업실 키 파일 (이 PC 에만 저장돼요. 다른 사람에게 보여주지 마세요)\n'
             '# = 뒤에 값을 붙여넣고 저장(Ctrl+S)한 뒤, 작업실을 새로고침하세요.\n\n'
             'IG_USER_ID=\nIG_ACCESS_TOKEN=\nOPENAI_API_KEY=\n'
-            '# GPT 이미지 모델 (기본 gpt-image-1)\nOPENAI_IMAGE_MODEL=gpt-image-1\n', encoding='utf8')
+            '# 비우면 가장 싼 모델을 자동 선택 · 품질 low(가장 쌈)/medium/high\nOPENAI_IMAGE_MODEL=\nOPENAI_IMAGE_QUALITY=low\n', encoding='utf8')
     os.startfile(str(KEYS)) if hasattr(os, 'startfile') else None
 
 
