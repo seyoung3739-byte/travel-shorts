@@ -846,6 +846,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, fetch(req.get('url'), req.get('account'), req.get('permitted')))
             if path == '/api/fix':
                 return self.send(200, fix(req['file'], req.get('engine', 'gpt'), req.get('level', 'light'), req.get('account', '')))
+            if path == '/api/collected':
+                return self.send(200, {'items': load_collected()})
+            if path == '/api/collected-save':
+                return self.send(200, save_collected(req.get('items') or []))
             if path == '/api/order':
                 return self.send(200, scene_order(req.get('files') or []))
             if path == '/api/save-cards':
@@ -883,6 +887,36 @@ def open_keys_file():
     os.startfile(str(KEYS)) if hasattr(os, 'startfile') else None
 
 
+def open_in_chrome(url):
+    """크롬이 있으면 크롬으로 (즐겨찾기·인스타 로그인이 크롬에 있음), 없으면 기본 브라우저."""
+    for base in (os.environ.get('PROGRAMFILES', r'C:\Program Files'), os.environ.get('PROGRAMFILES(X86)', r'C:\Program Files (x86)'),
+                 os.environ.get('LOCALAPPDATA', '')):
+        exe = Path(base) / 'Google' / 'Chrome' / 'Application' / 'chrome.exe'
+        if base and exe.exists():
+            subprocess.Popen([str(exe), url])
+            return
+    os.startfile(url)
+
+
+COLLECTED = WORK / '모은목록.json'
+COL_LOCK = threading.Lock()
+
+
+def load_collected():
+    try:
+        return json.loads(COLLECTED.read_text(encoding='utf8'))
+    except Exception:
+        return []
+
+
+def save_collected(items):
+    with COL_LOCK:
+        tmp = COLLECTED.with_suffix('.tmp')
+        tmp.write_text(json.dumps(items, ensure_ascii=False), encoding='utf8')
+        os.replace(tmp, COLLECTED)
+    return {'ok': True, 'count': len(items)}
+
+
 def main():
     WORK.mkdir(parents=True, exist_ok=True)
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), H)
@@ -892,7 +926,7 @@ def main():
     print(' 끝내려면 이 창을 닫으세요.')
     print('━' * 50)
     if not os.environ.get('NO_BROWSER'):
-        threading.Timer(1.0, lambda: os.startfile(f'http://localhost:{PORT}')).start()
+        threading.Timer(1.0, lambda: open_in_chrome(f'http://localhost:{PORT}')).start()
     srv.serve_forever()
 
 

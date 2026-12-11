@@ -553,17 +553,20 @@ $('#bmk').onclick = e => { e.preventDefault(); toast('클릭 말고, 크롬 즐�
 
 /* 모아온 목록 (이 PC 브라우저에 저장) */
 const DEF_KW = '감성숙소, 숙소추천, 풀빌라, 독채펜션, 오션뷰숙소, 온수풀, 한옥스테이, 프라이빗숙소, 가성비숙소, 숙소, 료칸';
-let COL = JSON.parse(localStorage.getItem('suksoCollected') || '[]'), lastAdd = { added:0 }, enriching = false;
-const saveCol = () => localStorage.setItem('suksoCollected', JSON.stringify(COL));
+// 모은 목록은 PC 파일(작업실\\모은목록.json)에 저장 → 크롬·엣지 어느 브라우저로 열어도 같은 목록
+let COL = [], lastAdd = { added:0 }, enriching = false, colTimer;
+const saveCol = () => { clearTimeout(colTimer); colTimer = setTimeout(() => { colTimer = null; api('/api/collected-save', { items:COL.map(({ taken, ...x }) => x) }); }, 400); };
+addEventListener('pagehide', () => { if (colTimer) navigator.sendBeacon('/api/collected-save', new Blob([JSON.stringify({ items:COL.map(({ taken, ...x }) => x) })], { type:'application/json' })); });
+async function pullCol() { const r = await api('/api/collected', {}); if (Array.isArray(r.items)) COL = r.items; }
 const codeOf = u => (String(u).match(/(reel|reels|p|tv)\/([\w-]+)/) || [])[2];
 $('#fKw').value = localStorage.getItem('suksoKw') || DEF_KW;
 $('#fKw').onchange = () => localStorage.setItem('suksoKw', $('#fKw').value);
-function openFind() {
-  if (!enriching) COL = JSON.parse(localStorage.getItem('suksoCollected') || '[]');   // 다른 탭에서 모은 것도 보이게
+async function openFind() {
   $('#mFind').classList.add('show'); renderFind();
+  if (!enriching) { await pullCol(); renderFind(); }   // 다른 탭·브라우저에서 모은 것도 보이게
 }
 $('#hFind').onclick = openFind;
-addEventListener('storage', e => { if (e.key === 'suksoCollected' && !enriching && $('#mFind').classList.contains('show')) openFind(); });
+addEventListener('focus', () => { if (!enriching && $('#mFind').classList.contains('show')) openFind(); });
 $('#btnIg').onclick = () => {
   const kws = $('#fKw').value.split(/[,，\n]/).map(s => s.replace(/^#/, '').trim()).filter(Boolean).slice(0, 15);
   localStorage.setItem('suksoKw', $('#fKw').value);
@@ -649,8 +652,6 @@ function loadCollected() {
   $('#mFind').classList.add('show');
   addCodes(decodeURIComponent(m[1]).split(','));
 }
-// 예전에 저장해 둔 것 중 확인 못 한 것 이어서
-if (COL.some(c => c.loading)) { COL.forEach(c => delete c.taken); enrich(); }
 
 /* ===== 가져오기 ===== */
 function updateOpen() { $('#openIg').href = ($('#url').value.trim().split(/\s+/)[0]) || 'https://www.instagram.com/'; }
@@ -1182,7 +1183,19 @@ $$('.modal').forEach(m => m.onclick = e => { if (e.target === m || e.target.clos
 window.addEventListener('focus', loadState);
 
 loadState(); updateOpen(); head(); renderDesign(); renderEditor();
-loadCollected(); addEventListener("hashchange", loadCollected);
+(async () => {
+  await pullCol();
+  const old = JSON.parse(localStorage.getItem('suksoCollected') || '[]');   // 예전(브라우저 저장) 목록 옮기기
+  if (old.length) {
+    const have = new Set(COL.map(c => c.code));
+    COL = COL.concat(old.filter(c => !have.has(c.code)));
+    saveCol(); localStorage.removeItem('suksoCollected');
+  }
+  COL.forEach(c => delete c.taken);
+  loadCollected();
+  if (COL.some(c => c.loading)) enrich();   // 확인 못 한 것 이어서
+})();
+addEventListener("hashchange", loadCollected);
 </script>
 </body>
 </html>
