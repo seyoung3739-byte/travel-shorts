@@ -213,10 +213,10 @@
           <div class="note">캐러셀: 모든 장을 원본 화질로 가져와요. 어떤 계정을 썼는지는 설정의 <b>사용한 계정 기록</b>에 남아요.</div>
           <div class="note">숙소 고르기: <span class="pill" data-goto="find">🔎 숙소 모음</span> 탭에서 해시태그를 누르면 좋아요·댓글순으로 모아줘요 → <b>[링크 넣기]</b></div>
           <div class="note">원본 확인: <a class="pill" id="openIg" target="_blank">📷 인스타에서 열기</a> 를 누르면 게시물이 새 탭에서 열려요</div>
-          <label class="chk"><input type="checkbox" id="autoFix" checked><span>가져온 뒤 자동 가공 <span class="hint">(자막 빼기 + 살짝 보정 · 1장 30초~1분)</span></span></label>
+          <label class="chk"><input type="checkbox" id="autoFix"><span>가져온 뒤 자동 가공 <span class="hint">(자막 빼기 + 살짝 보정 · 1장 30초~1분)</span></span></label>
           <label class="chk"><input type="checkbox" id="aiFull"><span>가져온 뒤 AI로 전부 가공 <span class="hint">(Codex · 자막 빼기·화질·다른 각도 · 1장 1~3분)</span></span></label>
           <label class="chk"><input type="checkbox" id="styleOn"><span><b>@<input id="styleAcc" style="border:0;border-bottom:1px solid #ccc;background:transparent;font:inherit;font-weight:700;width:118px;padding:0" value="oppa_trip_camp"></b> 스타일 <span class="hint">(전경→외관→수영장·온천→시설→통창 객실→음식·뷰 순서로 장면 고르기 + 그 구도·색감으로 AI 가공)</span></span></label>
-          <label class="chk"><input type="checkbox" id="autoVideo" checked><span>영상 사진 자동 가공 <span class="hint">(자막 지우기)</span></span></label>
+          <label class="chk"><input type="checkbox" id="autoVideo"><span>영상 사진 자동 가공 <span class="hint">(자막 지우기)</span></span></label>
         </div>
         <div class="card" style="margin-top:10px">
           <div class="step"><b>2</b>원고</div>
@@ -690,7 +690,9 @@ async function doFetch() {
   if (r.note) toast(r.note);
   if (noVideo) msg($('#fetchMsg'), `✅ ${esc(r.post.author)} 릴스의 표지 사진과 글을 가져왔어요.`, 'ok');
   if ($('#styleOn').checked) await orderScenes();
-  if ($('#autoFix').checked || $('#aiFull').checked || $('#styleOn').checked) fixAll(i => !i.video || $('#autoVideo').checked || $('#styleOn').checked);
+  // 체크한 칸이 있을 때만 자동 가공 (기본은 모두 꺼짐 → [이 사진만 가공]/[전부 가공] 버튼으로 직접)
+  const want = i => $('#styleOn').checked || (i.video ? $('#autoVideo').checked : ($('#autoFix').checked || $('#aiFull').checked));
+  if (P.images.some(want)) fixAll(want);
 }
 
 $('#btnBulk').onclick = async () => {
@@ -716,13 +718,13 @@ $('#btnBulk').onclick = async () => {
 };
 
 /* ===== 이미지 가공 ===== */
-['aiFull', 'styleOn', 'styleAcc'].forEach(id => {
-  const el = $('#' + id), k = 'opt_' + id, v = localStorage.getItem(k);
+['autoFix', 'autoVideo', 'aiFull', 'styleOn', 'styleAcc'].forEach(id => {
+  const el = $('#' + id), k = 'opt2_' + id, v = localStorage.getItem(k);
   if (v != null) el.type === 'checkbox' ? el.checked = v === '1' : el.value = v;
   el.onchange = () => {
     localStorage.setItem(k, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value.replace(/^@/, '').trim());
-    if (id === 'aiFull' && el.checked) { $('#styleOn').checked = false; localStorage.setItem('opt_styleOn', '0'); }
-    if (id === 'styleOn' && el.checked) { $('#aiFull').checked = false; localStorage.setItem('opt_aiFull', '0'); }
+    if (id === 'aiFull' && el.checked) { $('#styleOn').checked = false; localStorage.setItem('opt2_styleOn', '0'); }
+    if (id === 'styleOn' && el.checked) { $('#aiFull').checked = false; localStorage.setItem('opt2_aiFull', '0'); }
     if ((id === 'aiFull' || id === 'styleOn') && el.checked && $('#engine').value !== 'codex') { $('#engine').value = 'codex'; toast('AI 가공은 ChatGPT 구독(Codex)으로 해요'); }
   };
 });
@@ -794,7 +796,7 @@ function renderImages() {
   const all = P.images.map((i, k) => [i, k]);
   const vids = all.filter(([i]) => i.video), pics = all.filter(([i]) => !i.video);
   $('#framesBox').style.display = vids.length ? '' : 'none';
-  $('#framesHead').innerHTML = `영상 캡처 ${$('#autoVideo').checked ? '' : '(가공 없음)'} <span>장면 ${vids.length}장</span>`;
+  $('#framesHead').innerHTML = `영상 캡처 <span>장면 ${vids.length}장</span>`;
   $('#frames').innerHTML = vids.map(([i, k]) => tile(i, k, '')).join('');
   $('#photosBox').style.display = P.images.length ? '' : 'none';
   $('#photosHead').innerHTML = `사진 <span>${pics.length}장 · 가공 ${P.images.filter(i => i.result).length}장</span>`;
