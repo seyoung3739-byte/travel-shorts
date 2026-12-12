@@ -613,9 +613,10 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
         if mode == 'ai':
             prompt = ('Use your image generation tool to EDIT the attached photo (input.png) of a travel accommodation. '
                       'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
+                      'Remove ALL people completely (whole bodies, hands, legs, their shadows and reflections) and fill with the natural background. '
                       'Improve the image quality: sharper details, less noise and blur, clean natural colors and good exposure. '
                       'Show the same scene from a slightly different camera angle, as if a photographer took another shot a few steps away. '
-                      'It must clearly be the same place with the same objects, materials and layout. Do not invent new rooms or objects. ')
+                      'It must clearly be the same place with the same objects, materials and layout (without any people). Do not invent new rooms or objects. ')
         ref_args = []
         if mode == 'style':
             for k, rimg in enumerate(refs[:3], 1):
@@ -624,6 +625,7 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
                 ref_args.append(f'--image={rp}')
             prompt = ('Use your image generation tool to EDIT the FIRST attached photo (input.png) of a travel accommodation. '
                       'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
+                      'Remove ALL people completely (whole bodies, hands, legs, their shadows and reflections) and fill with the natural background. '
                       'Improve the quality: sharp, clean, well exposed. ')
             if ref_args:
                 prompt += (f'The other attached images (style_ref*.jpg) are posts from the Instagram account @{account}. '
@@ -631,7 +633,7 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
                            'composition (level horizon, centered wide framing, crop feel). Do not copy any content from the reference images. ')
             else:
                 prompt += 'Give it a bright, warm, clean premium travel-magazine look with a level horizon and a well balanced wide composition. '
-            prompt += 'It must clearly be the same place with the same objects and layout. Do not invent new objects. '
+            prompt += 'It must clearly be the same place with the same objects and layout (without any people). Do not invent new objects. '
         prompt += 'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.'
         try:
             r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '--enable', 'image_generation', '-c', 'approval_policy="never"',
