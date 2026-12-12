@@ -237,6 +237,14 @@ def ytdlp_info(post_url, code, kind):
         return th[-1]['url'] if th else e.get('thumbnail')
     images = [u for u in (best_thumb(e) for e in ents) if u]
     is_reel = kind != 'p' or (len(ents) == 1 and ents[0].get('vcodec') not in (None, 'none'))
+
+    def video_url(e):   # 캐러셀 안의 영상 한 장 → 바로 받을 수 있는 mp4 주소
+        fs = [f for f in (e.get('formats') or []) if f.get('url') and f.get('vcodec') != 'none'
+              and (f.get('ext') == 'mp4' or (f.get('vcodec') or '').startswith(('avc', 'h264')))]
+        if not fs:
+            return None
+        return max(fs, key=lambda f: ((f.get('height') or 0) * (f.get('width') or 0), f.get('tbr') or 0, fs.index(f)))['url']
+    videos = [] if is_reel else [u for u in (video_url(e) for e in ents) if u]
     ts = info.get('timestamp') or (ents[0].get('timestamp') if ents else None)
     return {
         'code': code, 'kind': 'reel' if is_reel else 'p',
@@ -245,7 +253,7 @@ def ytdlp_info(post_url, code, kind):
         'caption': (info.get('description') or (ents[0].get('description') if ents else '') or '')[:2000],
         'likes': info.get('like_count'), 'comments': info.get('comment_count'),
         'date': datetime.fromtimestamp(ts).isoformat() if ts else None,
-        'images': images[:1] if is_reel else images, 'videos': [],
+        'images': images[:1] if is_reel else images, 'videos': videos,
         'author': ('@' + info['channel']) if re.fullmatch(r'[\w.]+', info.get('channel') or '') else None,
     }
 
@@ -735,9 +743,10 @@ def fetch(url, account, permitted):
         img = cv2.imdecode(np.frombuffer(download_bytes(u), np.uint8), cv2.IMREAD_COLOR)
         if img is not None:
             imgs.append(save_img(folder / f'{i:02d}.jpg', img))
+    per = 7 if len(info['videos']) <= 1 else max(3, -(-14 // len(info['videos'])))   # 캐러셀 영상이 여러 개면 영상마다 3~7장
     for vi, v in enumerate(info['videos'], 1):
         try:
-            for fi, fr in enumerate(video_frames(v, 7), 1):
+            for fi, fr in enumerate(video_frames(v, per), 1):
                 imgs.append(save_img(folder / f'영상{vi}_장면{fi}.jpg', fr))
         except Exception as e:
             print('영상 캡처 실패:', e)
