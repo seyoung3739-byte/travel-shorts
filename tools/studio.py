@@ -641,6 +641,9 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
         log = (r.stdout or '') + (r.stderr or '')
         # 진짜 이미지 생성 결과만 사용 (Codex 가 코드로 흉내 낸 파일은 쓰지 않음)
         gen = Path.home() / '.codex' / 'generated_images'
+        sid = re.search(r'session id:\s*([0-9a-f-]{36})', log)
+        if sid and (gen / sid.group(1)).exists():      # 이번 작업 폴더만 (여러 장 동시에 해도 안 섞이게)
+            gen = gen / sid.group(1)
         cand = sorted((str(p) for p in gen.rglob('*.png') if p.stat().st_mtime >= start), key=os.path.getmtime, reverse=True) if gen.exists() else []
         out = next((cv2.imread(c) for c in cand if os.path.exists(c) and cv2.imread(c) is not None), None)
     if out is None:
@@ -799,6 +802,10 @@ def scene_order(files):
     return {'ok': True, 'files': [files[k] for k in order], 'labels': [labels[k] for k in order]}
 
 
+from concurrent.futures import ThreadPoolExecutor
+CODEX_POOL = ThreadPoolExecutor(1)   # ChatGPT 이미지는 동시에 여러 개 하면 멈추거나 훨씬 느려짐 → 하나씩
+
+
 def codex_batch(items):
     """여러 장의 자막 줄만 오려 한 장에 모아 Codex 한 번으로 지운다. items: [(img, mask)] → 결과 이미지 목록."""
     W, SEP = 1024, 24
@@ -835,6 +842,7 @@ def codex_batch(items):
     if cur:
         groups.append(cur)
     fulls = [img.copy() for img, _ in items]
+    jobs = []
     for g in groups:
         H = sum(b[3] for b in g) + SEP * (len(g) - 1)
         col = np.zeros((H, W, 3), np.uint8)
@@ -847,7 +855,9 @@ def codex_batch(items):
             cmask[y:y + bh] = cv2.resize(mask[y0:y1], (W, bh), interpolation=cv2.INTER_NEAREST)
             pos.append((k, y0, y1, y, bh))
             y += bh + SEP
-        res = codex_edit(col, cmask, mode='collage')
+        jobs.append((CODEX_POOL.submit(codex_edit, col, cmask, mode='collage'), pos))
+    for fut, pos in jobs:
+        res = fut.result()
         for k, y0, y1, y, bh in pos:
             img = items[k][0]
             fulls[k][y0:y1] = cv2.resize(res[y:y + bh], (img.shape[1], y1 - y0), interpolation=cv2.INTER_CUBIC)
@@ -869,12 +879,12 @@ def fix_batch(files, engine, level='light'):
         items.append((img, halo_mask(img, rt.text_mask(img))))
     flags = people_flags([img for img, _ in items])
     outs = [None] * len(items)
+    people = {k: CODEX_POOL.submit(remove_people, *items[k]) for k, f in enumerate(flags) if f}   # 사람 있는 사진은 따로 (동시에)
     rest = [k for k, f in enumerate(flags) if not f]
     for k, o in zip(rest, codex_batch([items[k] for k in rest]) if rest else []):
         outs[k] = o
-    for k, f in enumerate(flags):   # 사람이 있는 사진은 한 장씩 (사람 + 자막 지우기)
-        if f:
-            outs[k] = remove_people(*items[k])
+    for k, fut in people.items():
+        outs[k] = fut.result()
     res = []
     for f, src, (img, mask), out in zip(files, srcs, items, outs):
         if level == 'light':
@@ -890,16 +900,16 @@ def enhance_light(img):
     lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
     l, a, b = cv2.split(lab)
     l2 = cv2.createCLAHE(clipLimit=1.2, tileGridSize=(8, 8)).apply(l)
-    l = cv2.addWeighted(l, 0.75, l2, 0.25, 0)
+    l = cv2.addWeighted(l, 0.6, l2, 0.4, 0)
     out = cv2.cvtColor(cv2.merge([l, a, b]), cv2.COLOR_LAB2BGR).astype(np.float32)
-    out = 255.0 * (out / 255.0) ** 0.96            # 아주 조금 밝게
-    out[..., 2] *= 1.015                            # 아주 조금 따뜻하게
-    out[..., 0] *= 0.99
+    out = 255.0 * (out / 255.0) ** 0.93            # 조금 밝게
+    out[..., 2] *= 1.03                             # 조금 따뜻하게
+    out[..., 0] *= 0.98
     out = np.clip(out, 0, 255).astype(np.uint8)
     hsv = cv2.cvtColor(out, cv2.COLOR_BGR2HSV).astype(np.float32)
-    hsv[..., 1] = np.clip(hsv[..., 1] * 1.05, 0, 255)
+    hsv[..., 1] = np.clip(hsv[..., 1] * 1.1, 0, 255)
     out = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
-    return cv2.addWeighted(out, 1.12, cv2.GaussianBlur(out, (0, 0), 1.0), -0.12, 0)
+    return cv2.addWeighted(out, 1.25, cv2.GaussianBlur(out, (0, 0), 1.2), -0.25, 0)
 
 
 # ---------------- 작업 ----------------

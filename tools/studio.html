@@ -213,7 +213,7 @@
           <div class="note">캐러셀: 모든 장을 원본 화질로 가져와요. 어떤 계정을 썼는지는 설정의 <b>사용한 계정 기록</b>에 남아요.</div>
           <div class="note">숙소 고르기: <span class="pill" data-goto="find">🔎 숙소 모음</span> 탭에서 해시태그를 누르면 좋아요·댓글순으로 모아줘요 → <b>[링크 넣기]</b></div>
           <div class="note">원본 확인: <a class="pill" id="openIg" target="_blank">📷 인스타에서 열기</a> 를 누르면 게시물이 새 탭에서 열려요</div>
-          <label class="chk"><input type="checkbox" id="autoFix"><span>가져온 뒤 자동 가공 <span class="hint">(자막 빼기 + 살짝 보정 · 1장 30초~1분)</span></span></label>
+          <label class="chk"><input type="checkbox" id="autoFix"><span>가져온 뒤 자동 가공 <span class="hint">(자막 빼기 + 보정)</span></span></label>
           <label class="chk"><input type="checkbox" id="aiFull"><span>가져온 뒤 AI로 전부 가공 <span class="hint">(Codex · 자막 빼기·화질·다른 각도 · 1장 1~3분)</span></span></label>
           <label class="chk"><input type="checkbox" id="styleOn"><span><b>@<input id="styleAcc" style="border:0;border-bottom:1px solid #ccc;background:transparent;font:inherit;font-weight:700;width:118px;padding:0" value="oppa_trip_camp"></b> 스타일 <span class="hint">(전경→외관→수영장·온천→시설→통창 객실→음식·뷰 순서로 장면 고르기 + 그 구도·색감으로 AI 가공)</span></span></label>
           <label class="chk"><input type="checkbox" id="autoVideo"><span>영상 사진 자동 가공 <span class="hint">(자막 지우기)</span></span></label>
@@ -750,7 +750,7 @@ $('#btnBulk').onclick = async () => {
   };
 });
 const fixLevel = () => $('#styleOn').checked ? 'style' : $('#aiFull').checked ? 'ai' : 'light';
-const fixName = () => ({ style:`@${$('#styleAcc').value} 스타일로 가공 중`, ai:'AI로 전부 가공 중', light:'자막 빼는 중' })[fixLevel()];
+const fixName = () => ({ style:`@${$('#styleAcc').value} 스타일로 가공 중`, ai:'AI로 전부 가공 중', light:'자막 빼고 보정하는 중' })[fixLevel()];
 async function orderScenes() {
   const files = P.images.map(i => i.src);
   if (files.length < 3) return;
@@ -782,9 +782,9 @@ async function fixAll(filter = () => true) {
   stopFlag = false;
   if ($('#engine').value === 'codex' && fixLevel() === 'light' && list.length > 1) {
     // 빠르게: 자막 부분만 모아 4장씩 한 번에
-    for (let n = 0; n < list.length && !stopFlag; n += 4) {
-      const part = list.slice(n, n + 4);
-      showProg(`${P.post?.author || ''} 자막 한꺼번에 빼는 중`, `${Math.min(n + 4, list.length)}/${list.length}장 · 4장씩 한 번에`);
+    for (let n = 0; n < list.length && !stopFlag; n += 8) {
+      const part = list.slice(n, n + 8);
+      showProg(`${P.post?.author || ''} 자막 빼고 보정하는 중`, `${Math.min(n + 8, list.length)}/${list.length}장 · 여러 장 동시에`);
       part.forEach(i => i.busy = true); renderImages();
       const r = await api('/api/fix-batch', { files:part.map(i => i.src), engine:'codex', level:'light' });
       part.forEach(i => i.busy = false);
