@@ -233,7 +233,7 @@ const $ = s => document.querySelector(s);
 let items = load();
 let feed = { updatedAt: null, items: [] };
 let prefs = loadPrefs();
-const state = { type: '전체', region: '전체', tag: null, fav: false, src: '전체', q: '', sort: 'new', view: localStorage.getItem('travel-shorts-view') || 'list' };
+const state = { type: '전체', abroad: '전체', region: '전체', tag: null, fav: false, src: '전체', q: '', sort: 'new', view: localStorage.getItem('travel-shorts-view') || 'list' };
 let editingId = null;
 let viewIdx = 0, viewList = [];
 
@@ -321,6 +321,7 @@ function filtered() {
   let list = all().filter(it =>
     (state.type === '전체' || it.type === state.type) &&
     (state.region === '전체' || it.region === state.region) &&
+    (state.abroad === '전체' || (state.abroad === '해외') === !!it.abroad) &&
     (!state.tag || (it.tags || []).includes(state.tag)) &&
     (!state.fav || isFav(it)) &&
     (state.src === '전체' || (state.src === '자동' ? isAuto(it) : !isAuto(it))) &&
@@ -348,6 +349,9 @@ function renderFilters() {
   let h = ['전체', ...TYPES].filter(t => t === '전체' || count(t))
     .map(t => `<button class="chip ${state.type === t ? 'on' : ''}" data-type="${t}">${t}<span class="n">${count(t)}</span></button>`).join('');
   h += `<button class="chip ${state.fav ? 'on' : ''}" data-fav>★ 즐겨찾기</button>`;
+  const nAb = pool.filter(i => i.abroad).length;
+  h += [['전체', '🌏 국내+해외'], ['국내', '🏠 국내'], ['해외', `✈️ 해외여행<span class="n">${nAb}</span>`]]
+    .map(([v, l]) => `<button class="chip ${state.abroad === v ? 'on' : ''}" data-abroad="${v}">${l}</button>`).join('');
   h += `<span class="sep"></span><select class="chip" id="selSrc">${[['전체', '출처 전체'], ['자동', '🤖 자동 수집'], ['직접', '✋ 직접 추가']].map(([v, l]) => `<option value="${v}" ${state.src === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   if (regions.length) {
     h += `<select class="chip" id="selRegion"><option value="전체">📍 여행지 전체</option>${regions.map(r => `<option ${state.region === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>`;
@@ -501,6 +505,7 @@ $('#filters').addEventListener('click', e => {
   if (b.dataset.type) state.type = b.dataset.type;
   if (b.dataset.tagchip) state.tag = state.tag === b.dataset.tagchip ? null : b.dataset.tagchip;
   if ('fav' in b.dataset) state.fav = !state.fav;
+  if (b.dataset.abroad) state.abroad = b.dataset.abroad;
   if ('cleartag' in b.dataset) state.tag = null;
   render();
 });

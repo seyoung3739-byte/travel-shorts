@@ -344,7 +344,7 @@
       <div><b class="n">2</b><b>[인스타 열기]</b> → 열린 인스타 화면에서 즐겨찾기의 <b>📥 숙소 릴스 모으기</b> 클릭</div>
       <div><b class="n">3</b>아래 검색어를 하나씩 돌며 인기 릴스·캐러셀을 모아요 (검색어 1개에 10초쯤) → 오른쪽 아래 <b>[▶ 숙소딸깍에서 순위 보기]</b> 클릭</div>
     </div>
-    <div class="row" style="margin-top:8px"><input class="field" id="fKw"><button class="png ready" id="btnIg" style="white-space:nowrap">인스타 열기</button></div>
+    <div class="row" style="margin-top:8px"><select class="field" id="fSet" style="width:auto"><option value="국내">🏠 국내 숙소</option><option value="해외">✈️ 해외숙소·패키지 (쿠팡 트래블)</option></select><input class="field" id="fKw"><button class="png ready" id="btnIg" style="white-space:nowrap">인스타 열기</button></div>
     <div class="hint" style="margin-top:4px">검색어는 쉼표로 구분해 바꿀 수 있어요 (최대 15개). 인스타에 로그인돼 있어야 모을 수 있어요.</div>
     <details style="margin-top:6px;font-size:12px"><summary style="cursor:pointer">링크 직접 붙여넣기</summary>
       <textarea class="field" id="fPaste" rows="3" style="margin-top:6px" placeholder="인스타 릴스·게시물 링크를 붙여넣으세요 (여러 개 가능)"></textarea>
@@ -353,6 +353,7 @@
       <select class="field" id="fSort"><option value="likes">좋아요 많은 순</option><option value="comments">댓글 많은 순</option><option value="engage">좋아요+댓글 순</option><option value="new">최신 순</option></select>
       <select class="field" id="fDays"><option value="30">최근 1개월</option><option value="90" selected>최근 3개월</option><option value="180">최근 6개월</option><option value="0">전체 기간</option></select>
       <select class="field" id="fKind"><option value="">릴스+캐러셀</option><option>릴스</option><option>캐러셀</option></select>
+      <select class="field" id="fWhere"><option value="">국내+해외</option><option value="국내">🏠 국내만</option><option value="해외">✈️ 해외만</option></select>
       <select class="field" id="fUsed"><option value="unused">안 쓴 것만</option><option value="">쓴 것도 보기</option></select>
     </div>
     <div class="row" style="margin-bottom:8px;align-items:center"><span class="hint" style="white-space:nowrap">🚫 모을 때 빼는 계정</span><input class="field" id="fExclude" placeholder="@계정, @계정 (쉼표로 구분)"></div>
@@ -417,6 +418,8 @@ function touch() {
 /* ===== 상태 ===== */
 async function loadState() {
   ST = await api('/api/state');
+  if (document.activeElement !== $('#fExclude')) $('#fExclude').value = (ST.exclude || []).map(x => '@' + x).join(', ');
+  if ($('#mFind').classList.contains('show')) renderFind();
   $('#stIg').innerHTML = ST.hasIg ? '<span class="okc">연결됨</span>' : '<span class="noc">없음</span>';
   $('#stGpt').innerHTML = ST.hasGpt ? '<span class="okc">연결됨</span>' : (ST.codexLogin ? '<span class="hint">필요 없음 (구독 사용 중)</span>' : '<span class="noc">없음 → 내 PC AI 사용</span>');
   $('#stCodex').innerHTML = ST.codexLogin ? '<span class="okc">연결됨 · 구독 한도 사용</span>' : ST.hasCodex ? '<span class="noc">로그인 필요</span>' : '<span class="noc">Codex 앱 없음</span>';
@@ -561,8 +564,13 @@ const saveCol = () => { clearTimeout(colTimer); colTimer = setTimeout(() => { co
 addEventListener('pagehide', () => { if (colTimer) navigator.sendBeacon('/api/collected-save', new Blob([JSON.stringify({ items:COL.map(({ taken, ...x }) => x) })], { type:'application/json' })); });
 async function pullCol() { const r = await api('/api/collected', {}); if (Array.isArray(r.items)) COL = r.items; }
 const codeOf = u => (String(u).match(/(reel|reels|p|tv)\/([\w-]+)/) || [])[2];
-$('#fKw').value = localStorage.getItem('suksoKw') || DEF_KW;
-$('#fKw').onchange = () => localStorage.setItem('suksoKw', $('#fKw').value);
+const DEF_KW_ABROAD = '해외숙소, 해외호텔, 쿠팡트래블, 쿠팡여행, 해외여행패키지, 다낭리조트, 나트랑리조트, 푸꾸옥리조트, 오사카호텔, 후쿠오카료칸, 방콕호텔, 발리풀빌라, 세부리조트, 괌호텔, 일본료칸';
+const kwKey = () => 'suksoKw_' + $('#fSet').value;
+const kwDefault = () => $('#fSet').value === '해외' ? DEF_KW_ABROAD : (localStorage.getItem('suksoKw') || DEF_KW);
+$('#fSet').value = localStorage.getItem('suksoSet') || '국내';
+$('#fKw').value = localStorage.getItem(kwKey()) || kwDefault();
+$('#fSet').onchange = () => { localStorage.setItem('suksoSet', $('#fSet').value); $('#fKw').value = localStorage.getItem(kwKey()) || kwDefault(); };
+$('#fKw').onchange = () => localStorage.setItem(kwKey(), $('#fKw').value);
 $('#fExclude').onchange = async () => {
   const list = $('#fExclude').value.split(/[,\s]+/).map(a => a.replace(/^@/, '').trim().toLowerCase()).filter(Boolean);
   const r = await api('/api/settings', { exclude:list });
@@ -578,7 +586,8 @@ $('#hFind').onclick = openFind;
 addEventListener('focus', () => { if (!enriching && $('#mFind').classList.contains('show')) openFind(); });
 $('#btnIg').onclick = () => {
   const kws = $('#fKw').value.split(/[,，\n]/).map(s => s.replace(/^#/, '').trim()).filter(Boolean).slice(0, 15);
-  localStorage.setItem('suksoKw', $('#fKw').value);
+  localStorage.setItem(kwKey(), $('#fKw').value);
+  localStorage.setItem('suksoLastSet', $('#fSet').value);   // 모아온 링크가 국내/해외 중 어디인지 표시용
   window.open('https://www.instagram.com/#tk=' + encodeURIComponent(kws.join('|')), '_blank');
 };
 function addCodes(list) {
@@ -588,7 +597,7 @@ function addCodes(list) {
     const m = String(s).match(/(reel|reels|p|tv)\/([\w-]+)/); if (!m || have.has(m[2])) return;
     have.add(m[2]); added++;
     const kind = m[1] === 'p' ? 'p' : 'reel';
-    COL.push({ code:m[2], url:`https://www.instagram.com/${kind}/${m[2]}/`, type:kind === 'reel' ? '릴스' : '게시물', added:Date.now(), fresh:true, loading:true });
+    COL.push({ code:m[2], url:`https://www.instagram.com/${kind}/${m[2]}/`, type:kind === 'reel' ? '릴스' : '게시물', added:Date.now(), fresh:true, loading:true, set:localStorage.getItem('suksoLastSet') || '국내' });
   });
   lastAdd = { added }; saveCol(); renderFind(); enrich();
 }
@@ -613,7 +622,8 @@ function shown() {
   const days = +$('#fDays').value, k = $('#fKind').value, unused = $('#fUsed').value === 'unused';
   const score = { likes:i => i.likes ?? -1, comments:i => i.comments ?? -1, engage:i => (i.likes ?? 0) + (i.comments ?? 0) * 3, new:i => Date.parse(i.date) || 0 }[$('#fSort').value];
   const ex = new Set((ST.exclude || []).map(a => a.toLowerCase()));
-  return COL.filter(i => !ex.has((i.author || '').replace('@', '').toLowerCase()) && (!k || i.type === k) && (!unused || !i.used) && (i.loading || i.failed || !days || !i.date || Date.now() - Date.parse(i.date) < days * 864e5))
+  const where = $('#fWhere').value;
+  return COL.filter(i => (!where || (i.set || '국내') === where) && !ex.has((i.author || '').replace('@', '').toLowerCase()) && (!k || i.type === k) && (!unused || !i.used) && (i.loading || i.failed || !days || !i.date || Date.now() - Date.parse(i.date) < days * 864e5))
     .sort((a, b) => (a.loading - b.loading) || score(b) - score(a));
 }
 const fmtN = n => n == null ? '-' : n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + '만' : n.toLocaleString();
@@ -627,14 +637,14 @@ function renderFind() {
     const d = new Date(i.date), when = isNaN(d) ? '' : `${String(d.getFullYear()).slice(2)}. ${d.getMonth() + 1}. ${d.getDate()}.`;
     return `<div class="frow2 ${i.used ? 'used' : ''}"><div class="ck"><input type="checkbox" data-ck="${i.code}" ${checked.has(i.code) ? 'checked' : ''}>${n + 1}</div>
       ${i.thumb ? `<img src="${esc(i.thumb)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.outerHTML='<div class=ni></div>'">` : '<div class="ni"></div>'}
-      <div style="min-width:0"><div class="who">${esc(i.author || (i.loading ? '불러오는 중…' : i.failed ? '정보를 못 읽었어요' : ''))} <span class="badge ${i.type}">${i.type === '릴스' ? '🎬 ' : ''}${i.type}</span>${i.fresh ? '<span class="new">NEW</span>' : ''}${i.used ? '<span class="when">쓴 것</span>' : ''}<span class="when">${when}</span></div>
+      <div style="min-width:0"><div class="who">${esc(i.author || (i.loading ? '불러오는 중…' : i.failed ? '정보를 못 읽었어요' : ''))} <span class="badge ${i.type}">${i.type === '릴스' ? '🎬 ' : ''}${i.type}</span>${i.set === '해외' ? '<span class="badge">✈️ 해외</span>' : ''}${i.fresh ? '<span class="new">NEW</span>' : ''}${i.used ? '<span class="when">쓴 것</span>' : ''}<span class="when">${when}</span></div>
       <div class="cp">${esc((i.caption || '').split('\n')[0])}</div>
       <div class="nm">${i.loading ? '<span class="hint"><span class="spin"></span></span>' : `<span class="h">♥ ${fmtN(i.likes)}</span><span>💬 ${fmtN(i.comments)}</span>`}</div></div>
       <div class="bt"><a class="sbtn" href="${esc(i.url)}" target="_blank" rel="noopener">열기 ↗</a><button class="sbtn" data-bulk="${i.code}">숙소 모음에</button><button class="sbtn or" data-link="${i.code}">링크 요약</button><button class="sbtn" data-del="${i.code}">빼기</button></div></div>`;
   }).join('') : `<div class="hint" style="padding:30px;text-align:center">${COL.length ? '조건에 맞는 게 없어요. 위 기간·종류를 바꿔보세요.' : '아직 모은 게 없어요. 위 1·2·3 순서대로 해보세요!'}</div>`;
   $('#fSel').textContent = `체크한 것 ${checked.size}개`;
 }
-['#fSort', '#fDays', '#fKind', '#fUsed'].forEach(s => $(s).onchange = renderFind);
+['#fSort', '#fDays', '#fKind', '#fWhere', '#fUsed'].forEach(s => $(s).onchange = renderFind);
 const toBulk = codes => {
   const urls = codes.map(c => COL.find(i => i.code === c)?.url).filter(Boolean);
   const cur = $('#bulk').value.trim(), add = urls.filter(u => !cur.includes(u));

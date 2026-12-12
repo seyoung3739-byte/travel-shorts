@@ -207,6 +207,10 @@ for (const it of fresh) {
   }
 }
 
+// 해외여행(해외숙소·패키지·쿠팡 트래블) 표시
+const ABROAD = new Set(config.abroadTags || []);
+for (const it of byId.values()) it.abroad = (it.tags || []).some(t => ABROAD.has(t));
+
 const cutoff = Date.now() - config.keepDays * 864e5;
 const items = [...byId.values()]
   .filter(i => new Date(i.publishedAt || i.collectedAt).getTime() >= cutoff)
