@@ -1062,9 +1062,30 @@ def save_cards(name, pngs):
         old.unlink()
     for i, data in enumerate(pngs, 1):
         (folder / f'{i:02d}.png').write_bytes(base64.b64decode(data.split(',', 1)[-1]))
+    # 찾기 쉽게 다운로드 폴더에 압축파일로도 저장 (사용자 요청 2026-12-13)
+    import zipfile
+    zpath = downloads_dir() / f'{folder.name}_{datetime.now():%m%d_%H%M}.zip'
+    with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_STORED) as z:
+        for f in sorted(folder.glob('*.png')):
+            z.write(f, f'{folder.name}/{f.name}')
     if not os.environ.get('NO_BROWSER'):
-        os.startfile(str(folder))
-    return {'ok': True, 'folder': str(folder), 'count': len(pngs)}
+        subprocess.Popen(['explorer', '/select,', str(zpath)])   # 다운로드 폴더에서 그 파일을 골라 보여줌
+    return {'ok': True, 'folder': str(folder), 'zip': str(zpath), 'count': len(pngs)}
+
+
+def downloads_dir():
+    try:
+        r = subprocess.run(['powershell', '-NoProfile', '-Command',
+                            "(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path"],
+                           capture_output=True, text=True, timeout=15)
+        d = Path(r.stdout.strip())
+        if d.is_dir():
+            return d
+    except Exception:
+        pass
+    d = Path.home() / 'Downloads'
+    d.mkdir(exist_ok=True)
+    return d
 
 
 def upload(data_url, url, account='', code='', frame=0):

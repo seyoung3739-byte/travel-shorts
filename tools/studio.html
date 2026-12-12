@@ -1193,7 +1193,7 @@ $('#hPng').onclick = async () => {
   P.name = P.name || '카드뉴스';
   await api('/api/project-save', { name:P.name, data:P });
   const r = await api('/api/save-cards', { name:P.name, pngs });
-  hideProg(); toast(r.error ? r.error : `${r.count}장을 저장했어요 (폴더가 열려요)`);
+  hideProg(); toast(r.error ? r.error : `${r.count}장을 저장했어요 → 다운로드 폴더에 압축파일로도 넣었어요`);
 };
 $('#hNew').onclick = () => {
   const d = { ...P.design }; P = blank(); P.design = d;
