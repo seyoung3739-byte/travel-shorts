@@ -139,6 +139,14 @@
   .prog button { background:#fff; color:#111; border:0; border-radius:7px; padding:6px 12px; font-weight:700; font-size:12px; }
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:center; justify-content:center; z-index:30; }
   .modal.show { display:flex; }
+  .arow { display:flex; gap:10px; padding:10px 0; border-top:1px solid #eee; }
+  .arow img { width:72px; height:90px; object-fit:cover; border-radius:8px; background:#f2f2f2; flex:none; }
+  .arow .ab { flex:1; min-width:0; }
+  .arow .an { font-weight:700; font-size:14px; }
+  .arow .am { font-size:12px; color:#777; margin:2px 0 6px; }
+  .arow textarea { width:100%; height:86px; font-size:12px; resize:vertical; box-sizing:border-box; }
+  .arow .ar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:4px; }
+  .arow a { font-size:12px; word-break:break-all; }
   .sheet { background:#fff; border-radius:14px; width:min(460px,92vw); max-height:80vh; overflow:auto; padding:20px; }
   .sheet h3 { margin:0 0 12px; font-size:15px; }
   .sheet.wide { width:min(780px,95vw); max-height:90vh; display:flex; flex-direction:column; padding:0; overflow:hidden; }
@@ -186,6 +194,7 @@
   <button class="hbtn" id="hNew">새로 만들기</button>
   <button class="hbtn" id="hLoad">불러오기</button>
   <button class="hbtn" id="hFind">🔎 숙소 인스타 찾기</button>
+  <button class="hbtn" id="hAuto">🤖 자동으로 모아 가공</button>
   <span class="saved" id="saved"></span>
   <button class="hbtn" id="hFolder">결과 폴더</button>
   <button class="png" id="hPng">PNG로 저장</button>
@@ -361,6 +370,18 @@
     <div id="fList"></div>
   </div>
   <div class="ffoot"><span class="hint" id="fSel">체크한 것 0개</span><span class="sp" style="flex:1"></span><button class="sbtn" id="btnSelAll">전체 선택</button><button class="sbtn or" id="btnSelBulk">체크한 것 숙소 모음에</button></div>
+</div></div>
+<div class="modal" id="mAuto"><div class="sheet wide">
+  <div class="fhd"><h3>🤖 자동으로 모아 가공</h3><span class="sp"></span><button class="sbtn" data-close>닫기</button></div>
+  <div class="fbody">
+    <div class="hint">모은 목록에서 <b>안 쓴 인기 릴스</b>를 골라 → 사진 가공(자막·워터마크·사람 빼고 보정) → <b>캡션 + 쿠팡 링크</b>까지 한 번에 해요.<br>
+      사진 지우기는 한 장씩이라 <b>20개면 1~2시간</b> 걸려요. 켜두고 다른 일 하셔도 돼요 (컴퓨터·검은 창은 켜두기).</div>
+    <div class="row" style="margin-top:10px;align-items:center;gap:8px"><input class="field" id="aN" type="number" min="1" max="50" value="20" style="width:80px"><span class="hint">개</span>
+      <button class="png ready" id="btnAuto">시작</button><button class="sbtn" id="btnAutoStop" style="display:none">멈추기</button>
+      <span class="sp" style="flex:1"></span><button class="sbtn" id="btnAutoFolder" style="display:none">📁 폴더 열기</button><button class="sbtn" id="btnAutoZip" style="display:none">🗜 압축파일 보기</button></div>
+    <div class="fstat" id="aStat" style="margin-top:8px"></div>
+    <div id="aList"></div>
+  </div>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -583,6 +604,55 @@ async function openFind() {
   if (!enriching) { await pullCol(); renderFind(); }   // 다른 탭·브라우저에서 모은 것도 보이게
 }
 $('#hFind').onclick = openFind;
+
+// ---------- 자동으로 모아 가공 (릴스 → 사진 가공 + 캡션 + 쿠팡 링크) ----------
+let autoTimer = null, autoData = null;
+const copyText = t => navigator.clipboard.writeText(t).then(() => toast('복사했어요'));
+function renderAuto(d) {
+  autoData = d;
+  const run = d.running;
+  $('#btnAuto').style.display = run ? 'none' : '';
+  $('#btnAutoStop').style.display = run ? '' : 'none';
+  $('#btnAutoFolder').style.display = d.dir ? '' : 'none';
+  $('#btnAutoZip').style.display = d.zip ? '' : 'none';
+  const posts = d.posts || [];
+  const ok = posts.filter(p => p.state && p.state.startsWith('끝')).length;
+  $('#aStat').innerHTML = d.none ? '아직 한 번도 안 돌렸어요.' :
+    (run ? `⏳ ${esc(d.step)}${d.subStep ? ' · ' + esc(d.subStep) : ''} — 가공 끝난 게시글 ${ok}/${posts.length}` :
+     (d.error ? `⚠️ ${esc(d.error)}` : `✅ ${esc(d.step)} — 게시글 ${posts.length}개 (가공 끝 ${ok}개)`) + (d.zip ? ' · 다운로드 폴더에 압축파일 저장됨' : ''));
+  $('#aList').innerHTML = posts.map((p, k) => `<div class="arow">
+    <img src="${esc((p.files && p.files[0]) || (p.src && p.src[0]) || '')}" onerror="this.style.visibility='hidden'">
+    <div class="ab"><div class="an">${p.no}. ${esc(p.name || (p.state === '가공 기다리는 중' && !p.coupang ? '숙소 이름 찾는 중…' : '(숙소 이름 못 찾음)'))}${p.name && p.sure === false ? ' <span class="hint">(이름이 안 나와서 추정한 검색어)</span>' : ''}</div>
+      <div class="am">${esc(p.author || '')} · ${esc(p.type || '')} · ${esc(p.state || '')}${p.files && p.files.length ? ' · 사진 ' + p.files.length + '장' : ''}</div>
+      <textarea class="field" readonly>${esc(p.caption)}</textarea>
+      <div class="ar"><button class="sbtn" data-cap="${k}">캡션 복사</button>
+        ${p.coupang ? `<button class="sbtn" data-cp="${k}">쿠팡 링크 복사</button><a href="${esc(p.coupang)}" target="_blank">쿠팡에서 열기</a>` : '<span class="hint">쿠팡 링크 없음 (숙소 이름을 못 찾았어요)</span>'}
+        <a href="${esc(p.url)}" target="_blank">원본 릴스</a>
+        ${p.folder ? `<button class="sbtn" data-fd="${k}">📁 사진 폴더</button>` : ''}</div></div></div>`).join('');
+}
+async function pollAuto(stop) {
+  const d = await api('/api/auto-status', stop ? { stop: true } : {}, 30000).catch(() => null);
+  if (!d) return;
+  renderAuto(d);
+  clearTimeout(autoTimer);
+  if (d.running && $('#mAuto').classList.contains('show')) autoTimer = setTimeout(pollAuto, 3000);
+}
+$('#hAuto').onclick = () => { $('#mAuto').classList.add('show'); pollAuto(); };
+$('#btnAuto').onclick = async () => {
+  const d = await api('/api/auto-start', { n: +$('#aN').value || 20 }, 30000).catch(e => ({ error: String(e) }));
+  if (d.error) return toast(d.error);
+  pollAuto();
+};
+$('#btnAutoStop').onclick = () => { if (confirm('지금 하던 게시글까지만 하고 멈출까요?')) pollAuto(true); };
+$('#btnAutoFolder').onclick = () => autoData && api('/api/open-path', { path: autoData.dir }, 30000);
+$('#btnAutoZip').onclick = () => autoData && api('/api/open-path', { path: autoData.zip }, 30000);
+$('#aList').onclick = e => {
+  const b = e.target.closest('button'); if (!b || !autoData) return;
+  const p = autoData.posts[+(b.dataset.cap ?? b.dataset.cp ?? b.dataset.fd)];
+  if (b.dataset.cap != null) copyText(p.caption);
+  else if (b.dataset.cp != null) copyText(p.coupang);
+  else if (b.dataset.fd != null) api('/api/open-path', { path: p.folder }, 30000);
+};
 addEventListener('focus', () => { if (!enriching && $('#mFind').classList.contains('show')) openFind(); });
 $('#btnIg').onclick = () => {
   const kws = $('#fKw').value.split(/[,，\n]/).map(s => s.replace(/^#/, '').trim()).filter(Boolean).slice(0, 15);

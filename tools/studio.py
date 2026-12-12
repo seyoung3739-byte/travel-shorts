@@ -19,11 +19,12 @@ import sys
 import tempfile
 import threading
 import time
+import shutil
 import traceback
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -707,7 +708,7 @@ def style_refs(account):
     return refs
 
 
-def codex_ask(prompt, imgs, timeout=180):
+def codex_ask(prompt, imgs, timeout=180, width=320):
     """사진 여러 장을 보여주고 글로 답을 받는다 (이미지 생성 아님 → 빠름)."""
     exe = codex_exe()
     if not exe:
@@ -716,7 +717,7 @@ def codex_ask(prompt, imgs, timeout=180):
         args = []
         for k, img in enumerate(imgs, 1):
             pth = os.path.join(d, f'img{k:02d}.jpg')
-            cv2.imwrite(pth, cv2.resize(img, (320, int(320 * img.shape[0] / img.shape[1]))))
+            cv2.imwrite(pth, cv2.resize(img, (width, int(width * img.shape[0] / img.shape[1]))))
             args.append(f'--image={pth}')
         outp = os.path.join(d, 'answer.txt')
         r = run_codex([exe, 'exec', '--skip-git-repo-check', '-c', 'approval_policy="never"', '-s', 'read-only', '-C', d,
@@ -962,6 +963,218 @@ def batch_status(jid, stop=False):
     if stop:
         job['stop'] = True
     return {'ok': True, **job}
+
+
+# ---------------- 자동으로 N개: 모으기 → 가공·저장 → 캡션 + 쿠팡 링크 ----------------
+AUTO_DIR = WORK / '자동모음'
+AUTO_DONE = AUTO_DIR / '했던것.json'
+AUTO = {}   # 지금(또는 마지막) 자동 작업
+
+
+def auto_done_codes():
+    try:
+        return set(json.loads(AUTO_DONE.read_text(encoding='utf8')))
+    except Exception:
+        return set()
+
+
+def auto_candidates():
+    """모은 목록에서 안 쓴 것·안 한 것·뺄 계정 아닌 것을 인기순으로. 모자라면 해시태그 인기글도."""
+    done, ex = auto_done_codes(), excluded()
+    out, seen = [], set()
+
+    def add(x):
+        code = x.get('code')
+        if not code or code in seen or code in done or x.get('used') or x.get('failed'):
+            return
+        if (x.get('author') or '').lstrip('@').lower() in ex:
+            return
+        seen.add(code)
+        out.append(x)
+    for x in load_collected():
+        add(x)
+    if len(out) < 40:
+        for tag in [t for t in config().get('instagramHashtags', []) if t not in config().get('abroadTags', [])][:4]:
+            try:
+                for x in search(tag):
+                    if x.get('popular'):
+                        add(x)
+            except Exception as e:
+                print('해시태그 인기글 못 가져옴:', e)
+    # 사용자 요청: 릴스 위주 (릴스 먼저, 그다음 캐러셀) · 각각 인기순
+    since = (datetime.now() - timedelta(days=180)).isoformat()
+    out.sort(key=lambda x: (x.get('type') != '릴스' and x.get('kind') != 'reel', (x.get('date') or '') < since,   # 최근 6개월 먼저
+                            -((x.get('likes') or 0) + (x.get('comments') or 0))))
+    return out
+
+
+def coupang_link(name):
+    return 'https://www.coupang.com/np/search?q=' + urllib.parse.quote(name) if name else ''
+
+
+def place_name(caption, imgs):
+    """캡션 + 릴스 화면 글씨(📍숙소명 등)에서 숙소 이름을 찾는다. 이름이 없으면 '지역 + 숙소 종류' 검색어로.
+    → (검색어, 확실한지)"""
+    if not codex_exe():
+        return '', False
+    try:
+        ans = codex_ask('These photos are frames from a Korean Instagram reel about one accommodation (hotel, pension, pool villa, '
+                        'glamping, resort). Read the on-screen text in the photos and the caption below, and find the '
+                        'accommodation name. Answer ONLY JSON like {"name": "...", "sure": true}. '
+                        'name: the accommodation name in Korean as written, with the area if known (e.g. "가평 OO글램핑"). '
+                        'If the exact name is not given anywhere, set sure=false and give the best search words from the area and '
+                        'type instead (e.g. "가평 온천수영장 글램핑"); use hashtags for the area too. If even the area is unknown, give the type '
+                        'with one key feature (e.g. "오션뷰 자쿠지 펜션"). Search words must be short: 2 to 4 words. name must never be empty. Do not run code. Caption (line breaks shown as " / "): '
+                        + re.sub(r'\s*\n+\s*', ' / ', (caption or '')[:1500]),   # 줄바꿈이 있으면 Codex 가 첫 줄까지만 받음
+                        imgs[:6], 180, width=640)
+        m = re.findall(r'\{[^{}]*\}', ans, re.S)
+        d = json.loads(m[-1]) if m else {}
+        return str(d.get('name') or '').strip(), bool(d.get('sure'))
+    except Exception as e:
+        print('숙소 이름 찾기 실패:', e)
+        return '', False
+
+
+def auto_write(job):
+    """중간중간 목록 파일(목록.txt, 목록.json)을 갱신 — 도중에 꺼도 된 것까지는 남음."""
+    d = Path(job['dir'])
+    d.mkdir(parents=True, exist_ok=True)
+    (d / '목록.json').write_text(json.dumps(job['posts'], ensure_ascii=False, indent=1), encoding='utf8')
+    lines = []
+    for p in job['posts']:
+        guess = '' if p.get('sure') or not p.get('name') else '  (정확한 이름이 없어 추정한 검색어)'
+        lines += [f"■ {p['no']:02d}. {p.get('name') or '(숙소 이름 못 찾음)'}{guess}  —  {p.get('author') or ''}",
+                  f"쿠팡: {p.get('coupang') or '(직접 검색해 주세요)'}", f"원본: {p['url']}",
+                  f"사진: {p.get('folder', '')}", '', p.get('caption') or '', '', '-' * 40, '']
+    (d / '목록.txt').write_text('\n'.join(lines), encoding='utf8')
+
+
+def auto_start(n=20):
+    if AUTO.get('running'):
+        return {'error': '자동 작업이 이미 돌고 있어요.'}
+    AUTO.clear()
+    AUTO.update({'running': True, 'stop': False, 'want': n, 'posts': [], 'step': '모을 게시글 고르는 중', 'sub': None,
+                 'dir': str(AUTO_DIR / datetime.now().strftime('%Y-%m-%d_%H%M')), 'zip': '', 'error': ''})
+    threading.Thread(target=auto_run, args=(AUTO, n), daemon=True).start()
+    return {'ok': True}
+
+
+def auto_run(job, n):
+    done = auto_done_codes()
+    try:
+        cands = auto_candidates()
+        if not cands:
+            raise RuntimeError('모은 목록에 새 게시글이 없어요. [🔎 숙소 인스타 찾기]로 먼저 모아주세요.')
+        # 1) 게시글 가져오기 (사진·영상 장면 + 캡션 전체)
+        for x in cands:
+            if job['stop'] or len(job['posts']) >= n:
+                break
+            job['step'] = f"게시글 가져오는 중 ({len(job['posts']) + 1}/{n})"
+            try:
+                r = fetch(x['url'], (x.get('author') or '').lstrip('@'), True)
+            except Exception as e:
+                print('자동: 가져오기 실패', x.get('url'), e)
+                continue
+            if not r.get('ok') or not r.get('files'):
+                continue
+            post = r['post']
+            no = len(job['posts']) + 1
+            job['posts'].append({'no': no, 'code': post['code'], 'url': post['url'], 'author': post.get('author'),
+                                 'type': post.get('type'), 'likes': post.get('likes'), 'comments': post.get('comments'),
+                                 'caption': post.get('caption') or '', 'name': '', 'coupang': '',
+                                 'src': r['files'], 'files': [], 'failed': 0, 'state': '가공 기다리는 중'})
+            done.add(post['code'])
+            AUTO_DONE.parent.mkdir(parents=True, exist_ok=True)
+            AUTO_DONE.write_text(json.dumps(sorted(done)), encoding='utf8')
+            auto_write(job)
+        if not job['posts']:
+            raise RuntimeError('게시글을 하나도 가져오지 못했어요. 인스타 연결을 확인하고 다시 해 주세요.')
+        # 2) 숙소 이름 → 쿠팡 검색 링크
+        for p in job['posts']:
+            if job['stop']:
+                break
+            job['step'] = f"숙소 이름 찾는 중 ({p['no']}/{len(job['posts'])})"
+            imgs = [im for im in (rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))) for f in p['src']) if im is not None]
+            p['name'], p['sure'] = place_name(p['caption'], imgs)
+            p['coupang'] = coupang_link(p['name'])
+            auto_write(job)
+        # 3) 사진 가공 (자막·워터마크·사람 빼고 보정) → 게시글별 폴더에 저장
+        for p in job['posts']:
+            if job['stop']:
+                break
+            folder = Path(job['dir']) / safe_name(f"{p['no']:02d}_{p['name'] or (p['author'] or '').lstrip('@')}")
+            folder.mkdir(parents=True, exist_ok=True)
+            p['folder'] = str(folder)
+            (folder / '캡션.txt').write_text(f"{p['name']}\n쿠팡: {p['coupang']}\n원본: {p['url']}\n\n{p['caption']}", encoding='utf8')
+            p['state'] = '가공 중'
+            job['step'] = f"사진 가공 중 ({p['no']}/{len(job['posts'])}) · {p['name'] or p['author']}"
+            sub = job['sub'] = {'total': len(p['src']), 'items': [], 'errors': [], 'finished': False, 'stop': False, 'step': ''}
+            batch_run(sub, p['src'], 'codex', 'light')
+            res = {i['file']: i['result'] for i in sub['items']}
+            for k, f in enumerate(p['src'], 1):
+                r = res.get(f)
+                src = WORK / urllib.parse.unquote((r or f).split('?')[0].replace('/files/', '', 1))
+                name = f'{k:02d}.jpg' if r else f'{k:02d}_가공못함.jpg'
+                if src.exists():
+                    shutil.copyfile(src, folder / name)
+                    p['files'].append(save_img_rel(folder / name))
+            p['failed'] = len(p['src']) - len(res)
+            p['state'] = '끝' if not p['failed'] else f"끝 ({p['failed']}장 가공 못함)"
+            auto_write(job)
+        # 4) 다운로드 폴더에 압축파일
+        job['step'] = '압축파일 만드는 중'
+        import zipfile
+        d = Path(job['dir'])
+        zpath = downloads_dir() / f'숙소딸깍_자동{len(job["posts"])}개_{d.name}.zip'
+        with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_STORED) as z:
+            for f in sorted(d.rglob('*')):
+                if f.is_file():
+                    z.write(f, f'{d.name}/{f.relative_to(d).as_posix()}')
+        job['zip'] = str(zpath)
+        job['step'] = '중지했어요' if job['stop'] else '다 끝났어요'
+    except Exception as e:
+        traceback.print_exc()
+        job['error'] = str(e)
+        job['step'] = '멈췄어요'
+    finally:
+        job['running'] = False
+        job['sub'] = None
+
+
+def save_img_rel(path):
+    return '/files/' + Path(path).relative_to(WORK).as_posix()
+
+
+def auto_status(stop=False):
+    if stop and AUTO.get('running'):
+        AUTO['stop'] = True
+        if AUTO.get('sub'):
+            AUTO['sub']['stop'] = True
+    if not AUTO:   # 숙소딸깍을 다시 켰으면 마지막 결과를 파일에서
+        runs = sorted(AUTO_DIR.glob('*/목록.json')) if AUTO_DIR.exists() else []
+        if not runs:
+            return {'ok': True, 'none': True}
+        try:
+            posts = json.loads(runs[-1].read_text(encoding='utf8'))
+        except Exception:
+            return {'ok': True, 'none': True}
+        return {'ok': True, 'running': False, 'posts': posts, 'dir': str(runs[-1].parent), 'step': '지난번 결과', 'old': True}
+    sub = AUTO.get('sub')
+    out = {k: v for k, v in AUTO.items() if k != 'sub'}
+    if sub:
+        out['subStep'] = f"{len(sub['items']) + len(sub['errors'])}/{sub['total']}장 · {sub['step']}"
+    return {'ok': True, **out}
+
+
+def open_path(p):
+    f = Path(p or '').resolve()
+    if f == WORK.resolve() or WORK.resolve() in f.parents or f.parent == downloads_dir().resolve():
+        if f.is_file():
+            subprocess.Popen(['explorer', '/select,', str(f)])
+        elif f.exists():
+            os.startfile(str(f))
+        return {'ok': True}
+    return {'error': '열 수 없는 위치예요.'}
 
 
 def enhance_light(img):
@@ -1272,6 +1485,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, batch_start(req.get('files') or [], req.get('engine', 'codex'), req.get('level', 'light')))
             if path == '/api/fix-status':
                 return self.send(200, batch_status(req.get('job', ''), bool(req.get('stop'))))
+            if path == '/api/auto-start':
+                return self.send(200, auto_start(max(1, min(50, int(req.get('n') or 20)))))
+            if path == '/api/auto-status':
+                return self.send(200, auto_status(bool(req.get('stop'))))
+            if path == '/api/open-path':
+                return self.send(200, open_path(req.get('path', '')))
             if path == '/api/order':
                 return self.send(200, scene_order(req.get('files') or []))
             if path == '/api/save-cards':
