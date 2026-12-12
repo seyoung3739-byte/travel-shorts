@@ -770,6 +770,24 @@ async function fixAll(filter = () => true) {
   const list = P.images.filter(i => !i.result && filter(i));
   if (!list.length) return toast('가공할 사진이 없어요');
   stopFlag = false;
+  if ($('#engine').value === 'codex' && fixLevel() === 'light' && list.length > 1) {
+    // 빠르게: 자막 부분만 모아 4장씩 한 번에
+    for (let n = 0; n < list.length && !stopFlag; n += 4) {
+      const part = list.slice(n, n + 4);
+      showProg(`${P.post?.author || ''} 자막 한꺼번에 빼는 중`, `${Math.min(n + 4, list.length)}/${list.length}장 · 4장씩 한 번에`);
+      part.forEach(i => i.busy = true); renderImages();
+      const r = await api('/api/fix-batch', { files:part.map(i => i.src), engine:'codex', level:'light' });
+      part.forEach(i => i.busy = false);
+      if (r.error) { toast(r.error); renderImages(); break; }
+      r.items.forEach(x => {
+        const i = part.find(p => p.src === x.file); if (!i || !x.result) return;
+        const old = imgUrl(i); i.result = x.result + '?t=' + Date.now();
+        P.cards.forEach(c => { if (c.img === old || c.img === i.src) c.img = i.result; });
+      });
+      changed();
+    }
+    hideProg(); toast(stopFlag ? '멈췄어요' : '가공을 마쳤어요'); return;
+  }
   for (let n = 0; n < list.length; n++) {
     if (stopFlag) break;
     showProg(`${P.post?.author || ''} ${fixName()}`, `${n + 1}/${list.length} · ${$('#engine').selectedOptions[0].textContent}`);

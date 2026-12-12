@@ -289,7 +289,52 @@ def download_bytes(url):
         return r.read()
 
 
-def frames_from_file(path, n=7):
+def frames_from_file(path, n=6):
+    """영상에서 장면을 많이 훑어본 뒤 예쁜 장면 n 개를 고른다 (선명·밝기·색감, 비슷한 장면·흔들린 장면은 뺌)."""
+    cap = cv2.VideoCapture(str(path))
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
+    K = max(20, n * 4)
+    targets = {int(total * (0.03 + 0.94 * (i + 0.5) / K)): i for i in range(K)}
+    cands, f = [], -1
+    while targets and f < max(targets):          # 앞에서부터 한 번만 읽기 (건너뛰기보다 훨씬 빠름)
+        if not cap.grab():
+            break
+        f += 1
+        if f not in targets:
+            continue
+        i = targets[f]
+        ok, fr = cap.retrieve()
+        if not ok:
+            continue
+        sm = cv2.resize(fr, (192, int(192 * fr.shape[0] / fr.shape[1])))
+        g = cv2.cvtColor(sm, cv2.COLOR_BGR2GRAY)
+        sharp = cv2.Laplacian(g, cv2.CV_64F).var()
+        b, gg, r = [c.astype(np.float32) for c in cv2.split(sm)]
+        rg, yb = r - gg, 0.5 * (r + gg) - b
+        color = np.sqrt(rg.std() ** 2 + yb.std() ** 2) + 0.3 * np.sqrt(rg.mean() ** 2 + yb.mean() ** 2)
+        light = g.mean()
+        expo = -abs(light - 125) / 40.0                      # 너무 어둡거나 하얗게 날아간 장면은 감점
+        hist = cv2.calcHist([cv2.cvtColor(sm, cv2.COLOR_BGR2HSV)], [0, 1], None, [24, 16], [0, 180, 0, 256])
+        cv2.normalize(hist, hist)
+        cands.append({'i': i, 'fr': fr, 'sharp': np.log1p(sharp), 'color': color, 'expo': expo, 'hist': hist})
+    cap.release()
+    if not cands:
+        return []
+    z = lambda k: (lambda v: (v - v.mean()) / (v.std() + 1e-6))(np.array([c[k] for c in cands], np.float32))
+    score = z('sharp') + 0.7 * z('color') + 0.8 * np.array([c['expo'] for c in cands])
+    pick = []
+    gap = max(1, K // (n * 3))
+    for k in np.argsort(-score):
+        c = cands[k]
+        if any(abs(c['i'] - p['i']) < gap or cv2.compareHist(c['hist'], p['hist'], cv2.HISTCMP_CORREL) > 0.93 for p in pick):
+            continue
+        pick.append(c)
+        if len(pick) >= n:
+            break
+    return [c['fr'] for c in sorted(pick, key=lambda c: c['i'])]
+
+
+def frames_even(path, n=7):
     """영상 파일에서 처음~끝을 고르게 n 장면 캡처."""
     cap = cv2.VideoCapture(str(path))
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
@@ -303,7 +348,7 @@ def frames_from_file(path, n=7):
     return frames
 
 
-def video_frames(url, n=7):
+def video_frames(url, n=6):
     """릴스 영상 주소를 받아 장면 캡처."""
     with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as f:
         f.write(download_bytes(url))
@@ -314,7 +359,7 @@ def video_frames(url, n=7):
         os.unlink(path)
 
 
-def ytdlp_frames(post_url, n=7):
+def ytdlp_frames(post_url, n=6):
     """인스타가 API 로 영상을 주지 않는 릴스: yt-dlp 로 받아서 장면 캡처."""
     try:
         import yt_dlp
@@ -552,6 +597,13 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
                       'Then apply only a very light photo correction, like a gentle editing filter: '
                       'slightly brighter and cleaner, a touch more color. The result must look almost identical to the original. '
                       'Keep the same place, framing, aspect ratio, objects and layout. Do not add or remove any objects. ')
+        if mode == 'collage':
+            prompt = ('Use your image generation tool to EDIT the attached image (input.png). It is a collage of several separate '
+                      'horizontal photo strips stacked vertically and separated by solid magenta bars. '
+                      'In EVERY strip remove ONLY the overlaid text: captions, subtitles, their glow, shadow or background boxes, '
+                      'watermarks, usernames and logos. Fill those areas with the natural background of that same strip. '
+                      'Keep the magenta bars, the exact layout, strip sizes, framing, colors and every other detail identical. '
+                      'Do not merge, move or resize the strips. Do not add anything. ')
         if mode == 'ai':
             prompt = ('Use your image generation tool to EDIT the attached photo (input.png) of a travel accommodation. '
                       'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
@@ -679,6 +731,85 @@ def scene_order(files):
     return {'ok': True, 'files': [files[k] for k in order], 'labels': [labels[k] for k in order]}
 
 
+def codex_batch(items):
+    """여러 장의 자막 줄만 오려 한 장에 모아 Codex 한 번으로 지운다. items: [(img, mask)] → 결과 이미지 목록."""
+    W, SEP = 1024, 24
+    bands = []   # (사진 번호, y0, y1)
+    for k, (img, mask) in enumerate(items):
+        if mask is None or not mask.any():
+            continue
+        h = mask.shape[0]
+        rows = np.where(mask.any(1))[0]
+        runs, start, prev = [], rows[0], rows[0]
+        for r in rows[1:]:
+            if r - prev > h * 0.05:
+                runs.append((start, prev + 1))
+                start = r
+            prev = r
+        runs.append((start, prev + 1))
+        merged = []
+        for y0, y1 in runs:   # 자막 줄마다 위아래 여유를 두고, 겹치면 합치기
+            m = max(int((y1 - y0) * 0.5), int(h * 0.035))
+            y0, y1 = max(0, y0 - m), min(h, y1 + m)
+            if merged and y0 <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], y1))
+            else:
+                merged.append((y0, y1))
+        bands += [(k, y0, y1) for y0, y1 in merged]
+    groups, cur, ch = [], [], 0
+    for k, y0, y1 in bands:
+        bh = max(1, int((y1 - y0) * W / items[k][0].shape[1]))
+        if cur and ch + bh > W * 1.5:
+            groups.append(cur)
+            cur, ch = [], 0
+        cur.append((k, y0, y1, bh))
+        ch += bh + SEP
+    if cur:
+        groups.append(cur)
+    fulls = [img.copy() for img, _ in items]
+    for g in groups:
+        H = sum(b[3] for b in g) + SEP * (len(g) - 1)
+        col = np.zeros((H, W, 3), np.uint8)
+        col[:] = (255, 0, 255)
+        cmask = np.zeros((H, W), np.uint8)
+        y, pos = 0, []
+        for k, y0, y1, bh in g:
+            img, mask = items[k]
+            col[y:y + bh] = cv2.resize(img[y0:y1], (W, bh), interpolation=cv2.INTER_AREA)
+            cmask[y:y + bh] = cv2.resize(mask[y0:y1], (W, bh), interpolation=cv2.INTER_NEAREST)
+            pos.append((k, y0, y1, y, bh))
+            y += bh + SEP
+        res = codex_edit(col, cmask, mode='collage')
+        for k, y0, y1, y, bh in pos:
+            img = items[k][0]
+            fulls[k][y0:y1] = cv2.resize(res[y:y + bh], (img.shape[1], y1 - y0), interpolation=cv2.INTER_CUBIC)
+    return [merge_in_mask(img, full, mask) if mask is not None and mask.any() else img
+            for (img, mask), full in zip(items, fulls)]
+
+
+def fix_batch(files, engine, level='light'):
+    """[전부 가공] 을 빠르게: ChatGPT 구독(Codex)으로 자막만 뺄 때는 여러 장을 한 번에."""
+    if engine != 'codex' or level not in ('light', 'text'):
+        return {'ok': True, 'items': [{'file': f, **fix(f, engine, level)} for f in files]}
+    srcs, items = [], []
+    for f in files:
+        src = WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))
+        img = rt.imread(src)
+        if img is None:
+            raise RuntimeError('이미지를 열 수 없어요.')
+        srcs.append(src)
+        items.append((img, halo_mask(img, rt.text_mask(img))))
+    outs = codex_batch(items)
+    res = []
+    for f, src, (img, mask), out in zip(files, srcs, items, outs):
+        if level == 'light':
+            out = enhance_light(out)
+        rel = src.relative_to(WORK / '가져온것')
+        dst = WORK / '결과' / rel.parent / f'{rel.stem}_{engine}_{level}.jpg'
+        res.append({'file': f, 'ok': True, 'result': save_img(dst, out)})
+    return {'ok': True, 'items': res}
+
+
 def enhance_light(img):
     """살짝 보정: 원본 느낌 그대로, 보정 필터를 은은하게 (밝기·대비·색감 조금, 아주 약한 선명도)."""
     lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
@@ -738,24 +869,42 @@ def fetch(url, account, permitted):
         raise RuntimeError(f'@{account} 의 게시물을 가져오지 못했어요. 잠시 뒤 다시 해 보거나, 안 되면 화면 캡처 후 캡처자동보정을 써주세요.')
     info['author'] = '@' + account
     folder = WORK / '가져온것' / account / code
-    imgs = []
+    imgs, looks = [], []
+
+    def look(im):   # 비슷한 장면 비교용
+        h = cv2.calcHist([cv2.cvtColor(cv2.resize(im, (96, 120)), cv2.COLOR_BGR2HSV)], [0, 1], None, [24, 16], [0, 180, 0, 256])
+        return cv2.normalize(h, h)
+
+    def add_frames(frames, vi, want):   # 표지·앞 장면과 거의 같은 장면은 빼고 want 장까지
+        fi = 0
+        for fr in frames:
+            lk = look(fr)
+            if any(cv2.compareHist(lk, o, cv2.HISTCMP_CORREL) > 0.9 for o in looks):
+                continue
+            fi += 1
+            looks.append(lk)
+            imgs.append(save_img(folder / f'영상{vi}_장면{fi}.jpg', fr))
+            if fi >= want:
+                break
+    for old in folder.glob('영상*_장면*.jpg') if folder.exists() else []:
+        old.unlink()   # 다시 가져오면 예전 장면은 지우고 새로
     for i, u in enumerate(info['images'], 1):
         img = cv2.imdecode(np.frombuffer(download_bytes(u), np.uint8), cv2.IMREAD_COLOR)
         if img is not None:
             imgs.append(save_img(folder / f'{i:02d}.jpg', img))
-    per = 7 if len(info['videos']) <= 1 else max(3, -(-14 // len(info['videos'])))   # 캐러셀 영상이 여러 개면 영상마다 3~7장
+            looks.append(look(img))
+    nv = len(info['videos'])   # 캐러셀은 표지 포함 8장 안팎으로
+    per = 6 if nv <= 1 and not imgs else max(1, min(6, (9 - len(imgs)) // max(1, nv)))
     for vi, v in enumerate(info['videos'], 1):
         try:
-            for fi, fr in enumerate(video_frames(v, per), 1):
-                imgs.append(save_img(folder / f'영상{vi}_장면{fi}.jpg', fr))
+            add_frames(video_frames(v, per + 2), vi, per)
         except Exception as e:
             print('영상 캡처 실패:', e)
     note = ''
     if info['kind'] == 'reel' and not any('장면' in x for x in imgs):
         for attempt in range(3):   # 인스타 연결이 잠깐 끊겨도 다시 시도
             try:
-                for fi, fr in enumerate(ytdlp_frames(info['url']), 1):
-                    imgs.append(save_img(folder / f'영상1_장면{fi}.jpg', fr))
+                add_frames(ytdlp_frames(info['url'], 8), 1, 6)
                 break
             except Exception as e:
                 print(f'yt-dlp 영상 캡처 실패 ({attempt + 1}/3):', e)
@@ -919,6 +1068,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {'items': load_collected()})
             if path == '/api/collected-save':
                 return self.send(200, save_collected(req.get('items') or []))
+            if path == '/api/fix-batch':
+                return self.send(200, fix_batch(req.get('files') or [], req.get('engine', 'codex'), req.get('level', 'light')))
             if path == '/api/order':
                 return self.send(200, scene_order(req.get('files') or []))
             if path == '/api/save-cards':
