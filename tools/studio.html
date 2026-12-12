@@ -355,6 +355,7 @@
       <select class="field" id="fKind"><option value="">릴스+캐러셀</option><option>릴스</option><option>캐러셀</option></select>
       <select class="field" id="fUsed"><option value="unused">안 쓴 것만</option><option value="">쓴 것도 보기</option></select>
     </div>
+    <div class="row" style="margin-bottom:8px;align-items:center"><span class="hint" style="white-space:nowrap">🚫 모을 때 빼는 계정</span><input class="field" id="fExclude" placeholder="@계정, @계정 (쉼표로 구분)"></div>
     <div class="fstat" id="fStat"></div>
     <div id="fList"></div>
   </div>
@@ -472,7 +473,8 @@ async function search(tag) {
 function renderResults() {
   const s = $('#sort').value, k = $('#kind').value;
   const score = { engage:i => (i.likes ?? 0) + (i.comments ?? 0) * 3, likes:i => i.likes ?? -1, comments:i => i.comments ?? -1, new:i => Date.parse(i.date) || 0 }[s];
-  $('#results').innerHTML = results.filter(i => !k || i.type === k).sort((a, b) => score(b) - score(a)).map(i => {
+  const ex = new Set((ST.exclude || []).map(a => a.toLowerCase()));
+  $('#results').innerHTML = results.filter(i => (!k || i.type === k) && !ex.has((i.author || '').replace('@', '').toLowerCase())).sort((a, b) => score(b) - score(a)).map(i => {
     const d = new Date(i.date), th = i.images?.[0], when = isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()}`;
     const nums = i.loading ? '<span>불러오는 중…</span>' : i.failed ? '<span>정보 없음</span>'
       : `<span>♥ ${(i.likes ?? 0).toLocaleString()}</span><span>💬 ${(i.comments ?? 0).toLocaleString()}</span><span>${when}</span>${i.author ? `<span>${esc(i.author)}</span>` : ''}`;
@@ -561,7 +563,14 @@ async function pullCol() { const r = await api('/api/collected', {}); if (Array.
 const codeOf = u => (String(u).match(/(reel|reels|p|tv)\/([\w-]+)/) || [])[2];
 $('#fKw').value = localStorage.getItem('suksoKw') || DEF_KW;
 $('#fKw').onchange = () => localStorage.setItem('suksoKw', $('#fKw').value);
+$('#fExclude').onchange = async () => {
+  const list = $('#fExclude').value.split(/[,\s]+/).map(a => a.replace(/^@/, '').trim().toLowerCase()).filter(Boolean);
+  const r = await api('/api/settings', { exclude:list });
+  ST.exclude = r.exclude || list; $('#fExclude').value = ST.exclude.map(a => '@' + a).join(', ');
+  renderFind(); toast(list.length ? `${list.map(a => '@' + a).join(', ')} 은(는) 목록에서 빼요` : '빼는 계정이 없어요');
+};
 async function openFind() {
+  if (document.activeElement !== $('#fExclude')) $('#fExclude').value = (ST.exclude || []).map(a => '@' + a).join(', ');
   $('#mFind').classList.add('show'); renderFind();
   if (!enriching) { await pullCol(); renderFind(); }   // 다른 탭·브라우저에서 모은 것도 보이게
 }
@@ -591,6 +600,7 @@ async function enrich() {
       it.taken = true;
       const r = await api('/api/info', { url:it.url });
       delete it.taken; it.loading = false;
+      if (r.excluded) it.excludedAcc = true;
       if (r.error || !r.code) it.failed = true;
       else Object.assign(it, { type:r.type || it.type, likes:r.likes, comments:r.comments, date:r.date, author:r.author, caption:r.caption, thumb:(r.images || [])[0] || '' });
       saveCol(); renderFind();
@@ -602,7 +612,8 @@ async function enrich() {
 function shown() {
   const days = +$('#fDays').value, k = $('#fKind').value, unused = $('#fUsed').value === 'unused';
   const score = { likes:i => i.likes ?? -1, comments:i => i.comments ?? -1, engage:i => (i.likes ?? 0) + (i.comments ?? 0) * 3, new:i => Date.parse(i.date) || 0 }[$('#fSort').value];
-  return COL.filter(i => (!k || i.type === k) && (!unused || !i.used) && (i.loading || i.failed || !days || !i.date || Date.now() - Date.parse(i.date) < days * 864e5))
+  const ex = new Set((ST.exclude || []).map(a => a.toLowerCase()));
+  return COL.filter(i => !ex.has((i.author || '').replace('@', '').toLowerCase()) && (!k || i.type === k) && (!unused || !i.used) && (i.loading || i.failed || !days || !i.date || Date.now() - Date.parse(i.date) < days * 864e5))
     .sort((a, b) => (a.loading - b.loading) || score(b) - score(a));
 }
 const fmtN = n => n == null ? '-' : n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + '만' : n.toLocaleString();

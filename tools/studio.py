@@ -79,6 +79,13 @@ def settings():
     return {'permitAll': True, 'since': datetime.now().strftime('%Y-%m-%d %H:%M')}   # 사용자 요청(2026-12-11): 허락 체크 생략
 
 
+DEFAULT_EXCLUDE = ['travel___note']   # 사용자 요청(2026-12-12): 숙소 모을 때 빼는 계정
+
+
+def excluded():
+    return {a.strip().lstrip('@').lower() for a in settings().get('exclude', DEFAULT_EXCLUDE) if a.strip()}
+
+
 def save_settings(d):
     WORK.mkdir(parents=True, exist_ok=True)
     SETTINGS.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf8')
@@ -261,6 +268,8 @@ def post_info(url):
         out = {k: info.get(k) for k in ('code', 'kind', 'type', 'url', 'likes', 'comments', 'date', 'author')}
         out['caption'] = (info.get('caption') or '')[:300]
         out['images'] = (info.get('images') or [])[:1]
+        if (out.get('author') or '').lstrip('@').lower() in excluded():
+            out['excluded'] = True
     INFO_CACHE[code] = out
     return out
 
@@ -860,6 +869,7 @@ class H(BaseHTTPRequestHandler):
                 'hasIg': bool(k.get('IG_ACCESS_TOKEN')), 'hasGpt': bool(k.get('OPENAI_API_KEY')), 'hasCodex': bool(codex_exe()), 'codexLogin': codex_logged_in(),
                 'permits': sorted(permits().values(), key=lambda x: x['account']),
                 'permitAll': bool(settings().get('permitAll')),
+                'exclude': sorted(excluded()),
                 'workDir': str(WORK), 'keysFile': str(KEYS),
             })
         if path.startswith('/files/'):
@@ -909,6 +919,8 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/settings':
                 d = settings()
                 d.update({k: v for k, v in req.items() if k in ('permitAll',)})
+                if 'exclude' in req:
+                    d['exclude'] = [a.strip().lstrip('@').lower() for a in req['exclude'] if a.strip()]
                 d['since'] = datetime.now().strftime('%Y-%m-%d %H:%M')
                 save_settings(d)
                 return self.send(200, {'ok': True, **d})
