@@ -38,6 +38,39 @@ SIZE = 512
 _ocr = None
 
 
+def faint_boxes(img, boxes):
+    """반투명 워터마크(@아이디 등)는 일부만 잡힌다 → 대비를 키운 사진에서 다시 찾아,
+    이미 잡힌 글자 줄을 옆으로 이어가는 상자만 더한다 (엉뚱한 곳은 안 건드림)."""
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    cl = cv2.createCLAHE(4.0, (8, 8)).apply(g)
+    more, _ = _ocr(cv2.cvtColor(cl, cv2.COLOR_GRAY2BGR), use_det=True, use_cls=False, use_rec=False)
+    if not more:
+        return []
+
+    def rect(b):
+        p = np.array(b, dtype=np.float32).reshape(-1, 2)
+        return p[:, 0].min(), p[:, 1].min(), p[:, 0].max(), p[:, 1].max()
+
+    kept = [rect(b) for b in boxes]
+    cand = [(rect(b), b) for b in more]
+    added, grew = [], True
+    while grew:
+        grew = False
+        for c in list(cand):
+            (x0, y0, x1, y1), b = c
+            bh = y1 - y0
+            for (a0, b0, a1, b1) in kept:
+                ov = min(y1, b1) - max(y0, b0)
+                gap = max(a0 - x1, x0 - a1, 0)
+                if ov > 0.5 * min(bh, b1 - b0) and gap < 1.5 * bh and bh < 2.5 * (b1 - b0):
+                    kept.append((x0, y0, x1, y1))
+                    added.append(b)
+                    cand.remove(c)
+                    grew = True
+                    break
+    return added
+
+
 def text_mask(img):
     """글자 영역을 흰색(255)으로 칠한 마스크. 글자가 없으면 None."""
     global _ocr
@@ -47,6 +80,7 @@ def text_mask(img):
     boxes, _ = _ocr(img, use_det=True, use_cls=False, use_rec=False)
     if not boxes:
         return None
+    boxes = list(boxes) + faint_boxes(img, boxes)
     mask = np.zeros((h, w), np.uint8)
     for b in boxes:
         pts = np.array(b, dtype=np.int32).reshape(-1, 2)
