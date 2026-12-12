@@ -1081,12 +1081,13 @@ def auto_write(job):
     (d / '인스타주소.txt').write_text('\n'.join(f"{p['no']:02d}. {p['url']}  {p.get('author') or ''}" for p in job['posts']) + '\n', encoding='utf8')
 
 
-def auto_start(n=20):
+def auto_start(n=20, level='light'):
     if AUTO.get('running'):
         return {'error': '자동 작업이 이미 돌고 있어요.'}
     AUTO.clear()
     AUTO.update({'running': True, 'stop': False, 'want': n, 'posts': [], 'step': '모을 게시글 고르는 중', 'sub': None,
                  'dir': str(AUTO_DIR / datetime.now().strftime('%Y-%m-%d_%H%M')), 'zip': '', 'error': ''})
+    AUTO['level'] = level if level in ('light', 'ai') else 'light'
     threading.Thread(target=auto_run, args=(AUTO, n), daemon=True).start()
     return {'ok': True}
 
@@ -1141,7 +1142,7 @@ def auto_run(job, n):
             p['state'] = '가공 중'
             job['step'] = f"사진 가공 중 ({p['no']}/{len(job['posts'])}) · {p['name'] or p['author']}"
             sub = job['sub'] = {'total': len(p['src']), 'items': [], 'errors': [], 'finished': False, 'stop': False, 'step': ''}
-            batch_run(sub, p['src'], 'codex', 'light')
+            batch_run(sub, p['src'], 'codex', job.get('level', 'light'))   # ai: 화질·각도까지 AI 로 새로 (한 장씩, 오래 걸림)
             res = {i['file']: i['result'] for i in sub['items']}
             for k, f in enumerate(p['src'], 1):
                 r = res.get(f)
@@ -1577,7 +1578,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/fix-status':
                 return self.send(200, batch_status(req.get('job', ''), bool(req.get('stop'))))
             if path == '/api/auto-start':
-                return self.send(200, auto_start(max(1, min(50, int(req.get('n') or 20)))))
+                return self.send(200, auto_start(max(1, min(50, int(req.get('n') or 20))), req.get('level', 'light')))
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/open-path':

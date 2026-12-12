@@ -377,6 +377,7 @@
     <div class="hint">모은 목록에서 <b>안 쓴 인기 릴스</b>를 골라 → 사진 가공(자막·워터마크·사람 빼고 보정) → <b>캡션 + 쿠팡 링크</b>까지 한 번에 해요.<br>
       사진 지우기는 한 장씩이라 <b>20개면 1~2시간</b> 걸려요. 켜두고 다른 일 하셔도 돼요 (컴퓨터·검은 창은 켜두기).</div>
     <div class="row" style="margin-top:10px;align-items:center;gap:8px"><input class="field" id="aN" type="number" min="1" max="50" value="20" style="width:80px"><span class="hint">개</span>
+      <label class="hint" style="display:flex;align-items:center;gap:4px;white-space:nowrap" title="화질을 올리고 각도도 살짝 바꿔 새로 찍은 느낌으로. 한 장씩이라 게시글 1개에 10분쯤 걸려요."><input type="checkbox" id="aAi">AI로 전부 가공 (새로 찍은 느낌 · 오래 걸림)</label>
       <button class="png ready" id="btnAuto">시작</button><button class="sbtn" id="btnAutoStop" style="display:none">멈추기</button>
       <span class="sp" style="flex:1"></span><button class="sbtn" id="btnAutoFolder" style="display:none">📁 폴더 열기</button><button class="sbtn" id="btnAutoZip" style="display:none">🗜 압축파일 보기</button></div>
     <div class="fstat" id="aStat" style="margin-top:8px"></div>
@@ -637,9 +638,11 @@ async function pollAuto(stop) {
   clearTimeout(autoTimer);
   if (d.running && $('#mAuto').classList.contains('show')) autoTimer = setTimeout(pollAuto, 3000);
 }
+$('#aAi').checked = localStorage.getItem('opt2_autoAi') === '1';
+$('#aAi').onchange = () => localStorage.setItem('opt2_autoAi', $('#aAi').checked ? '1' : '0');
 $('#hAuto').onclick = () => { $('#mAuto').classList.add('show'); pollAuto(); };
 $('#btnAuto').onclick = async () => {
-  const d = await api('/api/auto-start', { n: +$('#aN').value || 20 }, 30000).catch(e => ({ error: String(e) }));
+  const d = await api('/api/auto-start', { n: +$('#aN').value || 20, level: $('#aAi').checked ? 'ai' : 'light' }, 30000).catch(e => ({ error: String(e) }));
   if (d.error) return toast(d.error);
   pollAuto();
 };
