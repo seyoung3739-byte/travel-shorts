@@ -1002,10 +1002,40 @@ def auto_candidates():
             except Exception as e:
                 print('해시태그 인기글 못 가져옴:', e)
     # 사용자 요청: 릴스 위주 (릴스 먼저, 그다음 캐러셀) · 각각 인기순
-    since = (datetime.now() - timedelta(days=180)).isoformat()
-    out.sort(key=lambda x: (x.get('type') != '릴스' and x.get('kind') != 'reel', (x.get('date') or '') < since,   # 최근 6개월 먼저
-                            -((x.get('likes') or 0) + (x.get('comments') or 0))))
+    # 사용자 요청(2026-12-13): 계절감 맞게 — 지금 계절 게시글 먼저, 반대 계절 게시글은 빼기
+    season = season_of(datetime.now().month)
+    out = [x for x in out if season_fit(x, season) >= 0]
+    since = (datetime.now() - timedelta(days=365)).isoformat()
+    out.sort(key=lambda x: (x.get('type') != '릴스' and x.get('kind') != 'reel', -season_fit(x, season),
+                            (x.get('date') or '') < since, -((x.get('likes') or 0) + (x.get('comments') or 0))))
     return out
+
+
+SEASON_WORDS = {
+    '겨울': ['겨울', '눈 내리', '눈오는', '설경', '크리스마스', '연말', '온수풀', '온수 풀', '온천', '스파', '노천탕', '히노끼', '사우나', '불멍', '벽난로', '스키', '썰매', '눈썰매'],
+    '여름': ['여름', '물놀이', '계곡', '바캉스', '해수욕', '워터파크', '피서', '시원한', '휴가철', '수박'],
+    '봄': ['봄', '벚꽃', '꽃놀이', '유채', '튤립'],
+    '가을': ['가을', '단풍', '억새', '핑크뮬리'],
+}
+OPPOSITE = {'겨울': '여름', '여름': '겨울', '봄': '가을', '가을': '봄'}
+
+
+def season_of(month):
+    return {12: '겨울', 1: '겨울', 2: '겨울', 3: '봄', 4: '봄', 5: '봄', 6: '여름', 7: '여름', 8: '여름'}.get(month, '가을')
+
+
+def season_fit(x, season):
+    """3: 지금 계절 글 + 이 계절에 올라옴, 2: 둘 중 하나, 1: 상관없음, -1: 반대 계절(빼기)"""
+    cap = x.get('caption') or ''
+    now = sum(w in cap for w in SEASON_WORDS[season])
+    opp = sum(w in cap for w in SEASON_WORDS[OPPOSITE[season]])
+    try:
+        posted = season_of(int((x.get('date') or '')[5:7]))
+    except ValueError:
+        posted = ''
+    if opp > now or (posted == OPPOSITE[season] and now == 0):
+        return -1
+    return 3 if now and posted == season else 2 if now or posted == season else 1
 
 
 def coupang_link(name):
