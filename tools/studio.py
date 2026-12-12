@@ -1277,12 +1277,20 @@ def fetch(url, account, permitted):
         h = cv2.calcHist([cv2.cvtColor(cv2.resize(im, (96, 120)), cv2.COLOR_BGR2HSV)], [0, 1], None, [24, 16], [0, 180, 0, 256])
         return cv2.normalize(h, h)
 
+    thumbs = []
+
+    def same(a, b):   # 구도까지 거의 같은 장면 (흑백 작은 그림으로 비교)
+        t = lambda im: cv2.resize(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (32, 40), interpolation=cv2.INTER_AREA).astype(np.float32)
+        x, y = t(a), t(b)
+        return float(np.abs((x - x.mean()) - (y - y.mean())).mean()) < 10
+
     def add_frames(frames, vi, want):   # 표지·앞 장면과 거의 같은 장면은 빼고 want 장까지
         fi = 0
         for fr in frames:
             lk = look(fr)
-            if any(cv2.compareHist(lk, o, cv2.HISTCMP_CORREL) > 0.9 for o in looks):
+            if any(cv2.compareHist(lk, o, cv2.HISTCMP_CORREL) > 0.9 for o in looks) or any(same(fr, o) for o in thumbs):
                 continue
+            thumbs.append(fr)
             fi += 1
             looks.append(lk)
             imgs.append(save_img(folder / f'영상{vi}_장면{fi}.jpg', fr))
@@ -1309,18 +1317,16 @@ def fetch(url, account, permitted):
         if img is not None:
             imgs.append(save_img(folder / f'{i:02d}.jpg', img))
             looks.append(look(img))
+            thumbs.append(img)
     if any(vids):   # 사람 찾기는 모든 영상 장면을 모아 한 번만
-        flags = iter(people_flags([f for fr in vids for f in fr], timeout=45))   # ChatGPT 가 느리면 건너뜀
+        tags = iter(scene_tags([f for fr in vids for f in fr], timeout=60))   # ChatGPT 가 느리면 건너뜀
         for vi, frames in enumerate(vids, 1):
-            fl = [next(flags) for _ in frames]
-            clean = [f for f, p in zip(frames, fl) if not p]
-            pick = clean if len(clean) >= per else clean + [f for f, p in zip(frames, fl) if p]
-            add_frames(pick, vi, per)
+            add_frames(pick_scenes(frames, [next(tags) for _ in frames], per), vi, per)
     note = ''
     if info['kind'] == 'reel' and not any('장면' in x for x in imgs):
         for attempt in range(3):   # 인스타 연결이 잠깐 끊겨도 다시 시도
             try:
-                add_frames(no_people(ytdlp_frames(info['url'], 12), 6), 1, 6)
+                add_frames(no_people(ytdlp_frames(info['url'], 16), 6), 1, 6)
                 break
             except Exception as e:
                 print(f'yt-dlp 영상 캡처 실패 ({attempt + 1}/3):', e)
@@ -1332,13 +1338,63 @@ def fetch(url, account, permitted):
     return {'ok': True, 'post': {**info, 'images': None, 'videos': None}, 'files': imgs, 'note': note}
 
 
+SCENE_KINDS = ('room', 'bath', 'pool', 'outside', 'view', 'food', 'other')
+
+
+def scene_tags(frames, timeout=60):
+    """각 장면이 무엇인지 + 사람이 있는지 한 번에 → [(종류, 사람있음)]. 실패하면 전부 ('other', False)."""
+    if not frames or not codex_exe():
+        return [('other', False)] * len(frames)
+    try:
+        ans = codex_ask(f'There are {len(frames)} attached photos named img01.jpg, img02.jpg, ... in order, frames from a video about '
+                        'an accommodation. For each photo give its kind: "room" (bedroom, living room, kitchen or other indoor '
+                        'space of the stay), "bath" (bathroom, bathtub, indoor spa or sauna), "pool" (swimming pool, jacuzzi, '
+                        'outdoor bath), "outside" (building exterior, terrace, yard, glamping tent), "view" (scenery, sea, sky, '
+                        'aerial shot), "food" or "other"; and whether any person or part of a person is visible. '
+                        'Answer ONLY a JSON array like [["room", false], ["view", true]], one per photo, in order. '
+                        'No other text. Do not run code.', frames[:30], timeout)
+        m = re.findall(r'\[\s*\[.*\]\s*\]', ans, re.S)
+        out = [(str(k).lower() if str(k).lower() in SCENE_KINDS else 'other', bool(p)) for k, p in json.loads(m[-1])] if m else []
+    except Exception as e:
+        print('장면 종류 찾기 실패:', e)
+        out = []
+    return (out + [('other', False)] * len(frames))[:len(frames)]
+
+
+def pick_scenes(frames, tags, want):
+    """숙소컷 위주로 고르기 (사용자 요청 2026-12-13): 객실·욕실 먼저 3장, 그다음 수영장·외관·풍경 한 장씩,
+    음식은 한 장까지. 사람 나온 장면은 맨 뒤. 고른 순서대로 앞에, 나머지는 뒤에 (중복이 빠져도 채울 수 있게)."""
+    idx = list(range(len(frames)))
+    clean = [k for k in idx if not tags[k][1]]
+    order = []
+
+    def take(kinds, n):
+        for k in clean:
+            if n <= 0:
+                break
+            if k not in order and tags[k][0] in kinds:
+                order.append(k)
+                n -= 1
+    take(('room',), 2)
+    take(('bath',), 1)
+    take(('room', 'bath'), 3 - len(order))
+    take(('pool',), 1)
+    take(('outside',), 1)
+    take(('view',), 1)
+    take(('room', 'bath', 'pool', 'outside', 'other'), want)
+    take(('view',), want)
+    take(('food',), 1)
+    chosen = sorted(order[:want])                       # 고른 것은 영상 순서대로
+    rest = [k for k in order[want:] + clean + idx if k not in chosen]
+    rest = list(dict.fromkeys(rest))
+    return [frames[k] for k in chosen + rest]
+
+
 def no_people(frames, want):
-    """사람이 나온 장면은 뒤로 (사람 없는 장면이 모자라면 그때만 사람 장면도 씀)."""
+    """숙소컷 위주로 고르고, 사람이 나온 장면은 뒤로."""
     if not frames:
         return frames
-    flags = people_flags(frames, timeout=45)
-    clean = [f for f, p in zip(frames, flags) if not p]
-    return clean + [f for f, p in zip(frames, flags) if p] if len(clean) < want else clean
+    return pick_scenes(frames, scene_tags(frames, 60), want)
 
 
 def fix(file, engine, level='light', account=''):
