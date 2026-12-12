@@ -604,6 +604,12 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
                       'watermarks, usernames and logos. Fill those areas with the natural background of that same strip. '
                       'Keep the magenta bars, the exact layout, strip sizes, framing, colors and every other detail identical. '
                       'Do not merge, move or resize the strips. Do not add anything. ')
+        if mode == 'people':
+            prompt = ('Use your image generation tool to EDIT the attached photo (input.png) of a travel accommodation. '
+                      'Remove ALL people completely (whole bodies, hands, legs, their shadows and reflections) and also remove all overlaid '
+                      'text: captions, subtitles, their glow or boxes, watermarks, usernames and logos. Fill those areas with the natural '
+                      'background of the place (bed, floor, water, wall, furniture continue naturally). Keep everything else identical: '
+                      'same framing, aspect ratio, colors, lighting, objects and details. Do not add anything. ')
         if mode == 'ai':
             prompt = ('Use your image generation tool to EDIT the attached photo (input.png) of a travel accommodation. '
                       'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
@@ -681,6 +687,68 @@ def style_refs(account):
     refs = [cv2.resize(r, (768, int(768 * r.shape[0] / r.shape[1]))) for r in refs]
     STYLE_CACHE[account] = refs
     return refs
+
+
+def codex_ask(prompt, imgs, timeout=180):
+    """사진 여러 장을 보여주고 글로 답을 받는다 (이미지 생성 아님 → 빠름)."""
+    exe = codex_exe()
+    if not exe:
+        raise RuntimeError('Codex 앱을 찾지 못했어요.')
+    with tempfile.TemporaryDirectory() as d:
+        args = []
+        for k, img in enumerate(imgs, 1):
+            pth = os.path.join(d, f'img{k:02d}.jpg')
+            cv2.imwrite(pth, cv2.resize(img, (320, int(320 * img.shape[0] / img.shape[1]))))
+            args.append(f'--image={pth}')
+        outp = os.path.join(d, 'answer.txt')
+        r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '-c', 'approval_policy="never"', '-s', 'read-only', '-C', d,
+                            '-o', outp, prompt, *args], stdin=subprocess.DEVNULL, env=codex_env(), capture_output=True,
+                           text=True, timeout=timeout, encoding='utf8', errors='ignore')
+        return Path(outp).read_text(encoding='utf8', errors='ignore') if os.path.exists(outp) else (r.stdout or '')
+
+
+def people_flags(imgs):
+    """각 사진에 사람이 보이는지 [True/False, ...]. Codex 가 없거나 실패하면 전부 False."""
+    if not imgs or not codex_exe():
+        return [False] * len(imgs)
+    try:
+        ans = codex_ask(f'There are {len(imgs)} attached photos named img01.jpg, img02.jpg, ... in order. '
+                        'For each photo answer whether any person or part of a person (body, hand, legs, back, face) is visible. '
+                        'Answer ONLY a JSON array of true/false, one per photo, in order. No other text. Do not run code.', imgs[:30])
+        m = re.findall(r'\[[^\[\]]*\]', ans, re.S)
+        flags = [bool(x) for x in json.loads(m[-1])] if m else []
+    except Exception as e:
+        print('사람 찾기 실패:', e)
+        flags = []
+    return (flags + [False] * len(imgs))[:len(imgs)]
+
+
+def people_mask(img, out):
+    """AI 가 사람을 지운 결과와 원본을 비교해, 바뀐 곳(사람 자리)만 골라낸다."""
+    h, w = img.shape[:2]
+    a = cv2.GaussianBlur(img, (0, 0), 2).astype(np.float32)
+    b = cv2.GaussianBlur(out, (0, 0), 2).astype(np.float32)
+    b += (a.mean((0, 1)) - b.mean((0, 1)))          # 전체 색 차이는 무시
+    d = np.abs(a - b).max(-1)
+    thr = max(38.0, float(np.percentile(d, 75)) * 1.6)
+    m = (d > thr).astype(np.uint8) * 255
+    k = max(3, int(min(h, w) * 0.01)) | 1
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))   # 손가락처럼 가는 것도 남기기
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k * 3, k * 3)))
+    n, lb, st_, _ = cv2.connectedComponentsWithStats(m)
+    keep = np.zeros_like(m)
+    for i in range(1, n):
+        if st_[i, cv2.CC_STAT_AREA] > h * w * 0.0002:
+            keep[lb == i] = 255
+    return cv2.dilate(keep, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k * 3 + 1, k * 3 + 1)))
+
+
+def remove_people(img, mask):
+    """사람 + 자막을 AI 로 지우고, 바뀐 곳(사람·자막 자리)만 원본에 합성."""
+    m = mask if mask is not None else np.zeros(img.shape[:2], np.uint8)
+    out = align_to(img, codex_edit(img, m, mode='people'), m)
+    both = cv2.bitwise_or(m, people_mask(img, out))
+    return merge_in_mask(img, out, both)
 
 
 SCENES = ['전경', '외관', '수영장·온천', '시설', '객실', '음식·뷰']
@@ -799,7 +867,14 @@ def fix_batch(files, engine, level='light'):
             raise RuntimeError('이미지를 열 수 없어요.')
         srcs.append(src)
         items.append((img, halo_mask(img, rt.text_mask(img))))
-    outs = codex_batch(items)
+    flags = people_flags([img for img, _ in items])
+    outs = [None] * len(items)
+    rest = [k for k, f in enumerate(flags) if not f]
+    for k, o in zip(rest, codex_batch([items[k] for k in rest]) if rest else []):
+        outs[k] = o
+    for k, f in enumerate(flags):   # 사람이 있는 사진은 한 장씩 (사람 + 자막 지우기)
+        if f:
+            outs[k] = remove_people(*items[k])
     res = []
     for f, src, (img, mask), out in zip(files, srcs, items, outs):
         if level == 'light':
@@ -897,14 +972,14 @@ def fetch(url, account, permitted):
     per = 6 if nv <= 1 and not imgs else max(1, min(6, (9 - len(imgs)) // max(1, nv)))
     for vi, v in enumerate(info['videos'], 1):
         try:
-            add_frames(video_frames(v, per + 2), vi, per)
+            add_frames(no_people(video_frames(v, per + 3), per), vi, per)
         except Exception as e:
             print('영상 캡처 실패:', e)
     note = ''
     if info['kind'] == 'reel' and not any('장면' in x for x in imgs):
         for attempt in range(3):   # 인스타 연결이 잠깐 끊겨도 다시 시도
             try:
-                add_frames(ytdlp_frames(info['url'], 8), 1, 6)
+                add_frames(no_people(ytdlp_frames(info['url'], 12), 6), 1, 6)
                 break
             except Exception as e:
                 print(f'yt-dlp 영상 캡처 실패 ({attempt + 1}/3):', e)
@@ -914,6 +989,15 @@ def fetch(url, account, permitted):
     if not imgs:
         raise RuntimeError('이미지를 받지 못했어요. 저작권 음원 릴스 등은 인스타가 파일을 주지 않아요. 캡처자동보정을 써주세요.')
     return {'ok': True, 'post': {**info, 'images': None, 'videos': None}, 'files': imgs, 'note': note}
+
+
+def no_people(frames, want):
+    """사람이 나온 장면은 뒤로 (사람 없는 장면이 모자라면 그때만 사람 장면도 씀)."""
+    if not frames:
+        return frames
+    flags = people_flags(frames)
+    clean = [f for f, p in zip(frames, flags) if not p]
+    return clean + [f for f, p in zip(frames, flags) if p] if len(clean) < want else clean
 
 
 def fix(file, engine, level='light', account=''):
@@ -936,7 +1020,9 @@ def fix(file, engine, level='light', account=''):
         m = mask if mask is not None else np.zeros(img.shape[:2], np.uint8)
         out = codex_edit(img, m, True) if engine == 'codex' else gpt_edit(img, m, True)
     else:
-        if mask is None:
+        if engine == 'codex' and people_flags([img])[0]:
+            out = remove_people(img, mask)          # 사람 + 자막 지우기
+        elif mask is None:
             out = img.copy()
         elif engine == 'local':
             out, n = rt.remove_text(img)
