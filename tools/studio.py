@@ -1047,6 +1047,8 @@ def auto_write(job):
                   f"쿠팡: {p.get('coupang') or '(직접 검색해 주세요)'}", f"원본: {p['url']}",
                   f"사진: {p.get('folder', '')}", '', p.get('caption') or '', '', '-' * 40, '']
     (d / '목록.txt').write_text('\n'.join(lines), encoding='utf8')
+    # 사용자 요청(2026-12-13): 인스타 주소만 메모장 파일로 따로
+    (d / '인스타주소.txt').write_text('\n'.join(f"{p['no']:02d}. {p['url']}  {p.get('author') or ''}" for p in job['posts']) + '\n', encoding='utf8')
 
 
 def auto_start(n=20):
@@ -1131,6 +1133,9 @@ def auto_run(job, n):
                 if f.is_file():
                     z.write(f, f'{d.name}/{f.relative_to(d).as_posix()}')
         job['zip'] = str(zpath)
+        if not os.environ.get('NO_BROWSER'):
+            subprocess.Popen(['notepad', str(d / '인스타주소.txt')])   # 끝나면 메모장으로 주소 목록 열기
+            subprocess.Popen(['explorer', '/select,', str(zpath)])
         job['step'] = '중지했어요' if job['stop'] else '다 끝났어요'
     except Exception as e:
         traceback.print_exc()
