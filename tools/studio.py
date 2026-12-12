@@ -496,6 +496,19 @@ def codex_env():
     return env
 
 
+def run_codex(cmd, timeout=300, **kw):
+    """Codex 실행. 시간이 넘으면 Codex 까지 통째로 끈다 (안 그러면 뒤에서 계속 돌아 다음 작업이 느려짐)."""
+    kw.pop('capture_output', None)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True)
+        p.communicate()
+        raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
 def codex_logged_in():
     exe = codex_exe()
     if not exe:
@@ -636,7 +649,7 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
             prompt += 'It must clearly be the same place with the same objects and layout (without any people). Do not invent new objects. '
         prompt += 'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.'
         try:
-            r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '--enable', 'image_generation', '-c', 'approval_policy="never"',
+            r = run_codex([exe, 'exec', '--skip-git-repo-check', '--enable', 'image_generation', '-c', 'approval_policy="never"',
                                 '-s', 'read-only', '-C', d, prompt, f'--image={src}', *ref_args], stdin=subprocess.DEVNULL, env=codex_env(), capture_output=True, text=True, timeout=300, encoding='utf8', errors='ignore')
         except subprocess.TimeoutExpired:
             raise RuntimeError('Codex 가 5분 안에 끝내지 못했어요.') from None
@@ -706,20 +719,20 @@ def codex_ask(prompt, imgs, timeout=180):
             cv2.imwrite(pth, cv2.resize(img, (320, int(320 * img.shape[0] / img.shape[1]))))
             args.append(f'--image={pth}')
         outp = os.path.join(d, 'answer.txt')
-        r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '-c', 'approval_policy="never"', '-s', 'read-only', '-C', d,
+        r = run_codex([exe, 'exec', '--skip-git-repo-check', '-c', 'approval_policy="never"', '-s', 'read-only', '-C', d,
                             '-o', outp, prompt, *args], stdin=subprocess.DEVNULL, env=codex_env(), capture_output=True,
                            text=True, timeout=timeout, encoding='utf8', errors='ignore')
         return Path(outp).read_text(encoding='utf8', errors='ignore') if os.path.exists(outp) else (r.stdout or '')
 
 
-def people_flags(imgs):
+def people_flags(imgs, timeout=120):
     """각 사진에 사람이 보이는지 [True/False, ...]. Codex 가 없거나 실패하면 전부 False."""
     if not imgs or not codex_exe():
         return [False] * len(imgs)
     try:
         ans = codex_ask(f'There are {len(imgs)} attached photos named img01.jpg, img02.jpg, ... in order. '
                         'For each photo answer whether any person or part of a person (body, hand, legs, back, face) is visible. '
-                        'Answer ONLY a JSON array of true/false, one per photo, in order. No other text. Do not run code.', imgs[:30])
+                        'Answer ONLY a JSON array of true/false, one per photo, in order. No other text. Do not run code.', imgs[:30], timeout)
         m = re.findall(r'\[[^\[\]]*\]', ans, re.S)
         flags = [bool(x) for x in json.loads(m[-1])] if m else []
     except Exception as e:
@@ -787,7 +800,7 @@ def scene_order(files):
                   '"객실" (bedroom, living room, bathroom, windows), "음식·뷰" (food, dining, scenic view), "기타" (people, text slides, other). '
                   'Answer ONLY a JSON array of category strings, one per photo, in order. No other text. Do not run code.')
         try:
-            r = subprocess.run([exe, 'exec', '--skip-git-repo-check', '-c', 'approval_policy="never"', '-s', 'read-only', '-C', d,
+            r = run_codex([exe, 'exec', '--skip-git-repo-check', '-c', 'approval_policy="never"', '-s', 'read-only', '-C', d,
                                 '-o', outp, prompt, *args], stdin=subprocess.DEVNULL, env=codex_env(), capture_output=True,
                                text=True, timeout=240, encoding='utf8', errors='ignore')
         except subprocess.TimeoutExpired:
@@ -975,18 +988,32 @@ def fetch(url, account, permitted):
                 break
     for old in folder.glob('영상*_장면*.jpg') if folder.exists() else []:
         old.unlink()   # 다시 가져오면 예전 장면은 지우고 새로
-    for i, u in enumerate(info['images'], 1):
-        img = cv2.imdecode(np.frombuffer(download_bytes(u), np.uint8), cv2.IMREAD_COLOR)
+    nv = len(info['videos'])   # 캐러셀은 표지 포함 8장 안팎으로
+    per = 6 if nv <= 1 and not info['images'] else max(1, min(6, (9 - len(info['images'])) // max(1, nv)))
+
+    def get_img(u):
+        return cv2.imdecode(np.frombuffer(download_bytes(u), np.uint8), cv2.IMREAD_COLOR)
+
+    def get_frames(v):
+        try:
+            return video_frames(v, per + 3)
+        except Exception as e:
+            print('영상 캡처 실패:', e)
+            return []
+    with ThreadPoolExecutor(6) as ex:   # 사진·영상을 동시에 받기
+        pics = list(ex.map(get_img, info['images']))
+        vids = list(ex.map(get_frames, info['videos']))
+    for i, img in enumerate(pics, 1):
         if img is not None:
             imgs.append(save_img(folder / f'{i:02d}.jpg', img))
             looks.append(look(img))
-    nv = len(info['videos'])   # 캐러셀은 표지 포함 8장 안팎으로
-    per = 6 if nv <= 1 and not imgs else max(1, min(6, (9 - len(imgs)) // max(1, nv)))
-    for vi, v in enumerate(info['videos'], 1):
-        try:
-            add_frames(no_people(video_frames(v, per + 3), per), vi, per)
-        except Exception as e:
-            print('영상 캡처 실패:', e)
+    if any(vids):   # 사람 찾기는 모든 영상 장면을 모아 한 번만
+        flags = iter(people_flags([f for fr in vids for f in fr], timeout=45))   # ChatGPT 가 느리면 건너뜀
+        for vi, frames in enumerate(vids, 1):
+            fl = [next(flags) for _ in frames]
+            clean = [f for f, p in zip(frames, fl) if not p]
+            pick = clean if len(clean) >= per else clean + [f for f, p in zip(frames, fl) if p]
+            add_frames(pick, vi, per)
     note = ''
     if info['kind'] == 'reel' and not any('장면' in x for x in imgs):
         for attempt in range(3):   # 인스타 연결이 잠깐 끊겨도 다시 시도
@@ -1007,7 +1034,7 @@ def no_people(frames, want):
     """사람이 나온 장면은 뒤로 (사람 없는 장면이 모자라면 그때만 사람 장면도 씀)."""
     if not frames:
         return frames
-    flags = people_flags(frames)
+    flags = people_flags(frames, timeout=45)
     clean = [f for f, p in zip(frames, flags) if not p]
     return clean + [f for f, p in zip(frames, flags) if p] if len(clean) < want else clean
 
