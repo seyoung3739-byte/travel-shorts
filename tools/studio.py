@@ -1044,7 +1044,7 @@ def auto_write(job):
     for p in job['posts']:
         guess = '' if p.get('sure') or not p.get('name') else '  (정확한 이름이 없어 추정한 검색어)'
         lines += [f"■ {p['no']:02d}. {p.get('name') or '(숙소 이름 못 찾음)'}{guess}  —  {p.get('author') or ''}",
-                  f"쿠팡: {p.get('coupang') or '(직접 검색해 주세요)'}", f"원본: {p['url']}",
+                  f"쿠팡: {p.get('coupang') or '(직접 검색해 주세요)'}",   # 인스타 주소는 인스타주소.txt 에만 (사용자 요청)
                   f"사진: {p.get('folder', '')}", '', p.get('caption') or '', '', '-' * 40, '']
     (d / '목록.txt').write_text('\n'.join(lines), encoding='utf8')
     # 사용자 요청(2026-12-13): 인스타 주소만 메모장 파일로 따로
