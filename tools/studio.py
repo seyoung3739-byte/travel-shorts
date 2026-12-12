@@ -880,34 +880,88 @@ def codex_batch(items):
             for (img, mask), full in zip(items, fulls)]
 
 
-def fix_batch(files, engine, level='light'):
-    """[전부 가공] 을 빠르게: ChatGPT 구독(Codex)으로 자막만 뺄 때는 여러 장을 한 번에."""
-    if engine != 'codex' or level not in ('light', 'text'):
-        return {'ok': True, 'items': [{'file': f, **fix(f, engine, level)} for f in files]}
-    srcs, items = [], []
-    for f in files:
+BATCH_JOBS = {}   # 작업 번호 → 진행 상황 (사진이 끝나는 대로 결과를 하나씩 알려줌)
+
+
+def batch_start(files, engine, level='light'):
+    jid = uuid.uuid4().hex[:10]
+    job = BATCH_JOBS[jid] = {'total': len(files), 'items': [], 'errors': [], 'finished': False, 'stop': False, 'step': '준비 중'}
+    threading.Thread(target=batch_run, args=(job, files, engine, level), daemon=True).start()
+    return {'ok': True, 'job': jid}
+
+
+def batch_run(job, files, engine, level):
+    def done(f, out=None, err=None):
+        if err is not None:
+            job['errors'].append({'file': f, 'error': str(err)})
+            return
         src = WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))
-        img = rt.imread(src)
-        if img is None:
-            raise RuntimeError('이미지를 열 수 없어요.')
-        srcs.append(src)
-        items.append((img, halo_mask(img, rt.text_mask(img))))
-    flags = people_flags([img for img, _ in items])
-    outs = [None] * len(items)
-    people = {k: CODEX_POOL.submit(remove_people, *items[k]) for k, f in enumerate(flags) if f}   # 사람 있는 사진은 따로 (동시에)
-    rest = [k for k, f in enumerate(flags) if not f]
-    for k, o in zip(rest, codex_batch([items[k] for k in rest]) if rest else []):
-        outs[k] = o
-    for k, fut in people.items():
-        outs[k] = fut.result()
-    res = []
-    for f, src, (img, mask), out in zip(files, srcs, items, outs):
         if level == 'light':
             out = enhance_light(out)
         rel = src.relative_to(WORK / '가져온것')
-        dst = WORK / '결과' / rel.parent / f'{rel.stem}_{engine}_{level}.jpg'
-        res.append({'file': f, 'ok': True, 'result': save_img(dst, out)})
-    return {'ok': True, 'items': res}
+        job['items'].append({'file': f, 'result': save_img(WORK / '결과' / rel.parent / f'{rel.stem}_{engine}_{level}.jpg', out)})
+    try:
+        if engine != 'codex' or level not in ('light', 'text'):
+            for f in files:   # 다른 방식은 한 장씩
+                if job['stop']:
+                    break
+                job['step'] = '한 장씩 가공 중'
+                try:
+                    r = fix(f, engine, level)
+                    job['items'].append({'file': f, 'result': r['result']})
+                except Exception as e:
+                    job['errors'].append({'file': f, 'error': str(e)})
+            return
+        items = []
+        for f in files:
+            img = rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1)))
+            items.append((img, halo_mask(img, rt.text_mask(img)) if img is not None else None))
+        job['step'] = '사람 있는 사진 찾는 중'
+        flags = people_flags([img for img, _ in items if img is not None])
+        it = iter(flags)
+        flags = [next(it) if img is not None else False for img, _ in items]
+        rest = [k for k, (img, _) in enumerate(items) if img is not None and not flags[k]]
+        if rest and not job['stop']:
+            job['step'] = f'자막 {len(rest)}장 한꺼번에 빼는 중'
+            try:
+                for k, o in zip(rest, codex_batch([items[k] for k in rest])):
+                    done(files[k], o)
+            except Exception as e:   # 한꺼번에 하다 실패하면 한 장씩 다시
+                print('한꺼번에 빼기 실패, 한 장씩 다시:', e)
+                for k in rest:
+                    if job['stop']:
+                        break
+                    job['step'] = '자막 한 장씩 빼는 중'
+                    try:
+                        img, m = items[k]
+                        done(files[k], codex_edit(img, m) if m is not None else img)
+                    except Exception as e2:
+                        done(files[k], err=e2)
+        for k, f in enumerate(flags):   # 사람 있는 사진은 한 장씩
+            if job['stop']:
+                break
+            if items[k][0] is None:
+                done(files[k], err='이미지를 열 수 없어요.')
+            elif f:
+                job['step'] = '사람 지우는 중'
+                try:
+                    done(files[k], remove_people(*items[k]))
+                except Exception as e:
+                    done(files[k], err=e)
+    except Exception as e:
+        traceback.print_exc()
+        job['errors'].append({'file': '', 'error': str(e)})
+    finally:
+        job['finished'] = True
+
+
+def batch_status(jid, stop=False):
+    job = BATCH_JOBS.get(jid)
+    if not job:
+        return {'error': '작업을 찾지 못했어요. 숙소딸깍을 다시 켰다면 [전부 가공]을 다시 눌러주세요.'}
+    if stop:
+        job['stop'] = True
+    return {'ok': True, **job}
 
 
 def enhance_light(img):
@@ -1215,7 +1269,9 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/collected-save':
                 return self.send(200, save_collected(req.get('items') or []))
             if path == '/api/fix-batch':
-                return self.send(200, fix_batch(req.get('files') or [], req.get('engine', 'codex'), req.get('level', 'light')))
+                return self.send(200, batch_start(req.get('files') or [], req.get('engine', 'codex'), req.get('level', 'light')))
+            if path == '/api/fix-status':
+                return self.send(200, batch_status(req.get('job', ''), bool(req.get('stop'))))
             if path == '/api/order':
                 return self.send(200, scene_order(req.get('files') or []))
             if path == '/api/save-cards':

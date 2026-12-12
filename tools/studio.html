@@ -781,22 +781,37 @@ async function fixAll(filter = () => true) {
   if (!list.length) return toast('가공할 사진이 없어요');
   stopFlag = false;
   if ($('#engine').value === 'codex' && fixLevel() === 'light' && list.length > 1) {
-    // 빠르게: 자막 부분만 모아 4장씩 한 번에
-    for (let n = 0; n < list.length && !stopFlag; n += 8) {
-      const part = list.slice(n, n + 8);
-      showProg(`${P.post?.author || ''} 자막 빼고 보정하는 중`, `${Math.min(n + 8, list.length)}/${list.length}장 · 여러 장 동시에`);
-      part.forEach(i => i.busy = true); renderImages();
-      const r = await api('/api/fix-batch', { files:part.map(i => i.src), engine:'codex', level:'light' });
-      part.forEach(i => i.busy = false);
-      if (r.error) { toast(r.error); renderImages(); break; }
-      r.items.forEach(x => {
-        const i = part.find(p => p.src === x.file); if (!i || !x.result) return;
-        const old = imgUrl(i); i.result = x.result + '?t=' + Date.now();
-        P.cards.forEach(c => { if (c.img === old || c.img === i.src) c.img = i.result; });
-      });
-      changed();
+    // 빠르게: 자막 부분은 모아서 한 번에, 사람 있는 사진은 한 장씩 — 끝나는 대로 하나씩 보여줌
+    list.forEach(i => { i.busy = true; i.failed = false; }); renderImages();
+    showProg(`${P.post?.author || ''} 자막 빼고 보정하는 중`, `0/${list.length}장 · 준비 중`);
+    const s = await api('/api/fix-batch', { files:list.map(i => i.src), engine:'codex', level:'light' }, 60000);
+    let st = { items:[], errors:[] };
+    if (s.error) toast(s.error);
+    else {
+      const seen = new Set();
+      for (;;) {
+        await new Promise(r => setTimeout(r, 2500));
+        const r = await api('/api/fix-status', { job:s.job, stop:stopFlag }, 30000);
+        if (r.error) { toast(r.error); break; }
+        st = r; let got = false;
+        r.items.forEach(x => {
+          if (seen.has(x.file)) return; seen.add(x.file);
+          const i = list.find(p => p.src === x.file); if (!i) return;
+          const old = imgUrl(i); i.busy = false; i.result = x.result + '?t=' + Date.now(); got = true;
+          P.cards.forEach(c => { if (c.img === old || c.img === i.src) c.img = i.result; });
+        });
+        r.errors.forEach(x => { const i = list.find(p => p.src === x.file); if (i) { i.busy = false; i.failed = true; } });
+        got ? changed() : renderImages();
+        $('#progS').dataset.base = `${r.items.length}/${list.length}장 끝 · ${r.step}`;
+        if (r.finished) break;
+      }
     }
-    hideProg(); toast(stopFlag ? '멈췄어요' : '가공을 마쳤어요'); return;
+    list.forEach(i => i.busy = false); renderImages(); hideProg();
+    const fail = list.filter(i => !i.result).length;
+    if (stopFlag) toast('멈췄어요');
+    else if (fail) msg($('#fetchMsg'), `⚠️ ${list.length - fail}장은 가공했고, ${fail}장은 못 했어요${st.errors[0] ? ` (${esc(st.errors[0].error).slice(0, 80)})` : ''}. <b>[전부 가공]</b>을 다시 누르면 남은 것만 해요.`, 'err');
+    else toast('가공을 마쳤어요');
+    return;
   }
   for (let n = 0; n < list.length; n++) {
     if (stopFlag) break;
@@ -830,7 +845,7 @@ function renderImages() {
   const tile = (i, idx, cls) => {
     const u = imgUrl(i), nums = used[u] || [];
     return `<div class="fth ${cls} ${c0 && c0.img === u ? 'sel' : ''}" data-k="${idx}"><img src="${esc(u)}" loading="lazy">
-      ${nums.length ? `<b>${nums.join(',')}</b>` : ''}${i.result ? '<i>가공</i>' : ''}${i.busy ? '<div class="sp2"><span class="spin"></span></div>' : ''}</div>`;
+      ${nums.length ? `<b>${nums.join(',')}</b>` : ''}${i.result ? '<i>가공</i>' : i.failed ? '<i style="background:#dc2626">실패</i>' : ''}${i.busy ? '<div class="sp2"><span class="spin"></span></div>' : ''}</div>`;
   };
   const all = P.images.map((i, k) => [i, k]);
   const vids = all.filter(([i]) => i.video), pics = all.filter(([i]) => !i.video);
@@ -1211,6 +1226,7 @@ $('#plist').onclick = async e => {
   const r = await api('/api/project-load', { name:d.dataset.p });
   if (r.error) return toast(r.error);
   P = { ...blank(), ...r.data, design:{ ...blank().design, ...(r.data.design || {}) } };
+  (P.images || []).forEach(i => i.busy = false);   // 저장할 때 가공 중이던 표시는 풀기
   $('#caption').value = P.caption || ''; $('#url').value = P.post?.url || ''; updateOpen();
   $('#mLoad').classList.remove('show'); changed(); showTab('link'); toast('불러왔어요');
 };
