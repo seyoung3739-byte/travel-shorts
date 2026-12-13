@@ -1196,7 +1196,8 @@ def auto_run(job, n, resume=False):
                     p['src'] = r.get('files') or p['src']
                 except Exception as e:
                     print('자동: 다시 받기 실패', p['url'], e)
-            folder = Path(job['dir']) / safe_name(f"{p['no']:02d}_{p['name'] or (p['author'] or '').lstrip('@')}")
+            p['src'] = drop_same_scenes(p['src']) or p['src']   # 같은 장면 여러 장이면 한 장만 가공
+            folder =Path(job['dir']) / safe_name(f"{p['no']:02d}_{p['name'] or (p['author'] or '').lstrip('@')}")
             folder.mkdir(parents=True, exist_ok=True)
             p['folder'] = str(folder)
             (folder / '캡션.txt').write_text(f"{p['name']}\n쿠팡: {p['coupang']}\n원본: {p['url']}\n\n{p['caption']}", encoding='utf8')
@@ -1958,20 +1959,15 @@ def fetch(url, account, permitted):
         h = cv2.calcHist([cv2.cvtColor(cv2.resize(im, (96, 120)), cv2.COLOR_BGR2HSV)], [0, 1], None, [24, 16], [0, 180, 0, 256])
         return cv2.normalize(h, h)
 
-    thumbs = []
-
-    def same(a, b):   # 구도까지 거의 같은 장면 (흑백 작은 그림으로 비교)
-        t = lambda im: cv2.resize(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (32, 40), interpolation=cv2.INTER_AREA).astype(np.float32)
-        x, y = t(a), t(b)
-        return float(np.abs((x - x.mean()) - (y - y.mean())).mean()) < 10
+    thumbs = []   # 장면 지문 (scene_sig)
 
     def add_frames(frames, vi, want):   # 표지·앞 장면과 거의 같은 장면은 빼고 want 장까지
         fi = 0
         for fr in frames:
-            lk = look(fr)
-            if any(cv2.compareHist(lk, o, cv2.HISTCMP_CORREL) > 0.9 for o in looks) or any(same(fr, o) for o in thumbs):
+            lk, sg = look(fr), scene_sig(fr)
+            if any(cv2.compareHist(lk, o, cv2.HISTCMP_CORREL) > 0.9 for o in looks) or any(same_scene(sg, o) for o in thumbs):
                 continue
-            thumbs.append(fr)
+            thumbs.append(sg)
             fi += 1
             looks.append(lk)
             imgs.append(save_img(folder / f'영상{vi}_장면{fi}.jpg', fr))
@@ -1998,7 +1994,7 @@ def fetch(url, account, permitted):
         if img is not None:
             imgs.append(save_img(folder / f'{i:02d}.jpg', img))
             looks.append(look(img))
-            thumbs.append(img)
+            thumbs.append(scene_sig(img))
     if any(vids):   # 사람 찾기는 모든 영상 장면을 모아 한 번만
         tags = iter(scene_tags([f for fr in vids for f in fr], timeout=60))   # ChatGPT 가 느리면 건너뜀
         for vi, frames in enumerate(vids, 1):
@@ -2017,6 +2013,46 @@ def fetch(url, account, permitted):
     if not imgs:
         raise RuntimeError('이미지를 받지 못했어요. 저작권 음원 릴스 등은 인스타가 파일을 주지 않아요. 캡처자동보정을 써주세요.')
     return {'ok': True, 'post': {**info, 'images': None, 'videos': None}, 'files': imgs, 'note': note}
+
+
+def scene_sig(im):
+    """같은 장면 찾기용 지문: 모양 특징점(ORB) + 흑백 작은 구도."""
+    h, w = im.shape[:2]
+    g = cv2.cvtColor(cv2.resize(im, (360, max(1, int(h * 360 / w)))), cv2.COLOR_BGR2GRAY)
+    k, d = cv2.ORB_create(800).detectAndCompute(cv2.createCLAHE(2.0, (8, 8)).apply(g), None)
+    t = cv2.resize(g, (36, 64), interpolation=cv2.INTER_AREA).astype(np.float32)
+    return [p.pt for p in k], d, (t - t.mean()) / (t.std() + 1e-6)
+
+
+def same_scene(a, b):
+    """확대·옆으로 흘러가는 카메라, 낮/노을처럼 빛만 다른 같은 장면도 '같음' (2026-12-14 중복 사진 많다는 요청).
+    기준은 2026-12-13 자동 15개 결과로 맞춤: 특징점 일치 20개 이상 또는 구도 상관 0.82 이상."""
+    (pa, da, ta), (pb, db, tb) = a, b
+    if float((ta * tb).mean()) >= 0.82:
+        return True
+    if da is None or db is None or len(pa) < 20 or len(pb) < 20:
+        return False
+    m = [x for x in cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True).match(da, db) if x.distance < 64]
+    if len(m) < 20:
+        return False
+    _, mask = cv2.findHomography(np.float32([pa[x.queryIdx] for x in m]), np.float32([pb[x.trainIdx] for x in m]), cv2.RANSAC, 6.0)
+    return mask is not None and int(mask.sum()) >= 20
+
+
+def drop_same_scenes(files):
+    """사진 주소 목록에서 앞 사진과 같은 장면인 것은 뺌 (앞에 있는 것을 남김)."""
+    keep, sigs = [], []
+    for f in files:
+        im = rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1)))
+        if im is None:
+            keep.append(f)
+            continue
+        s = scene_sig(im)
+        if any(same_scene(s, o) for o in sigs):
+            continue
+        keep.append(f)
+        sigs.append(s)
+    return keep
 
 
 SCENE_KINDS = ('room', 'bath', 'pool', 'outside', 'view', 'food', 'other')
