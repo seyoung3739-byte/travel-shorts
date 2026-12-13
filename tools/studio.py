@@ -1445,7 +1445,43 @@ def codex_generate(prompt, refs=(), search=False, timeout=420):
     return out
 
 
-def cp_plan(info, imgs):
+NAVER_UA = {'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
+            'Accept-Language': 'ko-KR,ko;q=0.9'}
+
+
+def cp_blogs(info, want=5):
+    """네이버 블로그에서 이 숙소 실제 방문 후기 글을 몇 개 찾아 본문을 가져온다 (사용자 요청 2026-12-13).
+    글은 사실 확인·요약용 — 문장을 그대로 옮기지 않는다."""
+    import html as _html
+    name = info.get('name') or ''
+    try:
+        u = 'https://search.naver.com/search.naver?ssc=tab.blog.all&query=' + urllib.parse.quote(f'{name} 후기')
+        with urllib.request.urlopen(urllib.request.Request(u, headers={**NAVER_UA, 'User-Agent': CP_UA['User-Agent']}), timeout=20) as r:
+            h = r.read().decode('utf8', 'ignore')
+    except Exception as e:
+        print('네이버 블로그 검색 실패', e)
+        return []
+    keys = [w for w in re.split(r'\s+', name) if len(w) >= 3] or [name]
+    out = []
+    for bid, no in list(dict.fromkeys(re.findall(r'https?://(?:m\.)?blog\.naver\.com/([\w-]+)/(\d{9,})', h)))[:12]:
+        if len(out) >= want:
+            break
+        url = f'https://m.blog.naver.com/{bid}/{no}'
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=NAVER_UA), timeout=20) as r:
+                page = r.read().decode('utf8', 'ignore')
+        except Exception:
+            continue
+        paras = re.findall(r'<p class="se-text-paragraph[^"]*"[^>]*>(.*?)</p>', page, re.S)
+        text = re.sub(r'[\s\u200b]+', ' ', ' '.join(_html.unescape(re.sub(r'<[^>]+>', '', x)) for x in paras)).strip()
+        squash = text.replace(' ', '')
+        if len(text) < 300 or not any(k.replace(' ', '') in squash for k in keys):   # 다른 숙소 글은 빼기
+            continue
+        out.append({'url': f'https://blog.naver.com/{bid}/{no}', 'text': text[:3000]})
+    return out
+
+
+def cp_plan(info, imgs, blogs=()):
     """숙소 정보 + 실제 사진을 보고 훅 문구·캡션·6컷 콘티(JSON)를 짠다. 주변 명소는 웹 검색으로 실제 모습 확인."""
     season = season_of(datetime.now().month)
     tags = ', '.join(f'img{k:02d}={im["group"] or "사진"}' for k, im in enumerate(info['images'][:len(imgs)], 1))
@@ -1453,6 +1489,10 @@ def cp_plan(info, imgs):
         f"첨부 사진 img01~img{len(imgs):02d} 은 쿠팡 트래블에 올라온 숙소 '{info['name']}'의 실제 사진이야 (쿠팡 분류: {tags}). "
         f"숙소 정보 — 종류: {info['type']}, 주소: {info['address']}, 가까운 곳: {info['landmark']}, 평점: {info['rating']}, "
         f"시설: {', '.join(info['facilities'])}, 소개: {info['intro']}, 대표 후기: {info['review']}. "
+        + (f"같은 폴더의 blogs.txt 에 이 숙소에 실제로 묵은 사람들의 네이버 블로그 후기 {len(blogs)}개가 있어. 꼭 읽고, 여러 후기에서 확인되는 실제 장점·꿀팁(뷰, 객실, 수영장, 조식, 주차, 걸어갈 수 있는 맛집·시장 등)을 hook·caption 에 녹일 것. "
+           "후기 문장을 그대로 베끼지 말고 내 말로 바꿔 쓸 것. 협찬 글의 과장은 빼고 공통된 사실 위주로. "
+           '그리고 JSON 에 "blog":{"points":["장점 요약"],"tips":["꿀팁 요약"],"cons":["아쉬운 점 요약"]} 도 넣을 것 (각 2~5개, 짧게). ' if blogs else '')
+        + 
         f"이 숙소를 소개하는 인스타 숏폼(세로 사진 6장 슬라이드)을 기획해줘. 계절은 {season}. "
         '반드시 JSON 하나만 출력: {"hook":["줄1","줄2"],"caption":"...","cuts":[{"title":"...","scene":"...","people":"none","refs":[1],"kind":"place"}]}. '
         '숙소 이름은 hook·caption·해시태그 어디에도 절대 쓰지 말 것 (어딘지 궁금해서 링크를 누르게). 위치는 서해 바다 앞, 강원도 숲속처럼 넓은 지역까지만. '
@@ -1470,6 +1510,8 @@ def cp_plan(info, imgs):
     exe = codex_exe()
     with tempfile.TemporaryDirectory() as d:
         args = []
+        if blogs:
+            Path(d, 'blogs.txt').write_text('\n\n'.join(f"[후기 {k}] {b['url']}\n{b['text']}" for k, b in enumerate(blogs, 1)), encoding='utf8')
         for k, img in enumerate(imgs, 1):
             pth = os.path.join(d, f'img{k:02d}.jpg')
             cv2.imwrite(pth, cv2.resize(img, (512, int(512 * img.shape[0] / img.shape[1]))))
@@ -1492,7 +1534,9 @@ def cp_plan(info, imgs):
         cuts.append({'title': one_line(c.get('title'), 60), 'scene': one_line(c.get('scene'), 400),
                      'people': c.get('people') if c.get('people') in ('one', 'group') else 'none', 'refs': refs, 'kind': kind})
     hook = [one_line(x, 40) for x in (plan.get('hook') or []) if str(x).strip()][:6]
-    return hook, str(plan.get('caption') or '').replace('\\n', '\n').strip(), cuts
+    blog = plan.get('blog') if isinstance(plan.get('blog'), dict) else {}
+    blog = {k: [one_line(x, 120) for x in (blog.get(k) or []) if str(x).strip()][:5] for k in ('points', 'tips', 'cons')}
+    return hook, str(plan.get('caption') or '').replace('\\n', '\n').strip(), cuts, blog
 
 
 def cp_prompt(no, cut, first_person):
@@ -1519,7 +1563,10 @@ def cp_write(item):
     d.mkdir(parents=True, exist_ok=True)
     (d / '글.txt').write_text('\n'.join([
         item['name'], f"쿠팡: {item['link']}", '', '[훅 문구]', *item.get('hook', []), '', '[캡션]', item.get('caption', ''), '',
-        f'[꼭 넣기] {CP_NOTICE}', '[권장] 인스타 올릴 때 "AI 정보" 표시 켜기 (AI로 만든 사진)']), encoding='utf8')
+        f'[꼭 넣기] {CP_NOTICE}', '[권장] 인스타 올릴 때 "AI 정보" 표시 켜기 (AI로 만든 사진)', '',
+        *(['[블로그 후기 요약 — 글 쓸 때 참고]', *('· 장점: ' + x for x in item['blog'].get('points', [])),
+           *('· 꿀팁: ' + x for x in item['blog'].get('tips', [])), *('· 아쉬운 점: ' + x for x in item['blog'].get('cons', [])),
+           '출처:', *item.get('blogUrls', [])] if item.get('blog') else [])]), encoding='utf8')
     (d / '프롬프트.txt').write_text('\n\n```\n\n'.join(c['prompt'] for c in item.get('cuts', [])), encoding='utf8')
 
 
@@ -1644,7 +1691,12 @@ def cp_one(job, it):
         job['step'] = f"콘티 짜는 중 ({it['no']}/{n}) · {it['name']}"
         it['state'] = '콘티 짜는 중'
         good = [im for im in imgs if im is not None]
-        hook, caption, cuts = cp_plan(info, good)
+        job['step'] = f"블로그 후기 찾는 중 ({it['no']}/{n}) · {it['name']}"
+        blogs = cp_blogs(info)
+        it['blogUrls'] = [b['url'] for b in blogs]
+        job['step'] = f"콘티 짜는 중 ({it['no']}/{n}) · {it['name']}" + (f" (블로그 후기 {len(blogs)}개 참고)" if blogs else '')
+        hook, caption, cuts, blog = cp_plan(info, good, blogs)
+        it['blog'] = blog if any(blog.values()) else {}
         if not cuts:
             raise RuntimeError('실제 사진으로 만들 수 있는 장면이 없어요')
         first = next((k for k, c in enumerate(cuts, 1) if c['people'] == 'one'), 0)
