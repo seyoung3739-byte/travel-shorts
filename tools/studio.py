@@ -1279,6 +1279,356 @@ def open_path(p):
     return {'error': '열 수 없는 위치예요.'}
 
 
+# ---------------- 쿠팡 링크 → 숏폼 (훅 문구 + 6컷 콘티 + AI 사진) ----------------
+# 사용자 요청(2026-12-13): 릴스 대신 쿠팡 트래블 숙소 링크로. 숙소가 보이는 컷은 쿠팡 실제 사진을 첨부해 그대로(창작 금지),
+# 쿠팡에 없는 주변 명소는 웹 검색으로 실제 모습 확인 후.
+CP_DIR = WORK / '쿠팡숏폼'
+CP = {}   # 지금(또는 마지막) 쿠팡 작업
+CP_UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+         'Accept-Language': 'ko-KR,ko;q=0.9'}
+CP_PERSON = '20대 후반 한국 여성으로 보이는 실존하지 않는 가상의 인물 한 명. 어깨 길이 검은 머리.'
+CP_REAL = ('[실제 모습 유지] 첨부한 실제 숙소 사진을 기준으로 만들 것. 건물 외관·객실 구조·노천탕·수영장·부대시설의 모양, 창문 위치, 재질, 색, '
+           '배치를 첨부 사진과 똑같이 유지하고 새로 지어내지 말 것. 호텔 외관을 다른 건물로 바꾸거나 창작하는 것 금지. '
+           '바꿔도 되는 것은 계절(겨울), 날씨, 시간대, 빛, 카메라 각도(살짝)뿐.')
+CP_COMMON = ('간판·안내판 글자는 그대로 두고, 차량 번호판·전화번호·사람 이름 같은 개인정보만 보이지 않게 할 것. '
+             '보정은 약하게: 숙소 예약 사이트의 실제 사진처럼 밝고 깨끗한 자연광 톤, 과한 대비·글로우·HDR 없이. 세로 9:16 비율.')
+CP_NOTICE = '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
+
+
+def one_line(s, n=None):
+    s = re.sub(r'\s*\n+\s*', ' / ', str(s or '')).strip()
+    return s[:n] if n else s
+
+
+def coupang_product(url):
+    """쿠팡 트래블 숙소 상품 페이지 → 이름·주소·소개·시설·후기·사진 주소."""
+    url = (url or '').strip()
+    if not re.match(r'https?://([\w-]+\.)*coupang\.com/', url):
+        raise ValueError('쿠팡 링크가 아니에요')
+    with urllib.request.urlopen(urllib.request.Request(url, headers=CP_UA), timeout=30) as r:
+        final, html = r.geturl(), r.read().decode('utf8', 'ignore')
+    m = re.search(r'<script id="travel-detail-product-data" type="application/json">(.*?)</script>', html, re.S)
+    if not m:
+        raise ValueError('쿠팡 여행 숙소 상품 페이지가 아니에요 (trip.coupang.com/tp/products/... 링크를 넣어주세요)')
+    p = json.loads(m.group(1)).get('product') or {}
+    pid = p.get('productId') or (re.search(r'/products/(\d+)', final) or [None, ''])[1]
+    imgs, seen = [], set()
+    groups = sorted(p.get('imageGroups') or [], key=lambda g: g.get('type') == 'all')   # '전체'는 맨 뒤 (분류 이름을 살리려고)
+    for g in groups:
+        for i in g.get('images') or []:
+            s = i.get('originImagePath') or ''
+            if '/remote/' in s:   # 잘린 썸네일 대신 원본 크기
+                s = 'https://image.coupangcdn.com/' + s.split('/remote/', 1)[1].split('/', 1)[1]
+            elif s.startswith('//'):
+                s = 'https:' + s
+            if s and s not in seen:
+                seen.add(s)
+                imgs.append({'url': s, 'group': g.get('name') or ''})
+    loc = p.get('location') or {}
+    review = (p.get('bestReview') or {}).get('reviewContent') or {}
+    rv = p.get('productReview') or {}
+    return {
+        'id': str(pid), 'link': f'https://trip.coupang.com/tp/products/{pid}' if pid else final,
+        'name': p.get('productName') or '', 'type': p.get('productDetailType') or '',
+        'address': loc.get('address') or '', 'landmark': loc.get('landmarkDistance') or '',
+        'rating': f"{rv.get('ratingAverage')}점 ({rv.get('ratingCount')}개 후기)" if rv.get('ratingCount') else '',
+        'intro': one_line(' '.join(x.get('description') or '' for x in (p.get('introductions') or [])[:1]), 1500),
+        'facilities': sorted({f.get('description') for g in (p.get('facilities') or []) for f in (g.get('facilities') or []) if f.get('description')}),
+        'review': one_line(review.get('content'), 300), 'images': imgs[:20],
+    }
+
+
+def codex_generate(prompt, refs=(), search=False, timeout=420):
+    """참고 사진(refs: [(이름, 이미지)])을 붙여 새 사진 한 장 만들기. 진짜 이미지 생성 결과만 돌려줌."""
+    exe = codex_exe()
+    if not exe:
+        raise RuntimeError('Codex 앱을 찾지 못했어요.')
+    start = time.time()
+    with tempfile.TemporaryDirectory() as d:
+        args = []
+        for name, img in refs:
+            pth = os.path.join(d, name)
+            h, w = img.shape[:2]
+            f = min(1.0, 1280 / max(h, w))
+            cv2.imwrite(pth, cv2.resize(img, (int(w * f), int(h * f))) if f < 1 else img)
+            args.append(f'--image={pth}')
+        top = [exe] + (['--search'] if search else [])
+        try:
+            r = run_codex(top + ['exec', '--skip-git-repo-check', '--enable', 'image_generation', '-c', 'approval_policy="never"',
+                                 '-s', 'read-only', '-C', d, one_line(prompt), *args], stdin=subprocess.DEVNULL, env=codex_env(),
+                          capture_output=True, text=True, timeout=timeout, encoding='utf8', errors='ignore')
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(f'Codex 가 {timeout // 60}분 안에 끝내지 못했어요.') from None
+        log = (r.stdout or '') + (r.stderr or '')
+        gen = Path.home() / '.codex' / 'generated_images'
+        sid = re.search(r'session id:\s*([0-9a-f-]{36})', log)
+        if sid and (gen / sid.group(1)).exists():
+            gen = gen / sid.group(1)
+        cand = sorted((str(p) for p in gen.rglob('*.png') if p.stat().st_mtime >= start), key=os.path.getmtime, reverse=True) if gen.exists() else []
+        out = next((im for im in (cv2.imread(c) for c in cand) if im is not None), None)
+    if out is None:
+        low = log.lower()
+        if 'usage limit' in low or 'rate limit' in low:
+            raise RuntimeError('ChatGPT 구독 한도에 걸렸어요. 잠시 뒤에 다시 해주세요.')
+        print('Codex 출력:', log[-2000:])
+        raise RuntimeError('Codex 가 사진을 만들지 못했어요.')
+    h, w = out.shape[:2]   # 세로 9:16 으로 가운데 자르기
+    if w / h > 9 / 16 + 0.01:
+        nw = int(h * 9 / 16)
+        out = out[:, (w - nw) // 2:(w - nw) // 2 + nw]
+    return out
+
+
+def cp_plan(info, imgs):
+    """숙소 정보 + 실제 사진을 보고 훅 문구·캡션·6컷 콘티(JSON)를 짠다. 주변 명소는 웹 검색으로 실제 모습 확인."""
+    season = season_of(datetime.now().month)
+    tags = ', '.join(f'img{k:02d}={im["group"] or "사진"}' for k, im in enumerate(info['images'][:len(imgs)], 1))
+    prompt = (
+        f"첨부 사진 img01~img{len(imgs):02d} 은 쿠팡 트래블에 올라온 숙소 '{info['name']}'의 실제 사진이야 (쿠팡 분류: {tags}). "
+        f"숙소 정보 — 종류: {info['type']}, 주소: {info['address']}, 가까운 곳: {info['landmark']}, 평점: {info['rating']}, "
+        f"시설: {', '.join(info['facilities'])}, 소개: {info['intro']}, 대표 후기: {info['review']}. "
+        f"이 숙소를 소개하는 인스타 숏폼(세로 사진 6장 슬라이드)을 기획해줘. 계절은 {season}. "
+        '반드시 JSON 하나만 출력: {"hook":["줄1","줄2"],"caption":"...","cuts":[{"title":"...","scene":"...","people":"none","refs":[1],"kind":"place"}]}. '
+        'hook: 영상 위에 얹을 짧은 문구 4~6줄, 한 줄 20자 안팎, 반말 구어체, 첫 줄은 시선을 끄는 비교나 과장(예: 산토리니 비행기표 당장 취소해), '
+        'ㄷㄷ·ㅋㅋㅋ 같은 말투 조금, 가격·사실은 확실한 것만(모르면 쓰지 말 것). '
+        'caption: 인스타 본문 5~8줄 (숙소 이름, 위치, 이런 사람에게 추천, 특징 2~3개, 해시태그 6~8개), 줄바꿈은 \\n. '
+        'cuts: 정확히 6개, 이 순서: 1 외관(대표 컷, 사람 없음) 2 인물 감성컷(창가·테라스 등에서 풍경 보는 뒷모습, people=one) '
+        '3 명장면(노을·야경·노천탕 등 이 숙소에서 가장 멋진 순간, 2번과 같은 인물 people=one 또는 사람 없음) 4 객실(사람 없음) '
+        '5 저녁 또는 시설(수영장·노천탕·라운지 등 사진에 실제로 있는 것) 6 주변 명소(근처 실제 관광지·먹거리, people=group 또는 none, kind=nearby). '
+        'title 은 "외관: 해변 앞 호텔 (쨍한 낮)" 처럼 "종류: 짧은 설명". scene 은 한두 문장 한국어 장면 묘사(시간대·날씨·구도·보이는 것, 계절감). '
+        'kind=place 인 컷은 그 모습이 실제로 찍힌 사진 번호를 refs 에 1~3개 반드시 넣을 것 (창밖 풍경이 보이는 컷은 그 뷰가 찍힌 사진도). '
+        '사진에 없는 시설·뷰·구조는 절대 지어내지 말 것 (사진에 바다가 안 보이면 오션뷰 금지, 사진에 없는 수영장·노천탕 금지). '
+        '맞는 사진이 없는 장면은 사진이 있는 다른 장면으로 바꿀 것. '
+        'kind=nearby 컷은 웹 검색으로 그 명소의 실제 생김새를 확인하고 scene 에 실제 모양을 구체적으로 적을 것, refs 는 []. JSON 외에는 아무것도 쓰지 말 것.')
+    exe = codex_exe()
+    with tempfile.TemporaryDirectory() as d:
+        args = []
+        for k, img in enumerate(imgs, 1):
+            pth = os.path.join(d, f'img{k:02d}.jpg')
+            cv2.imwrite(pth, cv2.resize(img, (512, int(512 * img.shape[0] / img.shape[1]))))
+            args.append(f'--image={pth}')
+        outp = os.path.join(d, 'answer.txt')
+        r = run_codex([exe, '--search', 'exec', '--skip-git-repo-check', '-c', 'approval_policy="never"', '-s', 'read-only', '-C', d,
+                       '-o', outp, prompt, *args], stdin=subprocess.DEVNULL, env=codex_env(), capture_output=True,
+                      text=True, timeout=420, encoding='utf8', errors='ignore')
+        ans = Path(outp).read_text(encoding='utf8', errors='ignore') if os.path.exists(outp) else (r.stdout or '')
+    m = re.search(r'\{.*\}', ans, re.S)
+    if not m:
+        raise RuntimeError('콘티를 짜지 못했어요.')
+    plan = json.loads(m.group(0))
+    cuts = []
+    for c in (plan.get('cuts') or [])[:6]:
+        refs = [int(x) for x in (c.get('refs') or []) if str(x).isdigit() and 1 <= int(x) <= len(imgs)][:3]
+        kind = 'nearby' if c.get('kind') == 'nearby' else 'place'
+        if kind == 'place' and not refs:   # 실제 사진이 없는 숙소 컷은 만들지 않음 (창작 금지)
+            continue
+        cuts.append({'title': one_line(c.get('title'), 60), 'scene': one_line(c.get('scene'), 400),
+                     'people': c.get('people') if c.get('people') in ('one', 'group') else 'none', 'refs': refs, 'kind': kind})
+    hook = [one_line(x, 40) for x in (plan.get('hook') or []) if str(x).strip()][:6]
+    return hook, str(plan.get('caption') or '').replace('\\n', '\n').strip(), cuts
+
+
+def cp_prompt(no, cut, first_person):
+    """사용자 예시와 같은 모양의 사진 프롬프트 (규칙 문장은 코드가 항상 붙임)."""
+    parts = [cut['scene']]
+    if cut['people'] == 'one':
+        who = f'인물: {CP_PERSON}' if not first_person or first_person == no else f'인물: {first_person}번과 같은 가상의 인물 (어깨 길이 검은 머리의 같은 여성).'
+        parts.append(who + ' 뒷모습이나 옆뒤 모습만, 얼굴이 보이지 않게. 화면의 1/4 정도 크기로, 풍경이 주인공. '
+                           '실존 인물·연예인 닮은 모습 금지, 참고 사진 속 사람을 옮기지 말 것.')
+    elif cut['people'] == 'group':
+        parts.append('사람: 여행객 몇 명이 작게, 뒷모습·옆모습으로 무리 지어 있는 정도. 한 사람만 크게 강조하지 말고 얼굴 클로즈업 금지. 모두 실존하지 않는 가상의 인물.')
+    else:
+        parts.append('사람: 없음.')
+    if cut['kind'] == 'place':
+        parts.append(CP_REAL)
+    else:
+        parts.append('건물·시설·지형 모양은 웹 검색으로 확인한 실제 모습 그대로, 계절만 겨울로.')
+    parts.append(CP_COMMON)
+    return f"{no}. {cut['title']}\n\n" + ' '.join(parts)
+
+
+def cp_write(item):
+    d = Path(item['folder'])
+    d.mkdir(parents=True, exist_ok=True)
+    (d / '글.txt').write_text('\n'.join([
+        item['name'], f"쿠팡: {item['link']}", '', '[훅 문구]', *item.get('hook', []), '', '[캡션]', item.get('caption', ''), '',
+        f'[꼭 넣기] {CP_NOTICE}', '[권장] 인스타 올릴 때 "AI 정보" 표시 켜기 (AI로 만든 사진)']), encoding='utf8')
+    (d / '프롬프트.txt').write_text('\n\n```\n\n'.join(c['prompt'] for c in item.get('cuts', [])), encoding='utf8')
+
+
+def cp_save_list(job):
+    d = Path(job['dir'])
+    d.mkdir(parents=True, exist_ok=True)
+    (d / '목록.json').write_text(json.dumps(job['items'], ensure_ascii=False, indent=1), encoding='utf8')
+
+
+def cp_last():
+    runs = sorted(CP_DIR.glob('*/목록.json')) if CP_DIR.exists() else []
+    if not runs:
+        return None, []
+    try:
+        return runs[-1].parent, json.loads(runs[-1].read_text(encoding='utf8'))
+    except Exception:
+        return runs[-1].parent, []
+
+
+def cp_start(links=(), resume=False):
+    if CP.get('running'):
+        return {'error': '쿠팡 숏폼 작업이 이미 돌고 있어요.'}
+    if resume:
+        d, items = cp_last()
+        if not d or all(it.get('state') == '끝' for it in items):
+            return {'error': '이어서 할 게 없어요.'}
+        CP.clear()
+        CP.update({'running': True, 'stop': False, 'items': items, 'dir': str(d), 'zip': '', 'error': '', 'step': '이어서 하는 중'})
+    else:
+        links = [l.strip() for l in links if re.match(r'https?://([\w-]+\.)*coupang\.com/', l.strip())]
+        links = list(dict.fromkeys(links))[:30]
+        if not links:
+            return {'error': '쿠팡 숙소 링크를 넣어주세요 (trip.coupang.com/tp/products/...)'}
+        CP.clear()
+        CP.update({'running': True, 'stop': False, 'dir': str(CP_DIR / datetime.now().strftime('%Y-%m-%d_%H%M')), 'zip': '', 'error': '',
+                   'step': '시작', 'items': [{'no': k, 'url': u, 'name': '', 'link': u, 'state': '기다리는 중', 'cuts': [], 'src': []}
+                                            for k, u in enumerate(links, 1)]})
+    threading.Thread(target=cp_run, args=(CP,), daemon=True).start()
+    return {'ok': True}
+
+
+def cp_run(job):
+    try:
+        for it in job['items']:
+            if job['stop']:
+                break
+            if it.get('state') == '끝':
+                continue
+            try:
+                cp_one(job, it)
+            except Exception as e:
+                traceback.print_exc()
+                it['state'] = f'멈춤: {e}'
+            cp_save_list(job)
+        job['step'] = '압축파일 만드는 중'
+        import zipfile
+        d = Path(job['dir'])
+        if any(c.get('file') for it in job['items'] for c in it.get('cuts', [])):
+            zpath = downloads_dir() / f'숙소딸깍_쿠팡숏폼{len(job["items"])}개_{d.name}.zip'
+            with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_STORED) as z:
+                for f in sorted(d.rglob('*')):
+                    if f.is_file() and '원본사진' not in f.parts and f.name != '목록.json':
+                        z.write(f, f'{d.name}/{f.relative_to(d).as_posix()}')
+            job['zip'] = str(zpath)
+            if not os.environ.get('NO_BROWSER'):
+                subprocess.Popen(['explorer', '/select,', str(zpath)])
+        job['step'] = '중지했어요' if job['stop'] else '다 끝났어요'
+    except Exception as e:
+        traceback.print_exc()
+        job['error'] = str(e)
+        job['step'] = '멈췄어요'
+    finally:
+        job['running'] = False
+
+
+def cp_one(job, it):
+    n = len(job['items'])
+    # 1) 쿠팡 상품 정보 + 실제 사진
+    if not it.get('info'):
+        job['step'] = f"쿠팡 숙소 정보 가져오는 중 ({it['no']}/{n})"
+        it['state'] = '정보 가져오는 중'
+        info = coupang_product(it['url'])
+        it.update({'info': info, 'name': info['name'], 'link': info['link'],
+                   'folder': str(Path(job['dir']) / safe_name(f"{it['no']:02d}_{info['name']}"))})
+    info = it['info']
+    srcdir = Path(it['folder']) / '원본사진'
+    srcdir.mkdir(parents=True, exist_ok=True)
+    if len(it.get('src') or []) < len(info['images']):
+        it['src'] = []
+        for k, im in enumerate(info['images'], 1):
+            f = srcdir / f'{k:02d}.jpg'
+            try:
+                if not f.exists():
+                    img = cv2.imdecode(np.frombuffer(download_bytes(im['url']), np.uint8), cv2.IMREAD_COLOR)
+                    if img is None:
+                        continue
+                    h, w = img.shape[:2]
+                    s = min(1.0, 1600 / max(h, w))
+                    save_img(f, cv2.resize(img, (int(w * s), int(h * s))) if s < 1 else img)
+                it['src'].append(save_img_rel(f))
+            except Exception as e:
+                print('쿠팡 사진 받기 실패', im['url'], e)
+    imgs = [rt.imread(WORK / urllib.parse.unquote(f.replace('/files/', '', 1))) for f in it['src']]
+    if not any(im is not None for im in imgs):
+        raise RuntimeError('쿠팡 사진을 받지 못했어요')
+    # 2) 훅 문구 + 캡션 + 6컷 콘티 (주변 명소는 웹 검색)
+    if not it.get('cuts'):
+        job['step'] = f"콘티 짜는 중 ({it['no']}/{n}) · {it['name']}"
+        it['state'] = '콘티 짜는 중'
+        good = [im for im in imgs if im is not None]
+        hook, caption, cuts = cp_plan(info, good)
+        if not cuts:
+            raise RuntimeError('실제 사진으로 만들 수 있는 장면이 없어요')
+        first = next((k for k, c in enumerate(cuts, 1) if c['people'] == 'one'), 0)
+        for k, c in enumerate(cuts, 1):
+            c['no'] = k
+            c['prompt'] = cp_prompt(k, c, first)
+            c['refFiles'] = [it['src'][r - 1] for r in c['refs'] if r - 1 < len(it['src'])]
+        it.update({'hook': hook, 'caption': caption, 'cuts': cuts})
+        cp_write(it)
+        cp_save_list(job)
+    # 3) 컷마다 사진 만들기 (한 장씩, 이미 만든 컷은 건너뜀 → 이어서 하기 가능)
+    person_img = None
+    for c in it['cuts']:
+        if c.get('file') and c['people'] == 'one':
+            person_img = rt.imread(WORK / urllib.parse.unquote(c['file'].replace('/files/', '', 1)))
+    for c in it['cuts']:
+        if job['stop']:
+            break
+        if c.get('file'):
+            continue
+        job['step'] = f"사진 만드는 중 ({it['no']}/{n}) · {it['name']} · {c['no']}/{len(it['cuts'])} {c['title']}"
+        it['state'] = f"사진 만드는 중 {c['no']}/{len(it['cuts'])}"
+        refs = [(f'real_photo{k}.jpg', rt.imread(WORK / urllib.parse.unquote(f.replace('/files/', '', 1)))) for k, f in enumerate(c.get('refFiles') or [], 1)]
+        refs = [(nm, im) for nm, im in refs if im is not None]
+        guide = ''
+        if refs:
+            guide += (f'첨부한 real_photo*.jpg 는 이 숙소({info["name"]})의 실제 사진이야. 장소의 모양은 이 사진과 똑같아야 해. ')
+        if c['people'] == 'one' and person_img is not None:
+            refs.append(('same_person.jpg', person_img))
+            guide += 'same_person.jpg 는 앞 컷에서 만든 사진이야: 같은 인물(머리 모양·옷차림)로 이어지게 하되, 장소는 real_photo 기준. '
+        prompt = ('Use your image generation tool to create ONE new realistic vertical photo (9:16 portrait) for a travel short. '
+                  + guide + '아래 지시대로 만들어: ' + c['prompt'].split('\n\n', 1)[-1]
+                  + ' Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
+        try:
+            out = codex_generate(prompt, refs, search=c['kind'] == 'nearby')
+            f = Path(it['folder']) / safe_name(f"{c['no']:02d}_{c['title'].split(':')[0]}")
+            f = f.with_suffix('.jpg')
+            save_img(f, out)
+            c['file'] = save_img_rel(f)
+            c.pop('error', None)
+            if c['people'] == 'one' and person_img is None:
+                person_img = out
+        except Exception as e:
+            c['error'] = str(e)
+            print('쿠팡 컷 실패', it['name'], c['title'], e)
+        cp_save_list(job)
+    bad = sum(1 for c in it['cuts'] if not c.get('file'))
+    it['state'] = '끝' if not bad else ('중지' if job['stop'] else f'끝 ({bad}컷 못 만듦)')
+    cp_write(it)
+
+
+def cp_status(stop=False):
+    if stop and CP.get('running'):
+        CP['stop'] = True
+    if not CP:
+        d, items = cp_last()
+        if not d or not items:
+            return {'ok': True, 'none': True}
+        for it in items:
+            if it.get('state') != '끝' and not str(it.get('state', '')).startswith('끝'):
+                it['state'] = '중간에 멈춤'
+        return {'ok': True, 'running': False, 'items': items, 'dir': str(d), 'step': '지난번 결과', 'old': True}
+    return {'ok': True, **{k: v for k, v in CP.items()}}
+
+
 def enhance_light(img):
     """살짝 보정: 원본 느낌 그대로, 보정 필터를 은은하게 (밝기·대비·색감 조금, 아주 약한 선명도)."""
     lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
@@ -1647,6 +1997,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, auto_start(max(1, min(50, int(req.get('n') or 20))), req.get('level', 'light'), bool(req.get('resume'))))
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
+            if path == '/api/cp-start':
+                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume'))))
+            if path == '/api/cp-status':
+                return self.send(200, cp_status(bool(req.get('stop'))))
             if path == '/api/open-path':
                 return self.send(200, open_path(req.get('path', '')))
             if path == '/api/order':

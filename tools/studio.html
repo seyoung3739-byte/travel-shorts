@@ -147,6 +147,10 @@
   .arow textarea { width:100%; height:86px; font-size:12px; resize:vertical; box-sizing:border-box; }
   .arow .ar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:4px; }
   .arow a { font-size:12px; word-break:break-all; }
+  .cpcuts { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0; }
+  .cpcut { width:96px; font-size:11px; color:#555; }
+  .cpcut img, .cpcut .ph { width:96px; height:170px; object-fit:cover; border-radius:8px; background:#f2f2f2; display:block; }
+  .cpcut .ph { display:flex; align-items:center; justify-content:center; text-align:center; padding:4px; box-sizing:border-box; }
   .sheet { background:#fff; border-radius:14px; width:min(460px,92vw); max-height:80vh; overflow:auto; padding:20px; }
   .sheet h3 { margin:0 0 12px; font-size:15px; }
   .sheet.wide { width:min(780px,95vw); max-height:90vh; display:flex; flex-direction:column; padding:0; overflow:hidden; }
@@ -195,6 +199,7 @@
   <button class="hbtn" id="hLoad">불러오기</button>
   <button class="hbtn" id="hFind">🔎 숙소 인스타 찾기</button>
   <button class="hbtn" id="hAuto">🤖 자동으로 모아 가공</button>
+  <button class="hbtn" id="hCp">🛒 쿠팡 링크로 숏폼</button>
   <span class="saved" id="saved"></span>
   <button class="hbtn" id="hFolder">결과 폴더</button>
   <button class="png" id="hPng">PNG로 저장</button>
@@ -382,6 +387,20 @@
       <span class="sp" style="flex:1"></span><button class="sbtn" id="btnAutoFolder" style="display:none">📁 폴더 열기</button><button class="sbtn" id="btnAutoZip" style="display:none">🗜 압축파일 보기</button></div>
     <div class="fstat" id="aStat" style="margin-top:8px"></div>
     <div id="aList"></div>
+  </div>
+</div></div>
+<div class="modal" id="mCp"><div class="sheet wide">
+  <div class="fhd"><h3>🛒 쿠팡 링크로 숏폼 만들기</h3><span class="sp"></span><button class="sbtn" data-close>닫기</button></div>
+  <div class="fbody">
+    <div class="hint">쿠팡 트래블 숙소 링크를 넣으면 → <b>훅 문구 + 캡션 + 6컷 사진 프롬프트</b>를 짜고 → 사진 6장을 AI로 만들어요.<br>
+      숙소가 보이는 컷은 <b>쿠팡 실제 사진을 첨부해 그대로</b> 만들고(외관 창작 금지), 주변 명소는 웹 검색으로 실제 모습을 확인해요.<br>
+      한 장씩이라 숙소 1개에 <b>10~15분</b> 걸려요. 링크는 한 줄에 하나씩, 여러 개 넣어도 돼요.</div>
+    <textarea class="field" id="cpLinks" style="width:100%;height:70px;margin-top:8px;box-sizing:border-box" placeholder="https://trip.coupang.com/tp/products/10000002654051"></textarea>
+    <div class="row" style="margin-top:8px;align-items:center;gap:8px">
+      <button class="png ready" id="btnCp">시작</button><button class="sbtn or" id="btnCpResume" style="display:none">▶ 이어서 하기</button><button class="sbtn" id="btnCpStop" style="display:none">멈추기</button>
+      <span class="sp" style="flex:1"></span><button class="sbtn" id="btnCpFolder" style="display:none">📁 폴더 열기</button><button class="sbtn" id="btnCpZip" style="display:none">🗜 압축파일 보기</button></div>
+    <div class="fstat" id="cpStat" style="margin-top:8px"></div>
+    <div id="cpList"></div>
   </div>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -661,6 +680,61 @@ $('#aList').onclick = e => {
   if (b.dataset.cap != null) copyText(p.caption);
   else if (b.dataset.cp != null) copyText(p.coupang);
   else if (b.dataset.fd != null) api('/api/open-path', { path: p.folder }, 30000);
+};
+// ---------- 쿠팡 링크 → 숏폼 (훅 문구 + 6컷 콘티 + AI 사진) ----------
+let cpTimer = null, cpData = null;
+const CP_NOTICE = '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
+function renderCp(d) {
+  cpData = d;
+  const run = d.running, items = d.items || [];
+  $('#btnCp').style.display = run ? 'none' : '';
+  $('#btnCpStop').style.display = run ? '' : 'none';
+  $('#btnCpResume').style.display = !run && items.some(it => it.state !== '끝') ? '' : 'none';
+  $('#btnCpFolder').style.display = d.dir ? '' : 'none';
+  $('#btnCpZip').style.display = d.zip ? '' : 'none';
+  const ok = items.filter(it => String(it.state || '').startsWith('끝')).length;
+  $('#cpStat').innerHTML = d.none ? '아직 한 번도 안 돌렸어요.' :
+    (run ? `⏳ ${esc(d.step)} — 끝난 숙소 ${ok}/${items.length}` :
+     (d.error ? `⚠️ ${esc(d.error)}` : `✅ ${esc(d.step)} — 숙소 ${items.length}개 (끝 ${ok}개)`) + (d.zip ? ' · 다운로드 폴더에 압축파일 저장됨' : ''));
+  $('#cpList').innerHTML = items.map((it, k) => `<div class="arow" style="display:block">
+    <div class="an">${it.no}. ${esc(it.name || it.url)} <span class="hint">· ${esc(it.state || '')}</span></div>
+    <div class="cpcuts">${(it.cuts || []).map(c => `<div class="cpcut" title="${esc(c.prompt)}">${c.file ? `<a href="${esc(c.file)}" target="_blank"><img src="${esc(c.file)}"></a>` : `<div class="ph">${c.error ? '⚠️ ' + esc(c.error) : '만들 차례 기다리는 중'}</div>`}${c.no}. ${esc(c.title)}${c.kind === 'nearby' ? ' <b title="쿠팡에 사진이 없어 웹 검색으로 확인한 모습으로 만들었어요. 실제와 다른지 한 번 봐주세요.">🔎</b>' : ''}</div>`).join('')}</div>
+    ${it.hook ? `<div class="ab"><div class="am">훅 문구</div><textarea class="field" readonly style="height:${18 * Math.max(3, it.hook.length) + 12}px">${esc(it.hook.join('\n'))}</textarea>
+      <div class="am">캡션</div><textarea class="field" readonly>${esc((it.caption || '') + '\n\n' + CP_NOTICE)}</textarea></div>` : ''}
+    <div class="ar">${it.hook ? `<button class="sbtn" data-hk="${k}">훅 문구 복사</button><button class="sbtn" data-cap="${k}">캡션 복사</button><button class="sbtn" data-pr="${k}">프롬프트 복사</button>` : ''}
+      <button class="sbtn" data-cp="${k}">쿠팡 링크 복사</button><a href="${esc(it.link || it.url)}" target="_blank">쿠팡에서 열기</a>
+      ${it.folder ? `<button class="sbtn" data-fd="${k}">📁 폴더</button>` : ''}</div></div>`).join('');
+}
+async function pollCp(stop) {
+  const d = await api('/api/cp-status', stop ? { stop: true } : {}, 30000).catch(() => null);
+  if (!d) return;
+  renderCp(d);
+  clearTimeout(cpTimer);
+  if (d.running && $('#mCp').classList.contains('show')) cpTimer = setTimeout(pollCp, 3000);
+}
+$('#hCp').onclick = () => { $('#mCp').classList.add('show'); pollCp(); };
+$('#btnCp').onclick = async () => {
+  const links = $('#cpLinks').value.split(/\s+/).filter(Boolean);
+  const d = await api('/api/cp-start', { links }, 30000).catch(e => ({ error: String(e) }));
+  if (d.error) return toast(d.error);
+  pollCp();
+};
+$('#btnCpResume').onclick = async () => {
+  const d = await api('/api/cp-start', { resume: true }, 30000);
+  if (d.error) return toast(d.error);
+  pollCp();
+};
+$('#btnCpStop').onclick = () => { if (confirm('지금 만들고 있는 사진까지만 하고 멈출까요?')) pollCp(true); };
+$('#btnCpFolder').onclick = () => cpData && api('/api/open-path', { path: cpData.dir }, 30000);
+$('#btnCpZip').onclick = () => cpData && api('/api/open-path', { path: cpData.zip }, 30000);
+$('#cpList').onclick = e => {
+  const b = e.target.closest('button'); if (!b || !cpData) return;
+  const it = cpData.items[+(b.dataset.hk ?? b.dataset.cap ?? b.dataset.pr ?? b.dataset.cp ?? b.dataset.fd)];
+  if (b.dataset.hk != null) copyText(it.hook.join('\n'));
+  else if (b.dataset.cap != null) copyText((it.caption || '') + '\n\n' + CP_NOTICE);
+  else if (b.dataset.pr != null) copyText((it.cuts || []).map(c => c.prompt).join('\n\n```\n\n'));
+  else if (b.dataset.cp != null) copyText(it.link || it.url);
+  else if (b.dataset.fd != null) api('/api/open-path', { path: it.folder }, 30000);
 };
 addEventListener('focus', () => { if (!enriching && $('#mFind').classList.contains('show')) openFind(); });
 $('#btnIg').onclick = () => {
