@@ -1116,9 +1116,6 @@ def auto_run(job, n):
                                  'type': post.get('type'), 'likes': post.get('likes'), 'comments': post.get('comments'),
                                  'caption': post.get('caption') or '', 'name': '', 'coupang': '',
                                  'src': r['files'], 'files': [], 'failed': 0, 'state': '가공 기다리는 중'})
-            done.add(post['code'])
-            AUTO_DONE.parent.mkdir(parents=True, exist_ok=True)
-            AUTO_DONE.write_text(json.dumps(sorted(done)), encoding='utf8')
             auto_write(job)
         if not job['posts']:
             raise RuntimeError('게시글을 하나도 가져오지 못했어요. 인스타 연결을 확인하고 다시 해 주세요.')
@@ -1153,6 +1150,9 @@ def auto_run(job, n):
                     p['files'].append(save_img_rel(folder / name))
             p['failed'] = len(p['src']) - len(res)
             p['state'] = '끝' if not p['failed'] else f"끝 ({p['failed']}장 가공 못함)"
+            done.add(p['code'])   # 가공까지 끝난 것만 '했던 것'으로 (도중에 꺼지면 다음에 다시)
+            AUTO_DONE.parent.mkdir(parents=True, exist_ok=True)
+            AUTO_DONE.write_text(json.dumps(sorted(done)), encoding='utf8')
             auto_write(job)
         # 4) 다운로드 폴더에 압축파일
         job['step'] = '압축파일 만드는 중'
