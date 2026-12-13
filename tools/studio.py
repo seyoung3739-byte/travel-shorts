@@ -1324,6 +1324,34 @@ def coupang_product(url):
             if s and s not in seen:
                 seen.add(s)
                 imgs.append({'url': s, 'group': g.get('name') or ''})
+    imgs = imgs[:14]
+    # 객실 사진은 페이지에 없고 따로 불러옴 (객실 타입별 공식 사진)
+    rooms = []
+    for days in (7, 14, 30):
+        try:
+            ci = datetime.now() + timedelta(days=days)
+            body = json.dumps({'checkIn': f'{ci:%Y-%m-%d}', 'checkOut': f'{ci + timedelta(days=1):%Y-%m-%d}',
+                               'numberOfAdults': 2, 'childrenAges': []}).encode()
+            req = urllib.request.Request(f'https://trip.coupang.com/api/lodging/hotels/{pid}/rooms', data=body, method='POST',
+                                         headers={**CP_UA, 'Content-Type': 'application/json', 'Referer': final})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                rooms = json.loads(r.read().decode('utf8', 'ignore')).get('rooms') or []
+        except Exception as e:
+            print('쿠팡 객실 사진 불러오기 실패', e)
+        if rooms:
+            break
+    per_room, room_imgs = {}, []
+    for rm in rooms:
+        rname = re.sub(r'\s*-\s*.*?(?=\()', ' ', rm.get('vendorItemName') or '객실').strip()
+        for i in rm.get('images') or []:
+            s = i.get('originImagePath') or ''
+            s = 'https:' + s if s.startswith('//') else s
+            key = re.sub(r'\s', '', rname)
+            if s and s not in seen and per_room.get(key, 0) < 3:
+                seen.add(s)
+                per_room[key] = per_room.get(key, 0) + 1
+                room_imgs.append({'url': s, 'group': f'객실: {rname}'})
+    imgs += room_imgs[:12]
     loc = p.get('location') or {}
     review = (p.get('bestReview') or {}).get('reviewContent') or {}
     rv = p.get('productReview') or {}
@@ -1334,7 +1362,7 @@ def coupang_product(url):
         'rating': f"{rv.get('ratingAverage')}점 ({rv.get('ratingCount')}개 후기)" if rv.get('ratingCount') else '',
         'intro': one_line(' '.join(x.get('description') or '' for x in (p.get('introductions') or [])[:1]), 1500),
         'facilities': sorted({f.get('description') for g in (p.get('facilities') or []) for f in (g.get('facilities') or []) if f.get('description')}),
-        'review': one_line(review.get('content'), 300), 'images': imgs[:20],
+        'review': one_line(review.get('content'), 300), 'images': imgs,
     }
 
 
@@ -1393,7 +1421,7 @@ def cp_plan(info, imgs):
         'ㄷㄷ·ㅋㅋㅋ 같은 말투 조금, 가격·사실은 확실한 것만(모르면 쓰지 말 것). '
         'caption: 인스타 본문 5~8줄 (숙소 이름, 위치, 이런 사람에게 추천, 특징 2~3개, 해시태그 6~8개), 줄바꿈은 \\n. '
         'cuts: 정확히 6개, 이 순서: 1 외관(대표 컷, 사람 없음) 2 인물 감성컷(창가·테라스 등에서 풍경 보는 뒷모습, people=one) '
-        '3 명장면(노을·야경·노천탕 등 이 숙소에서 가장 멋진 순간, 2번과 같은 인물 people=one 또는 사람 없음) 4 객실(사람 없음) '
+        '3 명장면(노을·야경·노천탕 등 이 숙소에서 가장 멋진 순간, 2번과 같은 인물 people=one 또는 사람 없음) 4 객실(사람 없음, 분류가 "객실:"인 사진을 refs 로, 객실 타입 이름을 title 에) '
         '5 저녁 또는 시설(수영장·노천탕·라운지 등 사진에 실제로 있는 것) 6 주변 명소(근처 실제 관광지·먹거리, people=group 또는 none, kind=nearby). '
         'title 은 "외관: 해변 앞 호텔 (쨍한 낮)" 처럼 "종류: 짧은 설명". scene 은 한두 문장 한국어 장면 묘사(시간대·날씨·구도·보이는 것, 계절감). '
         'kind=place 인 컷은 그 모습이 실제로 찍힌 사진 번호를 refs 에 1~3개 반드시 넣을 것 (창밖 풍경이 보이는 컷은 그 뷰가 찍힌 사진도). '
