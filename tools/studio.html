@@ -707,8 +707,8 @@ function renderCp(d) {
     <div class="cpcuts">${(it.cuts || []).map(c => `<div class="cpcut" title="${esc(c.prompt)}">${c.file ? `<a href="${esc(c.file)}" target="_blank"><img src="${esc(c.file)}"></a>` : `<div class="ph">${c.error ? '⚠️ ' + esc(c.error) : '만들 차례 기다리는 중'}</div>`}${c.no}. ${esc(c.title)}${c.kind === 'nearby' ? ' <b title="쿠팡에 사진이 없어 웹 검색으로 확인한 모습으로 만들었어요. 실제와 다른지 한 번 봐주세요.">🔎</b>' : ''}</div>`).join('')}</div>
     ${it.hook ? `<div class="ab"><div class="am">훅 문구</div><textarea class="field" readonly style="height:${18 * Math.max(3, it.hook.length) + 12}px">${esc(it.hook.join('\n'))}</textarea>
       <div class="am">캡션</div><textarea class="field" readonly>${esc((it.caption || '') + '\n\n' + CP_NOTICE)}</textarea></div>` : ''}
-    <div class="ar">${it.hook ? `<button class="sbtn" data-hk="${k}">훅 문구 복사</button><button class="sbtn" data-cap="${k}">캡션 복사</button><button class="sbtn" data-pr="${k}">프롬프트 복사</button>` : ''}
-      ${it.video ? `<a href="${esc(it.video.text)}" target="_blank">🎬 영상 (자막)</a><a href="${esc(it.video.plain)}" target="_blank">🎬 영상 (글자 없음)</a>` : (it.videoError ? `<span class="hint">영상 못 만듦: ${esc(it.videoError)}</span>` : '')}
+    <div class="ar">${it.hook ? `<button class="sbtn" data-hk="${k}">훅 문구 복사</button><button class="sbtn" data-cap="${k}">캡션 복사</button><button class="sbtn" data-pr="${k}">프롬프트 복사</button><button class="sbtn" data-mv="${k}">영상 프롬프트 복사</button>` : ''}
+      ${it.video ? `<a href="${esc(it.video.plain || it.video.text)}" target="_blank">🎬 영상</a>` : (it.videoError ? `<span class="hint">영상 못 만듦: ${esc(it.videoError)}</span>` : '')}
       <button class="sbtn" data-cp="${k}">쿠팡 링크 복사</button><a href="${esc(it.link || it.url)}" target="_blank">쿠팡에서 열기</a>
       ${it.folder ? `<button class="sbtn" data-fd="${k}">📁 폴더</button>` : ''}</div></div>`).join('');
 }
@@ -790,7 +790,8 @@ $('#btnCpFolder').onclick = () => cpData && api('/api/open-path', { path: cpData
 $('#btnCpZip').onclick = () => cpData && api('/api/open-path', { path: cpData.zip }, 30000);
 $('#cpList').onclick = e => {
   const b = e.target.closest('button'); if (!b || !cpData) return;
-  const it = cpData.items[+(b.dataset.hk ?? b.dataset.cap ?? b.dataset.pr ?? b.dataset.cp ?? b.dataset.fd)];
+  const it = cpData.items[+(b.dataset.hk ?? b.dataset.cap ?? b.dataset.pr ?? b.dataset.mv ?? b.dataset.cp ?? b.dataset.fd)];
+  if (b.dataset.mv != null) return copyText((it.cuts || []).map(c => `${c.no}. ${c.title}\n${c.motion || ''}`).join('\n\n'));
   if (b.dataset.hk != null) copyText(it.hook.join('\n'));
   else if (b.dataset.cap != null) copyText((it.caption || '') + '\n\n' + CP_NOTICE);
   else if (b.dataset.pr != null) copyText((it.cuts || []).map(c => c.prompt).join('\n\n```\n\n'));

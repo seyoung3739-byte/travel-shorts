@@ -1524,6 +1524,7 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=()):
         'cuts: 정확히 6개, 이 순서: 1 외관(대표 컷, 사람 없음, 압도적인 한 장: 드론으로 높은 곳에서 비스듬히 내려다본 항공샷, 블루아워(해 진 직후 푸른 하늘), 창마다 켜진 따뜻한 불빛과 조명, 숙소 주변의 실제 바다·해변·산·도시 풍경을 함께 넓게. 수영장·조명 같은 시설은 사진에 있는 것만) 2 인물 감성컷(창가·테라스 등에서 풍경 보는 뒷모습, people=one) '
         '3 명장면(노을·야경·노천탕 등 이 숙소에서 가장 멋진 순간, 1번 외관과 겹치지 않게 다른 장소·시간대로(예: 객실 창가·테라스에서 보는 노을), 2번과 같은 인물 people=one 또는 사람 없음) 4 객실(사람 없음, 분류가 "객실:"인 사진을 refs 로, 객실 타입 이름을 title 에) '
         '5 저녁 또는 시설(수영장·노천탕·라운지 등 사진에 실제로 있는 것) 6 주변 명소(근처 실제 관광지·먹거리, people=group 또는 none, kind=nearby). '
+        '각 cut 에 "motion" 도 넣을 것: 이 사진 한 장을 5초 AI 영상(이미지→영상, 드리미나 등)으로 만들 때 쓸 영어 프롬프트 한두 문장 — 카메라 움직임(slow drone push-in, gentle dolly forward, slow pan 등) + 사진 속에서 자연스럽게 움직일 것(파도, 물결, 커튼, 김, 불빛 반짝임, 구름) + photorealistic, no text. 건물·구조는 바뀌지 않게. '
         'title 은 "외관: 해변 앞 호텔 (쨍한 낮)" 처럼 "종류: 짧은 설명". scene 은 한두 문장 한국어 장면 묘사(시간대·날씨·구도·보이는 것, 계절감). 인스타 감성 연출을 꼭 넣을 것: 빛(골든아워, 창으로 드는 비스듬한 햇살, 저녁 조명), 낮은 눈높이·앞쪽 소품이나 침구는 살짝 흐리게, 계절 소품(니트 담요, 커피·와인잔, 책, 귤 등). 숙소 정면을 그대로 찍은 예약 사이트 같은 구도는 피할 것. 단 숙소 구조·시설은 사진 그대로. '
         'kind=place 인 컷은 그 모습이 실제로 찍힌 사진 번호를 refs 에 1~3개 반드시 넣을 것 (창밖 풍경이 보이는 컷은 그 뷰가 찍힌 사진도). '
         '사진에 없는 시설·뷰·구조는 절대 지어내지 말 것 (사진에 바다가 안 보이면 오션뷰 금지, 사진에 없는 수영장·노천탕 금지). '
@@ -1557,7 +1558,7 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=()):
         kind = 'nearby' if c.get('kind') == 'nearby' else 'place'
         if kind == 'place' and not refs:   # 실제 사진이 없는 숙소 컷은 만들지 않음 (창작 금지)
             continue
-        cuts.append({'title': one_line(c.get('title'), 60), 'scene': one_line(c.get('scene'), 400),
+        cuts.append({'title': one_line(c.get('title'), 60), 'scene': one_line(c.get('scene'), 400), 'motion': one_line(c.get('motion'), 400),
                      'people': c.get('people') if c.get('people') in ('one', 'group') else 'none', 'refs': refs, 'kind': kind})
     hook = [one_line(x, 40) for x in (plan.get('hook') or []) if str(x).strip()][:6]
     blog = plan.get('blog') if isinstance(plan.get('blog'), dict) else {}
@@ -1594,6 +1595,10 @@ def cp_write(item):
            *('· 꿀팁: ' + x for x in item['blog'].get('tips', [])), *('· 아쉬운 점: ' + x for x in item['blog'].get('cons', [])),
            '출처:', *item.get('blogUrls', [])] if item.get('blog') else [])]), encoding='utf8')
     (d / '프롬프트.txt').write_text('\n\n```\n\n'.join(c['prompt'] for c in item.get('cuts', [])), encoding='utf8')
+    if any(c.get('motion') for c in item.get('cuts', [])):   # 드리미나 같은 '사진 1장 → 영상' 용
+        (d / '영상프롬프트.txt').write_text('\n\n'.join(
+            f"{c['no']:02d} ({c['title']}) — 사진: {Path(c['file']).name if c.get('file') else '(아직 없음)'}\n{c.get('motion') or ''}"
+            for c in item.get('cuts', [])), encoding='utf8')
 
 
 def cp_save_list(job):
@@ -1826,13 +1831,11 @@ def cp_video(it, sec=2.6, fps=30):
     if not shots:
         raise RuntimeError('영상에 넣을 사진이 없어요')
     hook = list(it.get('hook') or [])
-    if len(hook) < len(shots):   # 마지막 컷: 링크 누르게
-        hook += [''] * (len(shots) - 1 - len(hook)) + ['어딘지 궁금하면 프로필 링크 확인!']
     per = int(sec * fps)
     fade = int(0.35 * fps)
     folder = Path(it['folder'])
     out = {}
-    for name, with_text in (('숏폼.mp4', True), ('숏폼_글자없음.mp4', False)):
+    for name, with_text in (('숏폼.mp4', False),):   # 사용자 요청(2026-12-13): 영상에 자막 넣지 않기
         dst = folder / name
         cmd = [ff, '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(fps), '-i', '-',
                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(dst)]
@@ -1872,7 +1875,7 @@ def cp_video(it, sec=2.6, fps=30):
         err = pr.stderr.read().decode('utf8', 'ignore')
         if pr.wait() != 0:
             raise RuntimeError('영상 만들기 실패: ' + err[-300:])
-        out['text' if with_text else 'plain'] = save_img_rel(dst)
+        out['plain'] = save_img_rel(dst)
     return out
 
 
