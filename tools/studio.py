@@ -10,6 +10,8 @@
 키는 %LOCALAPPDATA%\\travel-shorts\\keys.env 에만 저장한다 (GitHub/OneDrive 에 올라가지 않음).
 """
 import base64
+import contextlib
+import msvcrt
 import subprocess
 import io
 import json
@@ -497,16 +499,46 @@ def codex_env():
     return env
 
 
+@contextlib.contextmanager
+def codex_turn():
+    """ChatGPT(Codex) 사진 만들기는 컴퓨터 전체에서 한 번에 하나만.
+    숙소딸깍·야식이 레시피가 같은 파일로 차례를 정해요 (동시에 하면 멈추거나 10분 넘게 걸림)."""
+    path = os.path.join(os.environ.get('LOCALAPPDATA') or tempfile.gettempdir(), 'codex-image-turn.lock')
+    f = open(path, 'a+b')
+    waited = False
+    try:
+        while True:
+            try:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                break
+            except OSError:
+                if not waited:
+                    print('⏳ 다른 작업이 ChatGPT 로 사진을 만드는 중 → 끝나면 이어서 해요', flush=True)
+                    waited = True
+                time.sleep(2)
+        yield
+    finally:
+        try:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+        f.close()
+
+
 def run_codex(cmd, timeout=300, **kw):
     """Codex 실행. 시간이 넘으면 Codex 까지 통째로 끈다 (안 그러면 뒤에서 계속 돌아 다음 작업이 느려짐)."""
     kw.pop('capture_output', None)
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
-    try:
-        out, err = p.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True)
-        p.communicate()
-        raise
+    turn = codex_turn() if 'image_generation' in cmd else contextlib.nullcontext()   # 사진 만들기만 줄 서기
+    with turn:
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
+        try:
+            out, err = p.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True)
+            p.communicate()
+            raise
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
