@@ -1477,11 +1477,30 @@ def cp_blogs(info, want=5):
         squash = text.replace(' ', '')
         if len(text) < 300 or not any(k.replace(' ', '') in squash for k in keys):   # 다른 숙소 글은 빼기
             continue
-        out.append({'url': f'https://blog.naver.com/{bid}/{no}', 'text': text[:3000]})
+        photos = [re.sub(r'\?type=\w+', '?type=w400', x) for x in re.findall(r'data-lazy-src="(https://[^"]+pstatic\.net[^"]+)"', page)]
+        out.append({'url': f'https://blog.naver.com/{bid}/{no}', 'text': text[:3000], 'photos': photos[1:4] or photos[:3]})
     return out
 
 
-def cp_plan(info, imgs, blogs=()):
+def cp_blog_photos(blogs, most=10):
+    """블로그 사진은 '실제로 있는지 확인'용으로 AI 에게 보여만 줌 — 파일로 저장하지 않고, 만들 때 참고 사진으로도 안 씀."""
+    out = []
+    for b in blogs:
+        for u in b.get('photos') or []:
+            if len(out) >= most:
+                return out
+            try:
+                req = urllib.request.Request(u, headers={**NAVER_UA, 'Referer': 'https://m.blog.naver.com/'})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    im = cv2.imdecode(np.frombuffer(r.read(), np.uint8), cv2.IMREAD_COLOR)
+                if im is not None and min(im.shape[:2]) >= 150:
+                    out.append(im)
+            except Exception:
+                pass
+    return out
+
+
+def cp_plan(info, imgs, blogs=(), blog_imgs=()):
     """숙소 정보 + 실제 사진을 보고 훅 문구·캡션·6컷 콘티(JSON)를 짠다. 주변 명소는 웹 검색으로 실제 모습 확인."""
     season = season_of(datetime.now().month)
     tags = ', '.join(f'img{k:02d}={im["group"] or "사진"}' for k, im in enumerate(info['images'][:len(imgs)], 1))
@@ -1491,7 +1510,10 @@ def cp_plan(info, imgs, blogs=()):
         f"시설: {', '.join(info['facilities'])}, 소개: {info['intro']}, 대표 후기: {info['review']}. "
         + (f"같은 폴더의 blogs.txt 에 이 숙소에 실제로 묵은 사람들의 네이버 블로그 후기 {len(blogs)}개가 있어. 꼭 읽고, 여러 후기에서 확인되는 실제 장점·꿀팁(뷰, 객실, 수영장, 조식, 주차, 걸어갈 수 있는 맛집·시장 등)을 hook·caption 에 녹일 것. "
            "후기 문장을 그대로 베끼지 말고 내 말로 바꿔 쓸 것. 협찬 글의 과장은 빼고 공통된 사실 위주로. "
-           '그리고 JSON 에 "blog":{"points":["장점 요약"],"tips":["꿀팁 요약"],"cons":["아쉬운 점 요약"]} 도 넣을 것 (각 2~5개, 짧게). ' if blogs else '')
+           + (f"첨부 사진 중 blog01~blog{len(blog_imgs):02d} 는 방문자 블로그 사진이야. 이 숙소에 실제로 어떤 뷰·시설이 있는지 확인하는 데만 쓸 것 "
+              "(예: 객실 창밖으로 바다가 정말 보이는지, 수영장 밤 조명, 조식). 블로그 사진으로 확인된 사실은 scene 에 반영해도 되지만, "
+              "블로그 사진의 구도·소품을 따라 하지 말고 refs 에는 절대 넣지 말 것 (refs 는 img 번호만). " if blog_imgs else '')
+           + '그리고 JSON 에 "blog":{"points":["장점 요약"],"tips":["꿀팁 요약"],"cons":["아쉬운 점 요약"]} 도 넣을 것 (각 2~5개, 짧게). ' if blogs else '')
         + 
         f"이 숙소를 소개하는 인스타 숏폼(세로 사진 6장 슬라이드)을 기획해줘. 계절은 {season}. "
         '반드시 JSON 하나만 출력: {"hook":["줄1","줄2"],"caption":"...","cuts":[{"title":"...","scene":"...","people":"none","refs":[1],"kind":"place"}]}. '
@@ -1515,6 +1537,10 @@ def cp_plan(info, imgs, blogs=()):
         for k, img in enumerate(imgs, 1):
             pth = os.path.join(d, f'img{k:02d}.jpg')
             cv2.imwrite(pth, cv2.resize(img, (512, int(512 * img.shape[0] / img.shape[1]))))
+            args.append(f'--image={pth}')
+        for k, img in enumerate(blog_imgs, 1):
+            pth = os.path.join(d, f'blog{k:02d}.jpg')
+            cv2.imwrite(pth, cv2.resize(img, (384, int(384 * img.shape[0] / img.shape[1]))))
             args.append(f'--image={pth}')
         outp = os.path.join(d, 'answer.txt')
         r = run_codex([exe, '--search', 'exec', '--skip-git-repo-check', '-c', 'approval_policy="never"', '-s', 'read-only', '-C', d,
@@ -1695,7 +1721,7 @@ def cp_one(job, it):
         blogs = cp_blogs(info)
         it['blogUrls'] = [b['url'] for b in blogs]
         job['step'] = f"콘티 짜는 중 ({it['no']}/{n}) · {it['name']}" + (f" (블로그 후기 {len(blogs)}개 참고)" if blogs else '')
-        hook, caption, cuts, blog = cp_plan(info, good, blogs)
+        hook, caption, cuts, blog = cp_plan(info, good, blogs, cp_blog_photos(blogs))
         it['blog'] = blog if any(blog.values()) else {}
         if not cuts:
             raise RuntimeError('실제 사진으로 만들 수 있는 장면이 없어요')
@@ -1744,12 +1770,110 @@ def cp_one(job, it):
             print('쿠팡 컷 실패', it['name'], c['title'], e)
         cp_save_list(job)
     bad = sum(1 for c in it['cuts'] if not c.get('file'))
+    if not bad and not job['stop']:
+        job['step'] = f"영상 만드는 중 ({it['no']}/{n}) · {it['name']}"
+        try:
+            it['video'] = cp_video(it)
+        except Exception as e:
+            traceback.print_exc()
+            it['videoError'] = str(e)
     it['state'] = '끝' if not bad else ('끝 (중지)' if job['stop'] else f'끝 ({bad}컷 못 만듦)')
     cp_write(it)
     if it['state'] == '끝' and it['info'].get('id'):
         done = cp_done_ids() | {it['info']['id']}
         CP_DONE.parent.mkdir(parents=True, exist_ok=True)
         CP_DONE.write_text(json.dumps(sorted(done)), encoding='utf8')
+
+
+def ffmpeg_exe():
+    f = shutil.which('ffmpeg')
+    if f:
+        return f
+    import glob
+    c = sorted(glob.glob(os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Microsoft', 'WinGet', 'Packages', '*FFmpeg*', '*', 'bin', 'ffmpeg.exe')))
+    return c[-1] if c else ''
+
+
+def cp_text_layer(lines, W, H):
+    """릴스 자막 느낌: 굵은 흰 글씨 + 검은 테두리, 화면 위쪽 1/3."""
+    from PIL import Image, ImageDraw, ImageFont
+    layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    if not lines:
+        return np.array(layer)
+    font_path = next((f for f in (r'C:\Windows\Fonts\Pretendard-ExtraBold.ttf', r'C:\Windows\Fonts\malgunbd.ttf') if os.path.exists(f)), None)
+    size = 84
+    font = ImageFont.truetype(font_path, size) if font_path else ImageFont.load_default()
+    dr = ImageDraw.Draw(layer)
+    while size > 40 and max(dr.textlength(l, font=font) for l in lines) > W * 0.88:
+        size -= 4
+        font = ImageFont.truetype(font_path, size)
+    y = int(H * 0.26) - len(lines) * size * 0.65
+    for l in lines:
+        w = dr.textlength(l, font=font)
+        dr.text(((W - w) / 2, y), l, font=font, fill=(255, 255, 255, 255), stroke_width=max(4, size // 12), stroke_fill=(0, 0, 0, 255))
+        y += size * 1.3
+    return np.array(layer)
+
+
+def cp_video(it, sec=2.6, fps=30):
+    """만든 사진 6장 → 세로 숏폼 영상 2개 (훅 문구 자막 있음/없음). 음악은 인스타에서 직접 넣기 (저작권·노출에 유리)."""
+    ff = ffmpeg_exe()
+    if not ff:
+        raise RuntimeError('ffmpeg 가 없어서 영상을 못 만들었어요')
+    W, H = 1080, 1920
+    shots = [rt.imread(WORK / urllib.parse.unquote(c['file'].replace('/files/', '', 1))) for c in it['cuts'] if c.get('file')]
+    shots = [cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA) for im in shots if im is not None]
+    if not shots:
+        raise RuntimeError('영상에 넣을 사진이 없어요')
+    hook = list(it.get('hook') or [])
+    if len(hook) < len(shots):   # 마지막 컷: 링크 누르게
+        hook += [''] * (len(shots) - 1 - len(hook)) + ['어딘지 궁금하면 프로필 링크 확인!']
+    per = int(sec * fps)
+    fade = int(0.35 * fps)
+    folder = Path(it['folder'])
+    out = {}
+    for name, with_text in (('숏폼.mp4', True), ('숏폼_글자없음.mp4', False)):
+        dst = folder / name
+        cmd = [ff, '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(fps), '-i', '-',
+               '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(dst)]
+        pr = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        layers = []
+        for k in range(len(shots)):   # 훅 한 줄씩 컷마다 (마지막 컷엔 남은 줄 전부)
+            lines = [l for l in (hook[k:k + 1] if k < len(shots) - 1 else hook[k:]) if l.strip()]
+            lay = cp_text_layer(lines if with_text else [], W, H)
+            ys, xs = np.nonzero(lay[..., 3])
+            if not len(ys):
+                layers.append(None)
+                continue
+            y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1   # 글자 있는 곳만 섞기 (빠르게)
+            box = lay[y0:y1, x0:x1]
+            layers.append(((y0, y1, x0, x1), box[..., :3][..., ::-1].astype(np.float32), box[..., 3:].astype(np.float32) / 255))
+
+        def frame(k, t, text=True):   # 천천히 확대 + 살짝 옆으로 (켄 번스)
+            z = 1.0 + 0.08 * t
+            dx = (0.03 if k % 2 else -0.03) * W * t
+            M = np.float32([[z, 0, (1 - z) * W / 2 + dx], [0, z, (1 - z) * H / 2]])
+            f = cv2.warpAffine(shots[k], M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+            if text and layers[k] is not None:
+                (y0, y1, x0, x1), rgb, a = layers[k]
+                f[y0:y1, x0:x1] = (f[y0:y1, x0:x1] * (1 - a) + rgb * a).astype(np.uint8)
+            return f
+
+        for k in range(len(shots)):
+            nxt = frame(k + 1, 0, False) if k + 1 < len(shots) else None
+            for i in range(per):
+                fading = nxt is not None and i >= per - fade
+                f = frame(k, i / per, not fading)   # 넘어가는 동안엔 글자 없이 (겹쳐 보이지 않게)
+                if fading:   # 다음 컷으로 부드럽게
+                    w = (i - (per - fade) + 1) / (fade + 1)
+                    f = cv2.addWeighted(f, 1 - w, nxt, w, 0)
+                pr.stdin.write(f.tobytes())
+        pr.stdin.close()
+        err = pr.stderr.read().decode('utf8', 'ignore')
+        if pr.wait() != 0:
+            raise RuntimeError('영상 만들기 실패: ' + err[-300:])
+        out['text' if with_text else 'plain'] = save_img_rel(dst)
+    return out
 
 
 def cp_status(stop=False):
