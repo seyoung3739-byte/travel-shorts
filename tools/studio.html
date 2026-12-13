@@ -730,18 +730,50 @@ function cpCollector() {
   var txt = document.createElement('div'); box.appendChild(txt); document.body.appendChild(box);
   var ids = [], seen = {}, n = 0, last = -1, still = 0;
   var skip = /투어|항공|패키지|입장권|티켓|렌터카|렌트카|크루즈|골프|박\s*\d+일|\d+박\s*\d+일/;
+  function add(id, name, type) {
+    id = String(id || ''); if (!/^\d+$/.test(id) || seen[id]) return;
+    seen[id] = 1; if (!skip.test(name || '') && (!type || type === 'ACCOMMODATION')) ids.push(id);
+  }
   function grab() {
     document.querySelectorAll('a[href*="/products/"]').forEach(function (a) {
       var m = (a.getAttribute('href') || '').match(/\/products\/(\d+)/);
-      var name = (a.innerText || '').split('\n')[0];
-      if (m && !seen[m[1]]) { seen[m[1]] = 1; if (!skip.test(name)) ids.push(m[1]); }
+      if (m) add(m[1], (a.innerText || '').split('\n')[0]);
     });
+    // 쿠팡 트래블 자체 검색(trip.coupang.com/tp/search)은 링크 없이 화면 속 데이터에 숙소 번호가 있음
+    document.querySelectorAll('li.search-item').forEach(function (li) {
+      var k = Object.keys(li).filter(function (x) { return /^__react(InternalInstance|Fiber)/.test(x); })[0];
+      for (var f = k && li[k], i = 0; f && i < 4; f = f.return, i++) {
+        var p = f.memoizedProps && f.memoizedProps.product;
+        if (p && p.productId) { add(p.productId, p.productName, p.productType); break; }
+      }
+    });
+  }
+  var pages = 1;
+  function firstId() {
+    var li = document.querySelector('li.search-item'); if (!li) return '';
+    var k = Object.keys(li).filter(function (x) { return /^__react(InternalInstance|Fiber)/.test(x); })[0];
+    for (var f = k && li[k], i = 0; f && i < 4; f = f.return, i++) { var p = f.memoizedProps && f.memoizedProps.product; if (p) return String(p.productId); }
+    return li.innerText.slice(0, 40);
+  }
+  function waitNew(before, t) {   // 다음 쪽 목록이 실제로 바뀔 때까지 기다림 (최대 15초)
+    if (firstId() !== before || t > 30) return setTimeout(tick, 600);
+    setTimeout(function () { waitNew(before, t + 1); }, 500);
+  }
+  function nextPage() {   // 쪽 번호가 있는 화면이면 다음 쪽을 눌러서 계속 모음 (최대 5쪽)
+    var pg = document.querySelector('li.search-item') && document.querySelector('[class*=pagination]'); if (!pg || pages >= 5 || ids.length >= 100) return false;
+    var cur = pg.querySelector('a.selected'); var want = String((cur ? +cur.innerText.trim() : pages) + 1);
+    var a = [].filter.call(pg.querySelectorAll('a'), function (x) { return x.innerText.trim() === want; })[0];
+    if (!a) return false;
+    a.click(); pages++; return true;
   }
   function tick() {
     grab(); n++;
     txt.textContent = '🛒 숙소 ' + ids.length + '개 모으는 중…';
     still = ids.length === last ? still + 1 : 0; last = ids.length;
-    if (n < 12 && still < 3) { scrollBy(0, 2500); return setTimeout(tick, 900); }
+    var paged = !!document.querySelector('li.search-item');   // 쪽 번호 화면은 한 쪽이 한 번에 다 보여서 내릴 필요 없음
+    if (n < 12 && still < (paged ? 1 : 3)) { if (!paged) scrollBy(0, 2500); return setTimeout(tick, paged ? 700 : 900); }
+    var before = firstId();
+    if (nextPage()) { n = 0; still = 0; last = -1; txt.textContent = '🛒 숙소 ' + ids.length + '개 · ' + pages + '쪽 보는 중…'; return waitNew(before, 0); }
     scrollTo(0, 0); done();
   }
   function done() {
