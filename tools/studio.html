@@ -394,9 +394,15 @@
   <div class="fbody">
     <div class="hint">쿠팡 트래블 숙소 링크를 넣으면 → <b>훅 문구 + 캡션 + 6컷 사진 프롬프트</b>를 짜고 → 사진 6장을 AI로 만들어요.<br>
       숙소가 보이는 컷은 <b>쿠팡 실제 사진을 첨부해 그대로</b> 만들고(외관 창작 금지), 주변 명소는 웹 검색으로 실제 모습을 확인해요.<br>
-      한 장씩이라 숙소 1개에 <b>10~15분</b> 걸려요. 링크는 한 줄에 하나씩, 여러 개 넣어도 돼요.</div>
+      한 장씩이라 숙소 1개에 <b>10~15분</b> 걸려요. 숙소 이름은 사진·글에서 숨겨요 (궁금해서 누르게).</div>
+    <div class="hint" style="margin-top:8px;line-height:1.9">
+      <b>숙소 한 번에 모으기</b><br>
+      ① 처음 한 번만: 이 버튼을 <b>크롬 즐겨찾기 막대</b>로 끌어다 놓기 → <a id="cpBmk" class="bmpill" title="즐겨찾기 막대로 끌어다 놓으세요">🛒 쿠팡 숙소 모으기</a><br>
+      ② <input class="field" id="cpKw" style="width:200px" placeholder="오션뷰 호텔"> <button class="sbtn" id="btnCpSearch">쿠팡에서 찾기</button> → 열린 쿠팡 화면에서 즐겨찾기의 <b>🛒 쿠팡 숙소 모으기</b> 누르기<br>
+      ③ 여기로 링크가 자동으로 채워져요 (투어·항공은 빼고, 전에 만든 숙소도 빼요)</div>
     <textarea class="field" id="cpLinks" style="width:100%;height:70px;margin-top:8px;box-sizing:border-box" placeholder="https://trip.coupang.com/tp/products/10000002654051"></textarea>
     <div class="row" style="margin-top:8px;align-items:center;gap:8px">
+      <span class="hint">앞에서</span><input class="field" id="cpN" type="number" min="1" max="50" value="5" style="width:64px"><span class="hint">개 만들기</span>
       <button class="png ready" id="btnCp">시작</button><button class="sbtn or" id="btnCpResume" style="display:none">▶ 이어서 하기</button><button class="sbtn" id="btnCpStop" style="display:none">멈추기</button>
       <span class="sp" style="flex:1"></span><button class="sbtn" id="btnCpFolder" style="display:none">📁 폴더 열기</button><button class="sbtn" id="btnCpZip" style="display:none">🗜 압축파일 보기</button></div>
     <div class="fstat" id="cpStat" style="margin-top:8px"></div>
@@ -689,7 +695,7 @@ function renderCp(d) {
   const run = d.running, items = d.items || [];
   $('#btnCp').style.display = run ? 'none' : '';
   $('#btnCpStop').style.display = run ? '' : 'none';
-  $('#btnCpResume').style.display = !run && items.some(it => it.state !== '끝') ? '' : 'none';
+  $('#btnCpResume').style.display = !run && items.some(it => !/^(끝|건너뜀)/.test(it.state || '') || /못 만듦|중지/.test(it.state || '')) ? '' : 'none';
   $('#btnCpFolder').style.display = d.dir ? '' : 'none';
   $('#btnCpZip').style.display = d.zip ? '' : 'none';
   const ok = items.filter(it => String(it.state || '').startsWith('끝')).length;
@@ -713,9 +719,63 @@ async function pollCp(stop) {
   if (d.running && $('#mCp').classList.contains('show')) cpTimer = setTimeout(pollCp, 3000);
 }
 $('#hCp').onclick = () => { $('#mCp').classList.add('show'); pollCp(); };
+// 쿠팡 검색·목록 화면에서 누르는 즐겨찾기: 화면을 내려가며 숙소 링크를 모아 숙소딸깍으로 보냄
+function cpCollector() {
+  if (!/(^|\.)coupang\.com$/.test(location.hostname)) { alert('쿠팡 여행 검색·목록 화면에서 눌러주세요.'); return; }
+  var STUDIO = '__STUDIO__';
+  var old = document.getElementById('sukso-box'); if (old) old.remove();
+  var box = document.createElement('div'); box.id = 'sukso-box';
+  box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#111;color:#fff;padding:14px 16px;border-radius:12px;font:14px/1.6 sans-serif;width:280px;box-shadow:0 8px 28px rgba(0,0,0,.45)';
+  var txt = document.createElement('div'); box.appendChild(txt); document.body.appendChild(box);
+  var ids = [], seen = {}, n = 0, last = -1, still = 0;
+  var skip = /투어|항공|패키지|입장권|티켓|렌터카|렌트카|크루즈|골프|박\s*\d+일|\d+박\s*\d+일/;
+  function grab() {
+    document.querySelectorAll('a[href*="/products/"]').forEach(function (a) {
+      var m = (a.getAttribute('href') || '').match(/\/products\/(\d+)/);
+      var name = (a.innerText || '').split('\n')[0];
+      if (m && !seen[m[1]]) { seen[m[1]] = 1; if (!skip.test(name)) ids.push(m[1]); }
+    });
+  }
+  function tick() {
+    grab(); n++;
+    txt.textContent = '🛒 숙소 ' + ids.length + '개 모으는 중…';
+    still = ids.length === last ? still + 1 : 0; last = ids.length;
+    if (n < 12 && still < 3) { scrollBy(0, 2500); return setTimeout(tick, 900); }
+    scrollTo(0, 0); done();
+  }
+  function done() {
+    txt.textContent = ids.length ? '✅ 숙소 ' + ids.length + '개를 모았어요!' : '😢 숙소를 못 찾았어요. 쿠팡 여행 검색 결과 화면에서 눌러주세요.';
+    if (ids.length) {
+      var a = document.createElement('a'); a.href = STUDIO + '#cp=' + ids.slice(0, 100).join(','); a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = '▶ 숙소딸깍으로 보내기';
+      a.style.cssText = 'display:block;margin-top:10px;padding:9px;border-radius:8px;background:#ff6a2b;color:#fff;text-align:center;font-weight:700;text-decoration:none';
+      box.appendChild(a);
+    }
+    var x = document.createElement('div'); x.textContent = '닫기';
+    x.style.cssText = 'margin-top:8px;text-align:center;opacity:.6;cursor:pointer;font-size:12px';
+    x.onclick = function () { box.remove(); }; box.appendChild(x);
+  }
+  tick();
+}
+$('#cpBmk').href = 'javascript:' + encodeURIComponent('(' + cpCollector.toString().replace('__STUDIO__', location.origin + '/') + ')()');
+$('#cpKw').value = localStorage.getItem('cpKw') || '';
+$('#btnCpSearch').onclick = () => {
+  const kw = $('#cpKw').value.trim() || '오션뷰 호텔';
+  localStorage.setItem('cpKw', kw);
+  window.open('https://www.coupang.com/np/search?channel=travel&q=' + encodeURIComponent(kw), '_blank');
+};
+function loadCpLinks() {
+  const m = location.hash.match(/cp=([\d,]+)/); if (!m) return false;
+  history.replaceState(null, '', location.pathname);
+  const ids = m[1].split(',').filter(Boolean);
+  $('#cpLinks').value = ids.map(id => 'https://trip.coupang.com/tp/products/' + id).join('\n');
+  $('#mCp').classList.add('show'); pollCp();
+  toast(`쿠팡 숙소 ${ids.length}개를 받았어요. [시작]을 누르면 앞에서부터 만들어요`);
+  return true;
+}
 $('#btnCp').onclick = async () => {
   const links = $('#cpLinks').value.split(/\s+/).filter(Boolean);
-  const d = await api('/api/cp-start', { links }, 30000).catch(e => ({ error: String(e) }));
+  const d = await api('/api/cp-start', { links, n: +$('#cpN').value || 5 }, 30000).catch(e => ({ error: String(e) }));
   if (d.error) return toast(d.error);
   pollCp();
 };
@@ -1402,7 +1462,7 @@ loadState(); updateOpen(); head(); renderDesign(); renderEditor();
     saveCol(); localStorage.removeItem('suksoCollected');
   }
   COL.forEach(c => delete c.taken);
-  loadCollected();
+  if (!loadCpLinks()) loadCollected();
   if (COL.some(c => c.loading)) enrich();   // 확인 못 한 것 이어서
 })();
 addEventListener("hashchange", loadCollected);

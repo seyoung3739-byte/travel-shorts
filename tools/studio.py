@@ -1303,6 +1303,29 @@ def one_line(s, n=None):
     return s[:n] if n else s
 
 
+class SkipItem(Exception):
+    pass
+
+
+CP_DONE = CP_DIR / '했던것.json'
+
+
+def cp_done_ids():
+    try:
+        return set(json.loads(CP_DONE.read_text(encoding='utf8')))
+    except Exception:
+        return set()
+
+
+def cp_id(url):
+    m = re.search(r'/products/(\d+)', url or '')
+    return m.group(1) if m else ''
+
+
+def cp_settled(it):   # 끝났거나 건너뛴 것
+    return str(it.get('state', '')).startswith(('끝', '건너뜀'))
+
+
 def coupang_product(url):
     """쿠팡 트래블 숙소 상품 페이지 → 이름·주소·소개·시설·후기·사진 주소."""
     url = (url or '').strip()
@@ -1314,6 +1337,8 @@ def coupang_product(url):
     if not m:
         raise ValueError('쿠팡 여행 숙소 상품 페이지가 아니에요 (trip.coupang.com/tp/products/... 링크를 넣어주세요)')
     p = json.loads(m.group(1)).get('product') or {}
+    if p.get('productType') and p['productType'] != 'ACCOMMODATION':
+        raise SkipItem('숙소 상품이 아니에요 (투어·항공 등)')
     pid = p.get('productId') or (re.search(r'/products/(\d+)', final) or [None, ''])[1]
     imgs, seen = [], set()
     groups = sorted(p.get('imageGroups') or [], key=lambda g: g.get('type') == 'all')   # '전체'는 맨 뒤 (분류 이름을 살리려고)
@@ -1504,23 +1529,28 @@ def cp_last():
         return runs[-1].parent, []
 
 
-def cp_start(links=(), resume=False):
+def cp_start(links=(), resume=False, n=0):
     if CP.get('running'):
         return {'error': '쿠팡 숏폼 작업이 이미 돌고 있어요.'}
     if resume:
         d, items = cp_last()
-        if not d or all(it.get('state') == '끝' for it in items):
+        if not d or all(cp_settled(it) and it.get('state') != '끝 (중지)' and '못 만듦' not in it.get('state', '') for it in items):
             return {'error': '이어서 할 게 없어요.'}
         CP.clear()
-        CP.update({'running': True, 'stop': False, 'items': items, 'dir': str(d), 'zip': '', 'error': '', 'step': '이어서 하는 중'})
+        CP.update({'running': True, 'stop': False, 'items': items, 'dir': str(d), 'zip': '', 'error': '', 'step': '이어서 하는 중', 'want': 0})
     else:
         links = [l.strip() for l in links if re.match(r'https?://([\w-]+\.)*coupang\.com/', l.strip())]
-        links = list(dict.fromkeys(links))[:30]
+        links = list(dict.fromkeys(links))[:100]
         if not links:
             return {'error': '쿠팡 숙소 링크를 넣어주세요 (trip.coupang.com/tp/products/...)'}
+        done = cp_done_ids()
+        fresh = [u for u in links if not cp_id(u) or cp_id(u) not in done]   # 전에 만든 숙소는 빼기
+        if not fresh:
+            return {'error': '전부 전에 만든 숙소예요.'}
+        links = fresh
         CP.clear()
         CP.update({'running': True, 'stop': False, 'dir': str(CP_DIR / datetime.now().strftime('%Y-%m-%d_%H%M')), 'zip': '', 'error': '',
-                   'step': '시작', 'items': [{'no': k, 'url': u, 'name': '', 'link': u, 'state': '기다리는 중', 'cuts': [], 'src': []}
+                   'step': '시작', 'want': n if n > 0 else len(links), 'items': [{'no': k, 'url': u, 'name': '', 'link': u, 'state': '기다리는 중', 'cuts': [], 'src': []}
                                             for k, u in enumerate(links, 1)]})
     threading.Thread(target=cp_run, args=(CP,), daemon=True).start()
     return {'ok': True}
@@ -1531,13 +1561,22 @@ def cp_run(job):
         for it in job['items']:
             if job['stop']:
                 break
-            if it.get('state') == '끝':
+            if job.get('want') and sum(1 for x in job['items'] if str(x.get('state', '')).startswith('끝')) >= job['want']:
+                break   # 원하는 개수만큼 만들었으면 끝
+            if cp_settled(it) and it.get('state') == '끝':
+                continue
+            if str(it.get('state', '')).startswith('건너뜀'):
                 continue
             try:
                 cp_one(job, it)
+            except SkipItem as e:
+                it['state'] = f'건너뜀: {e}'
             except Exception as e:
                 traceback.print_exc()
                 it['state'] = f'멈춤: {e}'
+            cp_save_list(job)
+        if not job['stop']:   # 차례가 안 온 링크는 목록에서 빼기
+            job['items'] = [x for x in job['items'] if x.get('state') != '기다리는 중']
             cp_save_list(job)
         job['step'] = '압축파일 만드는 중'
         import zipfile
@@ -1643,8 +1682,12 @@ def cp_one(job, it):
             print('쿠팡 컷 실패', it['name'], c['title'], e)
         cp_save_list(job)
     bad = sum(1 for c in it['cuts'] if not c.get('file'))
-    it['state'] = '끝' if not bad else ('중지' if job['stop'] else f'끝 ({bad}컷 못 만듦)')
+    it['state'] = '끝' if not bad else ('끝 (중지)' if job['stop'] else f'끝 ({bad}컷 못 만듦)')
     cp_write(it)
+    if it['state'] == '끝' and it['info'].get('id'):
+        done = cp_done_ids() | {it['info']['id']}
+        CP_DONE.parent.mkdir(parents=True, exist_ok=True)
+        CP_DONE.write_text(json.dumps(sorted(done)), encoding='utf8')
 
 
 def cp_status(stop=False):
@@ -1655,7 +1698,7 @@ def cp_status(stop=False):
         if not d or not items:
             return {'ok': True, 'none': True}
         for it in items:
-            if it.get('state') != '끝' and not str(it.get('state', '')).startswith('끝'):
+            if not cp_settled(it):
                 it['state'] = '중간에 멈춤'
         return {'ok': True, 'running': False, 'items': items, 'dir': str(d), 'step': '지난번 결과', 'old': True}
     return {'ok': True, **{k: v for k, v in CP.items()}}
@@ -2030,7 +2073,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/cp-start':
-                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume'))))
+                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0)))
             if path == '/api/cp-status':
                 return self.send(200, cp_status(bool(req.get('stop'))))
             if path == '/api/open-path':
