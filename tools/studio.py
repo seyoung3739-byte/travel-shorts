@@ -1327,11 +1327,13 @@ def cp_settled(it):   # 끝났거나 건너뛴 것
 
 
 def cp_clean_name(name):
-    """'★단독특가★ 속초 아이파크스위트호텔, 오션뷰 …' → '속초 아이파크스위트호텔'"""
-    n = re.sub(r'★[^★]*★|\[[^\]]*\]|【[^】]*】|\([^)]*(특가|할인|회원|예약)[^)]*\)', ' ', name or '')
-    n = re.split(r'[,★~]', n)[0]
-    n = re.sub(r'\s+', ' ', n).strip()
-    return n or (name or '').strip()
+    """'★단독특가★ 속초 아이파크스위트호텔, 오션뷰 …' → '속초 아이파크스위트호텔' (홍보 문구 빼고 숙소 이름만)"""
+    promo = re.compile(r'특가|할인|회원|단독|인기|도보|예약|보유|전객실|오션뷰|기간|한정|제공|무료|추천|^\W*$')
+    segs = [re.sub(r'\s+', ' ', re.split(r'[,~]', x)[0]).strip(' !') for x in re.split(r'[★【】\[\]]', name or '')]
+    segs = [' '.join(w for w in x.split() if not promo.search(w)) for x in segs]   # 홍보 낱말만 빼기
+    segs = [x for x in segs if len(x) >= 2]
+    lodging = [x for x in segs if re.search(r'호텔|리조트|펜션|스테이|풀빌라|모텔|하우스|빌라|콘도|글램핑|캠핑|한옥|게스트|레지던스|스위트|민박|숙소', x)]
+    return (lodging or segs or [(name or '').strip()])[0]
 
 
 def coupang_product(url):
