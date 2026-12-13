@@ -1113,9 +1113,29 @@ def auto_write(job):
     (d / '인스타주소.txt').write_text('\n'.join(f"{p['no']:02d}. {p['url']}  {p.get('author') or ''}" for p in job['posts']) + '\n', encoding='utf8')
 
 
-def auto_start(n=20, level='light'):
+def last_run():
+    """가장 최근 자동 작업 폴더와 게시글 목록."""
+    runs = sorted(AUTO_DIR.glob('*/목록.json')) if AUTO_DIR.exists() else []
+    if not runs:
+        return None, []
+    try:
+        return runs[-1].parent, json.loads(runs[-1].read_text(encoding='utf8'))
+    except Exception:
+        return runs[-1].parent, []
+
+
+def auto_start(n=20, level='light', resume=False):
     if AUTO.get('running'):
         return {'error': '자동 작업이 이미 돌고 있어요.'}
+    if resume:   # 지난번에 못 끝낸 게시글만 이어서
+        d, posts = last_run()
+        if not d or all(str(p.get('state', '')).startswith('끝') for p in posts):
+            return {'error': '이어서 할 게시글이 없어요.'}
+        AUTO.clear()
+        AUTO.update({'running': True, 'stop': False, 'want': len(posts), 'posts': posts, 'step': '이어서 하는 중', 'sub': None,
+                     'dir': str(d), 'zip': '', 'error': '', 'level': level if level in ('light', 'ai') else 'light'})
+        threading.Thread(target=auto_run, args=(AUTO, len(posts), True), daemon=True).start()
+        return {'ok': True}
     AUTO.clear()
     AUTO.update({'running': True, 'stop': False, 'want': n, 'posts': [], 'step': '모을 게시글 고르는 중', 'sub': None,
                  'dir': str(AUTO_DIR / datetime.now().strftime('%Y-%m-%d_%H%M')), 'zip': '', 'error': ''})
@@ -1124,11 +1144,12 @@ def auto_start(n=20, level='light'):
     return {'ok': True}
 
 
-def auto_run(job, n):
+def auto_run(job, n, resume=False):
     done = auto_done_codes()
+    finished = lambda p: str(p.get('state', '')).startswith('끝')
     try:
-        cands = auto_candidates()
-        if not cands:
+        cands = [] if resume else auto_candidates()
+        if not cands and not resume:
             raise RuntimeError('모은 목록에 새 게시글이 없어요. [🔎 숙소 인스타 찾기]로 먼저 모아주세요.')
         # 1) 게시글 가져오기 (사진·영상 장면 + 캡션 전체)
         for x in cands:
@@ -1155,6 +1176,8 @@ def auto_run(job, n):
         for p in job['posts']:
             if job['stop']:
                 break
+            if finished(p) or p.get('name'):
+                continue
             job['step'] = f"숙소 이름 찾는 중 ({p['no']}/{len(job['posts'])})"
             imgs = [im for im in (rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))) for f in p['src']) if im is not None]
             p['name'], p['sure'] = place_name(p['caption'], imgs)
@@ -1164,6 +1187,15 @@ def auto_run(job, n):
         for p in job['posts']:
             if job['stop']:
                 break
+            if finished(p):
+                continue
+            p['files'] = []
+            if not all((WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))).exists() for f in p['src']):
+                try:   # 받아둔 사진이 없어졌으면 다시 받기
+                    r = fetch(p['url'], (p.get('author') or '').lstrip('@'), True)
+                    p['src'] = r.get('files') or p['src']
+                except Exception as e:
+                    print('자동: 다시 받기 실패', p['url'], e)
             folder = Path(job['dir']) / safe_name(f"{p['no']:02d}_{p['name'] or (p['author'] or '').lstrip('@')}")
             folder.mkdir(parents=True, exist_ok=True)
             p['folder'] = str(folder)
@@ -1219,14 +1251,16 @@ def auto_status(stop=False):
         if AUTO.get('sub'):
             AUTO['sub']['stop'] = True
     if not AUTO:   # 숙소딸깍을 다시 켰으면 마지막 결과를 파일에서
-        runs = sorted(AUTO_DIR.glob('*/목록.json')) if AUTO_DIR.exists() else []
-        if not runs:
+        d, posts = last_run()
+        if not d or not posts:
             return {'ok': True, 'none': True}
-        try:
-            posts = json.loads(runs[-1].read_text(encoding='utf8'))
-        except Exception:
-            return {'ok': True, 'none': True}
-        return {'ok': True, 'running': False, 'posts': posts, 'dir': str(runs[-1].parent), 'step': '지난번 결과', 'old': True}
+        stopped = 0
+        for p in posts:   # 지난번에 도중에 꺼진 게시글
+            if not str(p.get('state', '')).startswith('끝'):
+                p['state'] = '중간에 멈춤 (가공 안 됨)'
+                stopped += 1
+        step = '지난번 결과' + (f' — {stopped}개는 중간에 멈췄어요. [▶ 이어서 하기]를 누르면 이어서 해요' if stopped else '')
+        return {'ok': True, 'running': False, 'posts': posts, 'dir': str(d), 'step': step, 'old': True}
     sub = AUTO.get('sub')
     out = {k: v for k, v in AUTO.items() if k != 'sub'}
     if sub:
@@ -1610,7 +1644,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/fix-status':
                 return self.send(200, batch_status(req.get('job', ''), bool(req.get('stop'))))
             if path == '/api/auto-start':
-                return self.send(200, auto_start(max(1, min(50, int(req.get('n') or 20))), req.get('level', 'light')))
+                return self.send(200, auto_start(max(1, min(50, int(req.get('n') or 20))), req.get('level', 'light'), bool(req.get('resume'))))
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/open-path':
