@@ -1289,9 +1289,10 @@ CP_UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/53
 CP_PERSON = '20대 후반 한국 여성으로 보이는 실존하지 않는 가상의 인물 한 명. 어깨 길이 검은 머리.'
 CP_REAL = ('[실제 모습 유지] 첨부한 실제 숙소 사진을 기준으로 만들 것. 건물 외관·객실 구조·노천탕·수영장·부대시설의 모양, 창문 위치, 재질, 색, '
            '배치를 첨부 사진과 똑같이 유지하고 새로 지어내지 말 것. 호텔 외관을 다른 건물로 바꾸거나 창작하는 것 금지. '
-           '바꿔도 되는 것은 계절(겨울), 날씨, 시간대, 빛, 카메라 각도(살짝)뿐.')
+           '바꿔도 되는 것은 계절(겨울), 날씨, 시간대, 빛, 카메라 각도·높이, 놓을 수 있는 작은 소품(담요·커피잔·책 등)뿐.')
 CP_COMMON = ('간판·안내판 글자는 그대로 두고, 차량 번호판·전화번호·사람 이름 같은 개인정보만 보이지 않게 할 것. '
-             '보정은 약하게: 숙소 예약 사이트의 실제 사진처럼 밝고 깨끗한 자연광 톤, 과한 대비·글로우·HDR 없이. 세로 9:16 비율.')
+             '사진 느낌: 인스타 여행 인플루언서가 미러리스로 찍은 감성 사진. 따뜻하고 부드러운 자연광(골든아워·늦은 오후 햇살·저녁 조명), '
+             '부드러운 그림자, 은은한 필름 톤, 아늑하고 머물고 싶은 분위기. 과한 HDR·과포화·인공적인 광택 없이 자연스럽게. 세로 9:16 비율.')
 CP_NOTICE = '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
 
 
@@ -1423,7 +1424,7 @@ def cp_plan(info, imgs):
         'cuts: 정확히 6개, 이 순서: 1 외관(대표 컷, 사람 없음) 2 인물 감성컷(창가·테라스 등에서 풍경 보는 뒷모습, people=one) '
         '3 명장면(노을·야경·노천탕 등 이 숙소에서 가장 멋진 순간, 2번과 같은 인물 people=one 또는 사람 없음) 4 객실(사람 없음, 분류가 "객실:"인 사진을 refs 로, 객실 타입 이름을 title 에) '
         '5 저녁 또는 시설(수영장·노천탕·라운지 등 사진에 실제로 있는 것) 6 주변 명소(근처 실제 관광지·먹거리, people=group 또는 none, kind=nearby). '
-        'title 은 "외관: 해변 앞 호텔 (쨍한 낮)" 처럼 "종류: 짧은 설명". scene 은 한두 문장 한국어 장면 묘사(시간대·날씨·구도·보이는 것, 계절감). '
+        'title 은 "외관: 해변 앞 호텔 (쨍한 낮)" 처럼 "종류: 짧은 설명". scene 은 한두 문장 한국어 장면 묘사(시간대·날씨·구도·보이는 것, 계절감). 인스타 감성 연출을 꼭 넣을 것: 빛(골든아워, 창으로 드는 비스듬한 햇살, 저녁 조명), 낮은 눈높이·앞쪽 소품이나 침구는 살짝 흐리게, 계절 소품(니트 담요, 커피·와인잔, 책, 귤 등). 숙소 정면을 그대로 찍은 예약 사이트 같은 구도는 피할 것. 단 숙소 구조·시설은 사진 그대로. '
         'kind=place 인 컷은 그 모습이 실제로 찍힌 사진 번호를 refs 에 1~3개 반드시 넣을 것 (창밖 풍경이 보이는 컷은 그 뷰가 찍힌 사진도). '
         '사진에 없는 시설·뷰·구조는 절대 지어내지 말 것 (사진에 바다가 안 보이면 오션뷰 금지, 사진에 없는 수영장·노천탕 금지). '
         '맞는 사진이 없는 장면은 사진이 있는 다른 장면으로 바꿀 것. '
@@ -1622,7 +1623,7 @@ def cp_one(job, it):
         if c['people'] == 'one' and person_img is not None:
             refs.append(('same_person.jpg', person_img))
             guide += 'same_person.jpg 는 앞 컷에서 만든 사진이야: 같은 인물(머리 모양·옷차림)로 이어지게 하되, 장소는 real_photo 기준. '
-        prompt = ('Use your image generation tool to create ONE new realistic vertical photo (9:16 portrait) for a travel short. '
+        prompt = ('Use your image generation tool to create ONE new realistic vertical photo (9:16 portrait) for an Instagram travel reel. '
                   + guide + '아래 지시대로 만들어: ' + c['prompt'].split('\n\n', 1)[-1]
                   + ' Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
         try:
