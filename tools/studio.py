@@ -1326,6 +1326,14 @@ def cp_settled(it):   # 끝났거나 건너뛴 것
     return str(it.get('state', '')).startswith(('끝', '건너뜀'))
 
 
+def cp_clean_name(name):
+    """'★단독특가★ 속초 아이파크스위트호텔, 오션뷰 …' → '속초 아이파크스위트호텔'"""
+    n = re.sub(r'★[^★]*★|\[[^\]]*\]|【[^】]*】|\([^)]*(특가|할인|회원|예약)[^)]*\)', ' ', name or '')
+    n = re.split(r'[,★~]', n)[0]
+    n = re.sub(r'\s+', ' ', n).strip()
+    return n or (name or '').strip()
+
+
 def coupang_product(url):
     """쿠팡 트래블 숙소 상품 페이지 → 이름·주소·소개·시설·후기·사진 주소."""
     url = (url or '').strip()
@@ -1385,7 +1393,7 @@ def coupang_product(url):
     rv = p.get('productReview') or {}
     return {
         'id': str(pid), 'link': f'https://trip.coupang.com/tp/products/{pid}' if pid else final,
-        'name': p.get('productName') or '', 'type': p.get('productDetailType') or '',
+        'name': cp_clean_name(p.get('productName')), 'type': p.get('productDetailType') or '',
         'address': loc.get('address') or '', 'landmark': loc.get('landmarkDistance') or '',
         'rating': f"{rv.get('ratingAverage')}점 ({rv.get('ratingCount')}개 후기)" if rv.get('ratingCount') else '',
         'intro': one_line(' '.join(x.get('description') or '' for x in (p.get('introductions') or [])[:1]), 1500),
@@ -1455,7 +1463,7 @@ def cp_plan(info, imgs):
         'title 은 "외관: 해변 앞 호텔 (쨍한 낮)" 처럼 "종류: 짧은 설명". scene 은 한두 문장 한국어 장면 묘사(시간대·날씨·구도·보이는 것, 계절감). 인스타 감성 연출을 꼭 넣을 것: 빛(골든아워, 창으로 드는 비스듬한 햇살, 저녁 조명), 낮은 눈높이·앞쪽 소품이나 침구는 살짝 흐리게, 계절 소품(니트 담요, 커피·와인잔, 책, 귤 등). 숙소 정면을 그대로 찍은 예약 사이트 같은 구도는 피할 것. 단 숙소 구조·시설은 사진 그대로. '
         'kind=place 인 컷은 그 모습이 실제로 찍힌 사진 번호를 refs 에 1~3개 반드시 넣을 것 (창밖 풍경이 보이는 컷은 그 뷰가 찍힌 사진도). '
         '사진에 없는 시설·뷰·구조는 절대 지어내지 말 것 (사진에 바다가 안 보이면 오션뷰 금지, 사진에 없는 수영장·노천탕 금지). '
-        '맞는 사진이 없는 장면은 사진이 있는 다른 장면으로 바꿀 것. '
+        '맞는 사진이 없는 장면은 사진이 있는 다른 장면으로 바꿀 것. 6컷은 서로 다른 장소·구도여야 하고, 같은 사진 번호를 두 컷 이상의 refs 에 쓰지 말 것 (비슷한 객실 창가 컷이 두 번 나오면 안 됨). '
         'kind=nearby 컷은 웹 검색으로 그 명소의 실제 생김새를 확인하고 scene 에 실제 모양을 구체적으로 적을 것, refs 는 []. JSON 외에는 아무것도 쓰지 말 것.')
     exe = codex_exe()
     with tempfile.TemporaryDirectory() as d:
