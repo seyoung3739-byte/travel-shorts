@@ -374,7 +374,7 @@
     <div class="fstat" id="fStat"></div>
     <div id="fList"></div>
   </div>
-  <div class="ffoot"><span class="hint" id="fSel">체크한 것 0개</span><span class="sp" style="flex:1"></span><button class="sbtn" id="btnSelAll">전체 선택</button><button class="sbtn or" id="btnSelBulk">체크한 것 숙소 모음에</button><button class="sbtn or" id="btnSelAuto">🤖 체크한 것 자동 가공</button></div>
+  <div class="ffoot"><span class="hint" id="fSel">체크한 것 0개</span><span class="sp" style="flex:1"></span><button class="sbtn" id="btnSelAll">전체 선택</button><button class="sbtn or" id="btnSelBulk">체크한 것 숙소 모음에</button><button class="sbtn or" id="btnSelAuto" title="원본 화질 그대로 자막만 빼고 살짝 보정 (빠름)">🤖 체크한 것 자동 가공</button><button class="sbtn or" id="btnSelAi" title="사진을 AI 로 한 장씩 새로 그려요 (게시글 1개에 5~10분)">🎨 체크한 것 AI로 가공</button></div>
 </div></div>
 <div class="modal" id="mAuto"><div class="sheet wide">
   <div class="fhd"><h3>🤖 자동으로 모아 가공</h3><span class="sp"></span><button class="sbtn" data-close>닫기</button></div>
@@ -914,15 +914,18 @@ $('#fList').onclick = e => {
 };
 $('#btnSelAll').onclick = () => { const b = $$('#fList input[data-ck]'), on = b.some(x => !x.checked); b.forEach(x => x.checked = on); $('#fSel').textContent = `체크한 것 ${on ? b.length : 0}개`; };
 $('#btnSelBulk').onclick = () => { const c = $$('#fList input[data-ck]:checked').map(x => x.dataset.ck); if (!c.length) return toast('먼저 체크해 주세요'); toBulk(c); };
-$('#btnSelAuto').onclick = async () => {   // 체크한 게시글만 자동으로: 가져오기 → 숙소 이름·쿠팡 링크 → 자막 빼고 보정 → zip
+// 체크한 게시글만 자동으로: 가져오기 → 숙소 이름·쿠팡 링크 → 가공(일반: 자막 빼고 보정 / AI: 새로 그리기) → zip
+const autoPicked = async level => {
   const picks = $$('#fList input[data-ck]:checked').map(x => COL.find(i => i.code === x.dataset.ck)).filter(Boolean)
     .map(i => ({ url: i.url, author: i.author || '', code: i.code, caption: i.caption || '' }));
   if (!picks.length) return toast('먼저 체크해 주세요');
-  const d = await api('/api/auto-start', { picks, level: $('#aAi').checked ? 'ai' : 'light' }, 30000).catch(e => ({ error: String(e) }));
+  const d = await api('/api/auto-start', { picks, level }, 30000).catch(e => ({ error: String(e) }));
   if (d.error) return toast(d.error);
   $('#mFind').classList.toggle('show', false); $('#mAuto').classList.add('show'); pollAuto();
-  toast(`체크한 ${picks.length}개를 자동으로 가공할게요`);
+  toast(`체크한 ${picks.length}개를 ${level === 'ai' ? 'AI로' : '자동으로'} 가공할게요`);
 };
+$('#btnSelAuto').onclick = () => autoPicked('light');
+$('#btnSelAi').onclick = () => autoPicked('ai');
 $('#btnPaste').onclick = () => { addCodes($('#fPaste').value.split(/\s+/)); $('#fPaste').value = ''; };
 function markUsed(code) { const it = COL.find(i => i.code === code); if (it && !it.used) { it.used = true; saveCol(); } }
 
