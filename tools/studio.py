@@ -1815,13 +1815,7 @@ def cp_one(job, it):
             print('쿠팡 컷 실패', it['name'], c['title'], e)
         cp_save_list(job)
     bad = sum(1 for c in it['cuts'] if not c.get('file'))
-    if not bad and not job['stop']:
-        job['step'] = f"영상 만드는 중 ({it['no']}/{n}) · {it['name']}"
-        try:
-            it['video'] = cp_video(it)
-        except Exception as e:
-            traceback.print_exc()
-            it['videoError'] = str(e)
+    # 사진 6장 → 숏폼 영상 자동 만들기는 뺌 (2026-12-14 사용자: "숏폼 빼주삼 구림"). 영상은 영상프롬프트.txt 로 드리미나 등에서.
     it['state'] = '끝' if not bad else ('끝 (중지)' if job['stop'] else f'끝 ({bad}컷 못 만듦)')
     cp_write(it)
     if it['state'] == '끝' and it['info'].get('id'):
