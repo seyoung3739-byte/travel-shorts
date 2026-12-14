@@ -923,7 +923,7 @@ def batch_start(files, engine, level='light'):
     return {'ok': True, 'job': jid}
 
 
-def batch_run(job, files, engine, level):
+def batch_run(job, files, engine, level, people=True):
     def done(f, out=None, err=None):
         if err is not None:
             job['errors'].append({'file': f, 'error': str(err)})
@@ -949,10 +949,13 @@ def batch_run(job, files, engine, level):
         for f in files:
             img = rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1)))
             items.append((img, halo_mask(img, rt.text_mask(img)) if img is not None else None))
-        job['step'] = '사람 있는 사진 찾는 중'
-        flags = people_flags([img for img, _ in items if img is not None])
-        it = iter(flags)
-        flags = [next(it) if img is not None else False for img, _ in items]
+        if people:
+            job['step'] = '사람 있는 사진 찾는 중'
+            flags = people_flags([img for img, _ in items if img is not None])
+            it = iter(flags)
+            flags = [next(it) if img is not None else False for img, _ in items]
+        else:   # 자동 모음은 가져올 때 이미 사람 나온 장면을 뺐으니 다시 찾지 않음 (빠르게)
+            flags = [False] * len(items)
         rest = [k for k, (img, _) in enumerate(items) if img is not None and not flags[k]]
         if rest and not job['stop']:
             job['step'] = f'자막 {len(rest)}장 한꺼번에 빼는 중'
@@ -1209,7 +1212,7 @@ def auto_run(job, n, resume=False):
             p['state'] = '가공 중'
             job['step'] = f"사진 가공 중 ({p['no']}/{len(job['posts'])}) · {p['name'] or p['author']}"
             sub = job['sub'] = {'total': len(p['src']), 'items': [], 'errors': [], 'finished': False, 'stop': False, 'step': ''}
-            batch_run(sub, p['src'], 'codex', job.get('level', 'light'))   # ai: 화질·각도까지 AI 로 새로 (한 장씩, 오래 걸림)
+            batch_run(sub, p['src'], 'codex', job.get('level', 'light'), people=False)   # ai: 화질·각도까지 AI 로 새로 (한 장씩, 오래 걸림)
             res = {i['file']: i['result'] for i in sub['items']}
             for k, f in enumerate(p['src'], 1):
                 r = res.get(f)
@@ -2041,7 +2044,10 @@ def fetch(url, account, permitted):
     for vi, frames in enumerate(vids, 1):
         tg = [next(tags) for _ in frames]
         keep = [k for k in range(len(frames)) if not tg[k][1]]
-        add_frames(pick_scenes([frames[k] for k in keep], [tg[k] for k in keep], per), vi, per)
+        picked = pick_scenes([frames[k] for k in keep], [tg[k] for k in keep], per)
+        # 자막 없는 장면을 먼저 (자막 빼기가 필요 없어 빠르고 원본 화질 그대로, 2026-12-14 '오래 걸리고 퀄리티 떨어짐')
+        picked = sorted(picked, key=lambda fr: rt.text_mask(fr) is not None)
+        add_frames(picked, vi, per)
     note = ''
     if info['kind'] == 'reel' and not any('장면' in x for x in imgs):
         for attempt in range(3):   # 인스타 연결이 잠깐 끊겨도 다시 시도
