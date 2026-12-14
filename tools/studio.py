@@ -1163,6 +1163,11 @@ def auto_run(job, n, resume=False):
                 continue
             if not r.get('ok') or not r.get('files'):
                 continue
+            files = drop_same_scenes(r['files'])
+            if len(files) < 4:   # 사람·같은 장면을 빼고 4장도 안 남는 게시글은 건너뛰고 다음 것으로 (2026-12-14 사진 1~2장 문제)
+                print('자동: 사진이 모자라 건너뜀', x['url'], len(files))
+                continue
+            r['files'] = files
             post = r['post']
             no = len(job['posts']) + 1
             job['posts'].append({'no': no, 'code': post['code'], 'url': post['url'], 'author': post.get('author'),
@@ -2017,22 +2022,26 @@ def fetch(url, account, permitted):
 
     def get_frames(v):
         try:
-            return video_frames(v, per + 3)
+            return video_frames(v, min(14, per * 2 + 4))   # 후보를 넉넉히 (같은 장면·사람 장면을 빼도 모자라지 않게)
         except Exception as e:
             print('영상 캡처 실패:', e)
             return []
     with ThreadPoolExecutor(6) as ex:   # 사진·영상을 동시에 받기
         pics = list(ex.map(get_img, info['images']))
         vids = list(ex.map(get_frames, info['videos']))
+    pics = [im for im in pics if im is not None]
+    # 사람 찾기는 사진·영상 장면을 모아 한 번만. 사람 나온 사진·장면은 아예 안 씀 (2026-12-14 사용자: 인스타도 사람 넣지 말기)
+    tags = iter(scene_tags(pics + [f for fr in vids for f in fr], timeout=90) if (pics or any(vids)) else [])
     for i, img in enumerate(pics, 1):
-        if img is not None:
-            imgs.append(save_img(folder / f'{i:02d}.jpg', img))
-            looks.append(look(img))
-            thumbs.append(scene_sig(img))
-    if any(vids):   # 사람 찾기는 모든 영상 장면을 모아 한 번만
-        tags = iter(scene_tags([f for fr in vids for f in fr], timeout=60))   # ChatGPT 가 느리면 건너뜀
-        for vi, frames in enumerate(vids, 1):
-            add_frames(pick_scenes(frames, [next(tags) for _ in frames], per), vi, per)
+        if next(tags)[1]:
+            continue
+        imgs.append(save_img(folder / f'{i:02d}.jpg', img))
+        looks.append(look(img))
+        thumbs.append(scene_sig(img))
+    for vi, frames in enumerate(vids, 1):
+        tg = [next(tags) for _ in frames]
+        keep = [k for k in range(len(frames)) if not tg[k][1]]
+        add_frames(pick_scenes([frames[k] for k in keep], [tg[k] for k in keep], per), vi, per)
     note = ''
     if info['kind'] == 'reel' and not any('장면' in x for x in imgs):
         for attempt in range(3):   # 인스타 연결이 잠깐 끊겨도 다시 시도
@@ -2044,6 +2053,8 @@ def fetch(url, account, permitted):
                 time.sleep(3)
         else:
             note = '영상 자동 촬영이 잠깐 실패했어요. [다시 촬영하기]를 눌러주세요.'
+    if not imgs and (pics or any(vids)):
+        raise RuntimeError('사람이 안 나온 장면이 없어서 쓸 사진이 없어요. 다른 게시글을 골라주세요.')
     if not imgs:
         raise RuntimeError('이미지를 받지 못했어요. 저작권 음원 릴스 등은 인스타가 파일을 주지 않아요. 캡처자동보정을 써주세요.')
     return {'ok': True, 'post': {**info, 'images': None, 'videos': None}, 'files': imgs, 'note': note}
@@ -2097,13 +2108,13 @@ def scene_tags(frames, timeout=60):
     if not frames or not codex_exe():
         return [('other', False)] * len(frames)
     try:
-        ans = codex_ask(f'There are {len(frames)} attached photos named img01.jpg, img02.jpg, ... in order, frames from a video about '
+        ans = codex_ask(f'There are {len(frames)} attached photos named img01.jpg, img02.jpg, ... in order, photos and video frames from an Instagram post about '
                         'an accommodation. For each photo give its kind: "room" (bedroom, living room, kitchen or other indoor '
                         'space of the stay), "bath" (bathroom, bathtub, indoor spa or sauna), "pool" (swimming pool, jacuzzi, '
                         'outdoor bath), "outside" (building exterior, terrace, yard, glamping tent), "view" (scenery, sea, sky, '
                         'aerial shot), "food" or "other"; and whether any person or part of a person is visible. '
                         'Answer ONLY a JSON array like [["room", false], ["view", true]], one per photo, in order. '
-                        'No other text. Do not run code.', frames[:30], timeout)
+                        'No other text. Do not run code.', frames[:40], timeout)
         m = re.findall(r'\[\s*\[.*\]\s*\]', ans, re.S)
         out = [(str(k).lower() if str(k).lower() in SCENE_KINDS else 'other', bool(p)) for k, p in json.loads(m[-1])] if m else []
     except Exception as e:
@@ -2142,10 +2153,12 @@ def pick_scenes(frames, tags, want):
 
 
 def no_people(frames, want):
-    """숙소컷 위주로 고르고, 사람이 나온 장면은 뒤로."""
+    """숙소컷 위주로 고르고, 사람이 나온 장면은 뺌."""
     if not frames:
         return frames
-    return pick_scenes(frames, scene_tags(frames, 60), want)
+    tags = scene_tags(frames, 60)
+    keep = [k for k in range(len(frames)) if not tags[k][1]]   # 사람 나온 장면은 아예 뺌
+    return pick_scenes([frames[k] for k in keep], [tags[k] for k in keep], want)
 
 
 def fix(file, engine, level='light', account=''):
