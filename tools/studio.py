@@ -1127,7 +1127,7 @@ def last_run():
         return runs[-1].parent, []
 
 
-def auto_start(n=20, level='light', resume=False):
+def auto_start(n=20, level='light', resume=False, picks=None):
     if AUTO.get('running'):
         return {'error': '자동 작업이 이미 돌고 있어요.'}
     if resume:   # 지난번에 못 끝낸 게시글만 이어서
@@ -1139,8 +1139,14 @@ def auto_start(n=20, level='light', resume=False):
                      'dir': str(d), 'zip': '', 'error': '', 'level': level if level in ('light', 'ai') else 'light'})
         threading.Thread(target=auto_run, args=(AUTO, len(posts), True), daemon=True).start()
         return {'ok': True}
+    asked = bool(picks)
+    picks = [x for x in (picks or []) if isinstance(x, dict) and SHORT.search(x.get('url') or '')][:50]
+    if asked and not picks:
+        return {'error': '체크한 게시글의 인스타 주소를 읽지 못했어요.'}
+    if picks:   # 인스타 찾기에서 체크한 게시글만 (2026-12-14 사용자 요청)
+        n = len(picks)
     AUTO.clear()
-    AUTO.update({'running': True, 'stop': False, 'want': n, 'posts': [], 'step': '모을 게시글 고르는 중', 'sub': None,
+    AUTO.update({'running': True, 'stop': False, 'want': n, 'posts': [], 'step': '모을 게시글 고르는 중', 'sub': None, 'picks': picks,
                  'dir': str(AUTO_DIR / datetime.now().strftime('%Y-%m-%d_%H%M')), 'zip': '', 'error': ''})
     AUTO['level'] = level if level in ('light', 'ai') else 'light'
     threading.Thread(target=auto_run, args=(AUTO, n), daemon=True).start()
@@ -1151,7 +1157,7 @@ def auto_run(job, n, resume=False):
     done = auto_done_codes()
     finished = lambda p: str(p.get('state', '')).startswith('끝')
     try:
-        cands = [] if resume else auto_candidates()
+        cands = [] if resume else (job.get('picks') or auto_candidates())
         if not cands and not resume:
             raise RuntimeError('모은 목록에 새 게시글이 없어요. [🔎 숙소 인스타 찾기]로 먼저 모아주세요.')
         # 1) 게시글 가져오기 (사진·영상 장면 + 캡션 전체)
@@ -1167,7 +1173,7 @@ def auto_run(job, n, resume=False):
             if not r.get('ok') or not r.get('files'):
                 continue
             files = drop_same_scenes(r['files'])
-            if len(files) < 4:   # 사람·같은 장면을 빼고 4장도 안 남는 게시글은 건너뛰고 다음 것으로 (2026-12-14 사진 1~2장 문제)
+            if len(files) < 4 and not job.get('picks'):   # (직접 고른 건 그대로 씀) 사람·같은 장면을 빼고 4장도 안 남는 게시글은 건너뛰고 다음 것으로 (2026-12-14 사진 1~2장 문제)
                 print('자동: 사진이 모자라 건너뜀', x['url'], len(files))
                 continue
             r['files'] = files
@@ -1227,7 +1233,10 @@ def auto_run(job, n, resume=False):
             AUTO_DONE.parent.mkdir(parents=True, exist_ok=True)
             AUTO_DONE.write_text(json.dumps(sorted(done)), encoding='utf8')
             auto_write(job)
-        # 4) 다운로드 폴더에 압축파일
+        # 4) 다운로드 폴더에 압축파일 (중지해서 끝난 게 하나도 없으면 만들지 않음)
+        if job['stop'] and not any(finished(p) for p in job['posts']):
+            job['step'] = '중지했어요'
+            return
         job['step'] = '압축파일 만드는 중'
         import zipfile
         d = Path(job['dir'])
@@ -2347,7 +2356,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/fix-status':
                 return self.send(200, batch_status(req.get('job', ''), bool(req.get('stop'))))
             if path == '/api/auto-start':
-                return self.send(200, auto_start(max(1, min(50, int(req.get('n') or 20))), req.get('level', 'light'), bool(req.get('resume'))))
+                return self.send(200, auto_start(max(1, min(50, int(req.get('n') or 20))), req.get('level', 'light'), bool(req.get('resume')), req.get('picks')))
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/cp-start':
