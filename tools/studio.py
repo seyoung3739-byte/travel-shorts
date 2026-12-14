@@ -1396,6 +1396,8 @@ def coupang_product(url):
             print('쿠팡 객실 사진 불러오기 실패', e)
         if rooms:
             break
+    prices = [int(((rm.get('representativePrice') or {}).get('discountedSalePrice')) or 0) for rm in rooms]
+    price = min([x for x in prices if x > 0] or [0])   # 평일 1박·2인 최저가 (스레드 글에 '1박 N만원대')
     per_room, room_imgs = {}, []
     for rm in rooms:
         rname = re.sub(r'\s*-\s*.*?(?=\()', ' ', rm.get('vendorItemName') or '객실').strip()
@@ -1418,7 +1420,7 @@ def coupang_product(url):
         'rating': f"{rv.get('ratingAverage')}점 ({rv.get('ratingCount')}개 후기)" if rv.get('ratingCount') else '',
         'intro': one_line(' '.join(x.get('description') or '' for x in (p.get('introductions') or [])[:1]), 1500),
         'facilities': sorted({f.get('description') for g in (p.get('facilities') or []) for f in (g.get('facilities') or []) if f.get('description')}),
-        'review': one_line(review.get('content'), 300), 'images': imgs,
+        'review': one_line(review.get('content'), 300), 'images': imgs, 'price': price,
     }
 
 
@@ -1534,8 +1536,13 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
               "블로그 사진의 구도·소품을 따라 하지 말고 refs 에는 절대 넣지 말 것 (refs 는 img 번호만). " if blog_imgs else '')
            + '그리고 JSON 에 "blog":{"points":["장점 요약"],"tips":["꿀팁 요약"],"cons":["아쉬운 점 요약"]} 도 넣을 것 (각 2~5개, 짧게). ' if blogs else '')
         + 
-        f"이 숙소를 소개하는 인스타 숏폼(세로 사진 6장 슬라이드)을 기획해줘. 계절은 {season}. "
-        '반드시 JSON 하나만 출력: {"hook":["줄1","줄2"],"caption":"...","cuts":[{"title":"...","scene":"...","people":"none","refs":[1],"kind":"place"}]}. '
+        f"이 숙소를 소개하는 인스타 숏폼(세로 사진 6장 슬라이드)과 스레드 글을 기획해줘. 계절은 {season}. "
+        + (f"가격: 평일 1박 2인 최저 {info['price']:,}원 (글에는 '1박 {info['price'] // 10000}만원대'처럼만). " if info.get('price') else '가격 정보 없음 (가격은 쓰지 말 것). ')
+        + '반드시 JSON 하나만 출력: {"hook":["줄1","줄2"],"caption":"...","threads":{"main":["줄1","줄2"],"pin":"...","points":["...","...","..."]},"cuts":[{"title":"...","scene":"...","people":"none","refs":[1],"kind":"place"}]}. '
+        'threads: 스레드에 올릴 글. main 은 본글 4~6줄 반말 구어체 — 첫 줄은 비싼 대안과 비교하거나 반전으로 시선 끌기(예: 돈 많이 드는 곳 가지 말고 여기 가;;), '
+        '그다음 줄들은 이 숙소만의 구체적인 사실을 숫자와 함께(가격, 거리, 크기, 시설 수), ㄷㄷ·;;·ㅋㅋㅋ 같은 말투 조금, 마지막 줄은 이 숙소를 한 줄로 정의. '
+        'pin 은 답글 첫 줄 📍 뒤에 붙일 숙소 한 줄 요약(이름 없이, 예: 전 객실 오션뷰 온천 리조트). points 는 답글의 ✔️ 항목 정확히 3개 — 각각 한 문장, 구체적인 시설·객실·위치 장점과 숫자. '
+        '숫자·사실은 쿠팡 정보·블로그 후기·사진으로 확인된 것만. 숙소 이름은 threads 에도 절대 쓰지 말 것. '
         '숙소 이름은 hook·caption·해시태그 어디에도 절대 쓰지 말 것 (어딘지 궁금해서 링크를 누르게). 위치는 서해 바다 앞, 강원도 숲속처럼 넓은 지역까지만. '
         'hook: 영상 위에 얹을 짧은 문구 4~6줄, 한 줄 20자 안팎, 반말 구어체, 첫 줄은 시선을 끄는 비교나 과장(예: 산토리니 비행기표 당장 취소해), '
         'ㄷㄷ·ㅋㅋㅋ 같은 말투 조금, 가격·사실은 확실한 것만(모르면 쓰지 말 것). '
@@ -1582,7 +1589,10 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
     hook = [one_line(x, 40) for x in (plan.get('hook') or []) if str(x).strip()][:6]
     blog = plan.get('blog') if isinstance(plan.get('blog'), dict) else {}
     blog = {k: [one_line(x, 120) for x in (blog.get(k) or []) if str(x).strip()][:5] for k in ('points', 'tips', 'cons')}
-    return hook, str(plan.get('caption') or '').replace('\\n', '\n').strip(), cuts, blog
+    th = plan.get('threads') if isinstance(plan.get('threads'), dict) else {}
+    threads = {'main': [one_line(x, 80) for x in (th.get('main') or []) if str(x).strip()][:7], 'pin': one_line(th.get('pin'), 80),
+               'points': [one_line(x, 160) for x in (th.get('points') or []) if str(x).strip()][:3]}
+    return hook, str(plan.get('caption') or '').replace('\\n', '\n').strip(), cuts, blog, threads
 
 
 def cp_prompt(no, cut, first_person, style='vivid'):
@@ -1604,11 +1614,22 @@ def cp_prompt(no, cut, first_person, style='vivid'):
     return f"{no}. {cut['title']}\n\n" + ' '.join(parts)
 
 
+def cp_threads(th):
+    """스레드 본글 + 답글 (2026-12-14 사용자가 보여준 @dontthinkboy 형식: 본글 훅 → 답글 📍 요약·링크 번호·✔️ 3개)."""
+    if not th or not th.get('main'):
+        return {}
+    reply = '\n'.join([f"📍 {th.get('pin') or ''}".strip(), '프로필 > 링크 [ 번 ] 에 정리해뒀어!', '-' * 40,
+                       *('✔️ ' + x for x in th.get('points') or []), '', CP_NOTICE])
+    return {'main': '\n'.join(th['main']), 'reply': reply}
+
+
 def cp_write(item):
     d = Path(item['folder'])
     d.mkdir(parents=True, exist_ok=True)
     (d / '글.txt').write_text('\n'.join([
         item['name'], f"쿠팡: {item['link']}", '', '[훅 문구]', *item.get('hook', []), '', '[캡션]', item.get('caption', ''), '',
+        *(['[스레드 본글]', it_th['main'], '', '[스레드 답글] (링크 번호는 쿠팡 인플루언서 페이지 번호로 바꾸기)', it_th['reply'], '']
+          if (it_th := item.get('threads') or {}).get('main') else []),
         f'[꼭 넣기] {CP_NOTICE}', '[권장] 인스타 올릴 때 "AI 정보" 표시 켜기 (AI로 만든 사진)', '',
         *(['[블로그 후기 요약 — 글 쓸 때 참고]', *('· 장점: ' + x for x in item['blog'].get('points', [])),
            *('· 꿀팁: ' + x for x in item['blog'].get('tips', [])), *('· 아쉬운 점: ' + x for x in item['blog'].get('cons', [])),
@@ -1745,7 +1766,7 @@ def cp_one(job, it):
         blogs = cp_blogs(info)
         it['blogUrls'] = [b['url'] for b in blogs]
         job['step'] = f"콘티 짜는 중 ({it['no']}/{n}) · {it['name']}" + (f" (블로그 후기 {len(blogs)}개 참고)" if blogs else '')
-        hook, caption, cuts, blog = cp_plan(info, good, blogs, cp_blog_photos(blogs), job.get('style', 'vivid'))
+        hook, caption, cuts, blog, threads = cp_plan(info, good, blogs, cp_blog_photos(blogs), job.get('style', 'vivid'))
         it['blog'] = blog if any(blog.values()) else {}
         if not cuts:
             raise RuntimeError('실제 사진으로 만들 수 있는 장면이 없어요')
@@ -1754,7 +1775,7 @@ def cp_one(job, it):
             c['no'] = k
             c['prompt'] = cp_prompt(k, c, first, job.get('style', 'vivid'))
             c['refFiles'] = [it['src'][r - 1] for r in c['refs'] if r - 1 < len(it['src'])]
-        it.update({'hook': hook, 'caption': caption, 'cuts': cuts})
+        it.update({'hook': hook, 'caption': caption, 'cuts': cuts, 'threads': cp_threads(threads)})
         cp_write(it)
         cp_save_list(job)
     # 3) 컷마다 사진 만들기 (한 장씩, 이미 만든 컷은 건너뜀 → 이어서 하기 가능)
