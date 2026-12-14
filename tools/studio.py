@@ -1547,9 +1547,9 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
         'hook: 영상 위에 얹을 짧은 문구 4~6줄, 한 줄 20자 안팎, 반말 구어체, 첫 줄은 시선을 끄는 비교나 과장(예: 산토리니 비행기표 당장 취소해), '
         'ㄷㄷ·ㅋㅋㅋ 같은 말투 조금, 가격·사실은 확실한 것만(모르면 쓰지 말 것). '
         'caption: 인스타 본문 5~8줄 (넓은 지역, 이런 사람에게 추천, 특징 2~3개, 마지막 줄 바로 위에 📍 숙소 정보·예약은 프로필 링크에서, 지역·여행 해시태그 6~8개), 줄바꿈은 \\n. '
-        f'cuts: 정확히 6개, 이 순서: {cut1} 2 인물 감성컷(창가·테라스 등에서 풍경 보는 뒷모습, people=one) '
-        '3 명장면(노을·야경·노천탕 등 이 숙소에서 가장 멋진 순간, 1번 외관과 겹치지 않게 다른 장소·시간대로(예: 객실 창가·테라스에서 보는 노을), 2번과 같은 인물 people=one 또는 사람 없음) 4 객실(사람 없음, 분류가 "객실:"인 사진 중 침대·거실·창밖 뷰가 보이는 실내 사진을 refs 로, 수영장만 나온 사진은 객실 컷에 쓰지 말 것, 객실 타입 이름을 title 에) '
-        '5 저녁 또는 시설(수영장·노천탕·라운지·바비큐 등 사진에 실제로 있고 보기 좋은 것. 주차장·입구·복도·계단·화장실·안내판처럼 밋밋한 곳은 절대 고르지 말 것) 6 주변 명소(근처 실제 관광지·먹거리, people=group 또는 none, kind=nearby). '
+        f'cuts: 정확히 6개, 이 순서: {cut1} 2 뷰 컷(객실 창가·테라스·풀 가장자리에서 보이는 풍경, 사람 없음) '
+        '3 명장면(노을·야경·노천탕 등 이 숙소에서 가장 멋진 순간, 1번 외관과 겹치지 않게 다른 장소·시간대로(예: 객실 창가·테라스에서 보는 노을), 사람 없음) 4 객실(사람 없음, 분류가 "객실:"인 사진 중 침대·거실·창밖 뷰가 보이는 실내 사진을 refs 로, 수영장만 나온 사진은 객실 컷에 쓰지 말 것, 객실 타입 이름을 title 에) '
+        '5 저녁 또는 시설(수영장·노천탕·라운지·바비큐 등 사진에 실제로 있고 보기 좋은 것. 주차장·입구·복도·계단·화장실·안내판처럼 밋밋한 곳은 절대 고르지 말 것) 6 주변 명소(근처 실제 관광지·먹거리, 사람 없음, kind=nearby). '
         '각 cut 에 "motion" 도 넣을 것: 이 사진 한 장을 5초 AI 영상(이미지→영상, 드리미나 등)으로 만들 때 쓸 영어 프롬프트 한두 문장 — 카메라 움직임(slow drone push-in, gentle dolly forward, slow pan 등) + 사진 속에서 자연스럽게 움직일 것(파도, 물결, 커튼, 김, 불빛 반짝임, 구름) + photorealistic, no text. 건물·구조는 바뀌지 않게. '
         'title 은 "외관: 해변 앞 호텔 (쨍한 낮)" 처럼 "종류: 짧은 설명". scene 은 한두 문장 한국어 장면 묘사(시간대·날씨·구도·보이는 것, 계절감). ' + staging +
         'kind=place 인 컷은 그 모습이 실제로 찍힌 사진 번호를 refs 에 1~3개 반드시 넣을 것 (창밖 풍경이 보이는 컷은 그 뷰가 찍힌 사진도). '
@@ -1585,7 +1585,8 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
         if kind == 'place' and not refs:   # 실제 사진이 없는 숙소 컷은 만들지 않음 (창작 금지)
             continue
         cuts.append({'title': one_line(c.get('title'), 60), 'scene': one_line(c.get('scene'), 400), 'motion': one_line(c.get('motion'), 400),
-                     'people': c.get('people') if c.get('people') in ('one', 'group') else 'none', 'refs': refs, 'kind': kind})
+                     'people': 'none',   # 사람은 넣지 않음 (2026-12-14 사용자: 인물 별로)
+                     'refs': refs, 'kind': kind})
     hook = [one_line(x, 40) for x in (plan.get('hook') or []) if str(x).strip()][:6]
     blog = plan.get('blog') if isinstance(plan.get('blog'), dict) else {}
     blog = {k: [one_line(x, 120) for x in (blog.get(k) or []) if str(x).strip()][:5] for k in ('points', 'tips', 'cons')}
@@ -1605,7 +1606,7 @@ def cp_prompt(no, cut, first_person, style='vivid'):
     elif cut['people'] == 'group':
         parts.append('사람: 여행객 몇 명이 작게, 뒷모습·옆모습으로 무리 지어 있는 정도. 한 사람만 크게 강조하지 말고 얼굴 클로즈업 금지. 모두 실존하지 않는 가상의 인물.')
     else:
-        parts.append('사람: 없음.')
+        parts.append('사람: 없음 (사람·인물·손이나 발도 한 명도 넣지 말 것, 풍경과 공간만).')
     if cut['kind'] == 'place':
         parts.append(CP_REAL)
     else:
