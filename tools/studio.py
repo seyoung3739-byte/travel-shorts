@@ -1293,9 +1293,26 @@ CP_REAL = ('[실제 모습 유지] 첨부한 실제 숙소 사진을 기준으�
            '바꿔도 되는 것은 계절(겨울), 날씨, 시간대, 빛, 카메라 각도·높이(드론 항공샷 가능), 놓을 수 있는 작은 소품(담요·커피잔·책 등)뿐. '
            '사진에 안 보이는 건물 옆면·지붕은 보이는 면과 같은 재질·창 패턴으로 이어지게 하고 새 시설을 더하지 말 것.')
 CP_COMMON = ('숙소 이름이 적힌 간판·로고·조형물 글자는 깨끗이 지워 어느 숙소인지 알 수 없게 할 것(글자 자리는 같은 벽·재질로 자연스럽게, 건물 모양은 그대로). '
-             '차량 번호판·전화번호·사람 이름 같은 개인정보도 보이지 않게. '
-             '사진 느낌: 인스타 여행 인플루언서가 미러리스로 찍은 감성 사진. 따뜻하고 부드러운 자연광(골든아워·늦은 오후 햇살·저녁 조명), '
-             '부드러운 그림자, 은은한 필름 톤, 아늑하고 머물고 싶은 분위기. 과한 HDR·과포화·인공적인 광택 없이 자연스럽게. 세로 9:16 비율.')
+             '차량 번호판·전화번호·사람 이름 같은 개인정보도 보이지 않게. ')
+# 사진 느낌 (2026-12-14 사용자가 보낸 예시: 손 조형물 전망대·정원 산책로·대관람차 야경·해안 절벽 리조트 항공샷 → 'vivid')
+CP_LOOK = {
+    'vivid': '사진 느낌: 맑은 날 여행 잡지·관광 홍보 사진처럼 쨍하고 선명하게. 새파란 하늘과 흰 구름, 투명한 청록빛 바다, 싱그러운 초록, '
+             '높은 채도와 또렷한 디테일, 광각으로 넓고 시원하게, 풍경이 주인공. 노을·야경 컷은 주황·분홍 하늘과 반짝이는 불빛을 화려하게. '
+             '탁하거나 뿌연 필름 톤 금지, 단 실사 사진처럼 자연스럽게(그림·CG 느낌 금지). 세로 9:16 비율.',
+    'film': '사진 느낌: 인스타 여행 인플루언서가 미러리스로 찍은 감성 사진. 따뜻하고 부드러운 자연광(골든아워·늦은 오후 햇살·저녁 조명), '
+            '부드러운 그림자, 은은한 필름 톤, 아늑하고 머물고 싶은 분위기. 과한 HDR·과포화·인공적인 광택 없이 자연스럽게. 세로 9:16 비율.',
+}
+CP_PLAN_LOOK = {
+    'vivid': ('1 외관(대표 컷, 사람 없음, 압도적인 한 장: 드론으로 높은 곳에서 비스듬히 내려다본 항공샷, 맑은 한낮의 새파란 하늘·청록 바다처럼 쨍한 날씨, '
+              '숙소와 주변의 실제 해안 절벽·바다·섬·산·정원을 함께 넓게. 시설은 사진에 있는 것만)',
+              '쨍한 여행 홍보 사진 연출을 꼭 넣을 것: 맑은 하늘, 넓은 광각, 풍경이 주인공, 객실은 큰 창 너머 시원한 뷰가 보이게, '
+              '6컷 중 한 컷은 화려한 노을이나 야경. 주변 명소는 그곳의 상징(전망대·조형물·산책로·대관람차 등)을 드론이나 넓은 구도로 시원하게. '
+              '숙소 정면을 밋밋하게 찍은 예약 사이트 같은 구도는 피할 것. 단 숙소 구조·시설은 사진 그대로. '),
+    'film': ('1 외관(대표 컷, 사람 없음, 압도적인 한 장: 드론으로 높은 곳에서 비스듬히 내려다본 항공샷, 블루아워(해 진 직후 푸른 하늘), '
+             '창마다 켜진 따뜻한 불빛과 조명, 숙소 주변의 실제 바다·해변·산·도시 풍경을 함께 넓게. 수영장·조명 같은 시설은 사진에 있는 것만)',
+             '인스타 감성 연출을 꼭 넣을 것: 빛(골든아워, 창으로 드는 비스듬한 햇살, 저녁 조명), 낮은 눈높이·앞쪽 소품이나 침구는 살짝 흐리게, '
+             '계절 소품(니트 담요, 커피·와인잔, 책, 귤 등). 숙소 정면을 그대로 찍은 예약 사이트 같은 구도는 피할 것. 단 숙소 구조·시설은 사진 그대로. '),
+}
 CP_NOTICE = '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
 
 
@@ -1501,9 +1518,10 @@ def cp_blog_photos(blogs, most=10):
     return out
 
 
-def cp_plan(info, imgs, blogs=(), blog_imgs=()):
+def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
     """숙소 정보 + 실제 사진을 보고 훅 문구·캡션·6컷 콘티(JSON)를 짠다. 주변 명소는 웹 검색으로 실제 모습 확인."""
     season = season_of(datetime.now().month)
+    cut1, staging = CP_PLAN_LOOK.get(style) or CP_PLAN_LOOK['vivid']
     tags = ', '.join(f'img{k:02d}={im["group"] or "사진"}' for k, im in enumerate(info['images'][:len(imgs)], 1))
     prompt = (
         f"첨부 사진 img01~img{len(imgs):02d} 은 쿠팡 트래블에 올라온 숙소 '{info['name']}'의 실제 사진이야 (쿠팡 분류: {tags}). "
@@ -1522,11 +1540,11 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=()):
         'hook: 영상 위에 얹을 짧은 문구 4~6줄, 한 줄 20자 안팎, 반말 구어체, 첫 줄은 시선을 끄는 비교나 과장(예: 산토리니 비행기표 당장 취소해), '
         'ㄷㄷ·ㅋㅋㅋ 같은 말투 조금, 가격·사실은 확실한 것만(모르면 쓰지 말 것). '
         'caption: 인스타 본문 5~8줄 (넓은 지역, 이런 사람에게 추천, 특징 2~3개, 마지막 줄 바로 위에 📍 숙소 정보·예약은 프로필 링크에서, 지역·여행 해시태그 6~8개), 줄바꿈은 \\n. '
-        'cuts: 정확히 6개, 이 순서: 1 외관(대표 컷, 사람 없음, 압도적인 한 장: 드론으로 높은 곳에서 비스듬히 내려다본 항공샷, 블루아워(해 진 직후 푸른 하늘), 창마다 켜진 따뜻한 불빛과 조명, 숙소 주변의 실제 바다·해변·산·도시 풍경을 함께 넓게. 수영장·조명 같은 시설은 사진에 있는 것만) 2 인물 감성컷(창가·테라스 등에서 풍경 보는 뒷모습, people=one) '
+        f'cuts: 정확히 6개, 이 순서: {cut1} 2 인물 감성컷(창가·테라스 등에서 풍경 보는 뒷모습, people=one) '
         '3 명장면(노을·야경·노천탕 등 이 숙소에서 가장 멋진 순간, 1번 외관과 겹치지 않게 다른 장소·시간대로(예: 객실 창가·테라스에서 보는 노을), 2번과 같은 인물 people=one 또는 사람 없음) 4 객실(사람 없음, 분류가 "객실:"인 사진을 refs 로, 객실 타입 이름을 title 에) '
         '5 저녁 또는 시설(수영장·노천탕·라운지 등 사진에 실제로 있는 것) 6 주변 명소(근처 실제 관광지·먹거리, people=group 또는 none, kind=nearby). '
         '각 cut 에 "motion" 도 넣을 것: 이 사진 한 장을 5초 AI 영상(이미지→영상, 드리미나 등)으로 만들 때 쓸 영어 프롬프트 한두 문장 — 카메라 움직임(slow drone push-in, gentle dolly forward, slow pan 등) + 사진 속에서 자연스럽게 움직일 것(파도, 물결, 커튼, 김, 불빛 반짝임, 구름) + photorealistic, no text. 건물·구조는 바뀌지 않게. '
-        'title 은 "외관: 해변 앞 호텔 (쨍한 낮)" 처럼 "종류: 짧은 설명". scene 은 한두 문장 한국어 장면 묘사(시간대·날씨·구도·보이는 것, 계절감). 인스타 감성 연출을 꼭 넣을 것: 빛(골든아워, 창으로 드는 비스듬한 햇살, 저녁 조명), 낮은 눈높이·앞쪽 소품이나 침구는 살짝 흐리게, 계절 소품(니트 담요, 커피·와인잔, 책, 귤 등). 숙소 정면을 그대로 찍은 예약 사이트 같은 구도는 피할 것. 단 숙소 구조·시설은 사진 그대로. '
+        'title 은 "외관: 해변 앞 호텔 (쨍한 낮)" 처럼 "종류: 짧은 설명". scene 은 한두 문장 한국어 장면 묘사(시간대·날씨·구도·보이는 것, 계절감). ' + staging +
         'kind=place 인 컷은 그 모습이 실제로 찍힌 사진 번호를 refs 에 1~3개 반드시 넣을 것 (창밖 풍경이 보이는 컷은 그 뷰가 찍힌 사진도). '
         '사진에 없는 시설·뷰·구조는 절대 지어내지 말 것 (사진에 바다가 안 보이면 오션뷰 금지, 사진에 없는 수영장·노천탕 금지). '
         '맞는 사진이 없는 장면은 사진이 있는 다른 장면으로 바꿀 것. 6컷은 서로 다른 장소·구도여야 하고, 같은 사진 번호를 두 컷 이상의 refs 에 쓰지 말 것 (비슷한 객실 창가 컷이 두 번 나오면 안 됨). '
@@ -1567,7 +1585,7 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=()):
     return hook, str(plan.get('caption') or '').replace('\\n', '\n').strip(), cuts, blog
 
 
-def cp_prompt(no, cut, first_person):
+def cp_prompt(no, cut, first_person, style='vivid'):
     """사용자 예시와 같은 모양의 사진 프롬프트 (규칙 문장은 코드가 항상 붙임)."""
     parts = [cut['scene']]
     if cut['people'] == 'one':
@@ -1582,7 +1600,7 @@ def cp_prompt(no, cut, first_person):
         parts.append(CP_REAL)
     else:
         parts.append('건물·시설·지형 모양은 웹 검색으로 확인한 실제 모습 그대로, 계절만 겨울로.')
-    parts.append(CP_COMMON)
+    parts.append(CP_COMMON + (CP_LOOK.get(style) or CP_LOOK['vivid']))
     return f"{no}. {cut['title']}\n\n" + ' '.join(parts)
 
 
@@ -1618,7 +1636,7 @@ def cp_last():
         return runs[-1].parent, []
 
 
-def cp_start(links=(), resume=False, n=0):
+def cp_start(links=(), resume=False, n=0, style='vivid'):
     if CP.get('running'):
         return {'error': '쿠팡 숏폼 작업이 이미 돌고 있어요.'}
     if resume:
@@ -1626,7 +1644,7 @@ def cp_start(links=(), resume=False, n=0):
         if not d or all(cp_settled(it) and it.get('state') != '끝 (중지)' and '못 만듦' not in it.get('state', '') for it in items):
             return {'error': '이어서 할 게 없어요.'}
         CP.clear()
-        CP.update({'running': True, 'stop': False, 'items': items, 'dir': str(d), 'zip': '', 'error': '', 'step': '이어서 하는 중', 'want': 0})
+        CP.update({'running': True, 'stop': False, 'items': items, 'dir': str(d), 'zip': '', 'error': '', 'step': '이어서 하는 중', 'want': 0, 'style': style})
     else:
         links = [l.strip() for l in links if re.match(r'https?://([\w-]+\.)*coupang\.com/', l.strip())]
         links = list(dict.fromkeys(links))[:100]
@@ -1639,7 +1657,7 @@ def cp_start(links=(), resume=False, n=0):
         links = fresh
         CP.clear()
         CP.update({'running': True, 'stop': False, 'dir': str(CP_DIR / datetime.now().strftime('%Y-%m-%d_%H%M')), 'zip': '', 'error': '',
-                   'step': '시작', 'want': n if n > 0 else len(links), 'items': [{'no': k, 'url': u, 'name': '', 'link': u, 'state': '기다리는 중', 'cuts': [], 'src': []}
+                   'step': '시작', 'style': style, 'want': n if n > 0 else len(links), 'items': [{'no': k, 'url': u, 'name': '', 'link': u, 'state': '기다리는 중', 'cuts': [], 'src': []}
                                             for k, u in enumerate(links, 1)]})
     threading.Thread(target=cp_run, args=(CP,), daemon=True).start()
     return {'ok': True}
@@ -1727,14 +1745,14 @@ def cp_one(job, it):
         blogs = cp_blogs(info)
         it['blogUrls'] = [b['url'] for b in blogs]
         job['step'] = f"콘티 짜는 중 ({it['no']}/{n}) · {it['name']}" + (f" (블로그 후기 {len(blogs)}개 참고)" if blogs else '')
-        hook, caption, cuts, blog = cp_plan(info, good, blogs, cp_blog_photos(blogs))
+        hook, caption, cuts, blog = cp_plan(info, good, blogs, cp_blog_photos(blogs), job.get('style', 'vivid'))
         it['blog'] = blog if any(blog.values()) else {}
         if not cuts:
             raise RuntimeError('실제 사진으로 만들 수 있는 장면이 없어요')
         first = next((k for k, c in enumerate(cuts, 1) if c['people'] == 'one'), 0)
         for k, c in enumerate(cuts, 1):
             c['no'] = k
-            c['prompt'] = cp_prompt(k, c, first)
+            c['prompt'] = cp_prompt(k, c, first, job.get('style', 'vivid'))
             c['refFiles'] = [it['src'][r - 1] for r in c['refs'] if r - 1 < len(it['src'])]
         it.update({'hook': hook, 'caption': caption, 'cuts': cuts})
         cp_write(it)
@@ -2298,7 +2316,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/cp-start':
-                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0)))
+                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), 'film' if req.get('style') == 'film' else 'vivid'))
             if path == '/api/cp-status':
                 return self.send(200, cp_status(bool(req.get('stop'))))
             if path == '/api/open-path':
