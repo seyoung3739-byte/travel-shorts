@@ -874,7 +874,7 @@ function shown() {
   const ex = new Set((ST.exclude || []).map(a => a.toLowerCase()));
   const where = $('#fWhere').value;
   return COL.filter(i => (!where || (i.set || '국내') === where) && !ex.has((i.author || '').replace('@', '').toLowerCase()) && (!k || i.type === k) && (!unused || !i.used) && (i.loading || i.failed || !days || !i.date || Date.now() - Date.parse(i.date) < days * 864e5))
-    .sort((a, b) => (a.loading - b.loading) || score(b) - score(a));
+    .sort((a, b) => (a.loading - b.loading) || (!!b.must - !!a.must) || score(b) - score(a));   // 고정 계정 맨 위
 }
 const fmtN = n => n == null ? '-' : n >= 10000 ? (n / 10000).toFixed(1).replace(/\.0$/, '') + '만' : n.toLocaleString();
 function renderFind() {
@@ -887,7 +887,7 @@ function renderFind() {
     const d = new Date(i.date), when = isNaN(d) ? '' : `${String(d.getFullYear()).slice(2)}. ${d.getMonth() + 1}. ${d.getDate()}.`;
     return `<div class="frow2 ${i.used ? 'used' : ''}"><div class="ck"><input type="checkbox" data-ck="${i.code}" ${checked.has(i.code) ? 'checked' : ''}>${n + 1}</div>
       ${i.thumb ? `<img src="${esc(i.thumb)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.outerHTML='<div class=ni></div>'">` : '<div class="ni"></div>'}
-      <div style="min-width:0"><div class="who">${esc(i.author || (i.loading ? '불러오는 중…' : i.failed ? '정보를 못 읽었어요' : ''))} <span class="badge ${i.type}">${i.type === '릴스' ? '🎬 ' : ''}${i.type}</span>${i.set === '해외' ? '<span class="badge">✈️ 해외</span>' : ''}${i.fresh ? '<span class="new">NEW</span>' : ''}${i.used ? '<span class="when">쓴 것</span>' : ''}<span class="when">${when}</span></div>
+      <div style="min-width:0"><div class="who">${esc(i.author || (i.loading ? '불러오는 중…' : i.failed ? '정보를 못 읽었어요' : ''))} <span class="badge ${i.type}">${i.type === '릴스' ? '🎬 ' : ''}${i.type}</span>${i.set === '해외' ? '<span class="badge">✈️ 해외</span>' : ''}${i.must ? '<span class="badge">⭐ 고정</span>' : ''}${i.fresh ? '<span class="new">NEW</span>' : ''}${i.used ? '<span class="when">쓴 것</span>' : ''}<span class="when">${when}</span></div>
       <div class="cp">${esc((i.caption || '').split('\n')[0])}</div>
       <div class="nm">${i.loading ? '<span class="hint"><span class="spin"></span></span>' : `<span class="h">♥ ${fmtN(i.likes)}</span><span>💬 ${fmtN(i.comments)}</span>`}</div></div>
       <div class="bt"><a class="sbtn" href="${esc(i.url)}" target="_blank" rel="noopener">열기 ↗</a><button class="sbtn" data-bulk="${i.code}">숙소 모음에</button><button class="sbtn or" data-link="${i.code}">링크 요약</button><button class="sbtn" data-del="${i.code}">빼기</button></div></div>`;

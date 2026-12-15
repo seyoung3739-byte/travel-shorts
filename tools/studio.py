@@ -1026,7 +1026,7 @@ def auto_candidates():
             return
         seen.add(code)
         out.append(x)
-    for x in load_collected():
+    for x in with_must(load_collected()):
         add(x)
     if len(out) < 40:
         for tag in [t for t in config().get('instagramHashtags', []) if t not in config().get('abroadTags', [])][:4]:
@@ -1039,9 +1039,9 @@ def auto_candidates():
     # 사용자 요청: 릴스 위주 (릴스 먼저, 그다음 캐러셀) · 각각 인기순
     # 사용자 요청(2026-12-13): 계절감 맞게 — 지금 계절 게시글 먼저, 반대 계절 게시글은 빼기
     season = season_of(datetime.now().month)
-    out = [x for x in out if season_fit(x, season) >= 0]
+    out = [x for x in out if x.get('must') or season_fit(x, season) >= 0]   # 고정 계정은 계절 상관없이
     since = (datetime.now() - timedelta(days=365)).isoformat()
-    out.sort(key=lambda x: (x.get('type') != '릴스' and x.get('kind') != 'reel', -season_fit(x, season),
+    out.sort(key=lambda x: (not x.get('must'), x.get('type') != '릴스' and x.get('kind') != 'reel', -season_fit(x, season),
                             (x.get('date') or '') < since, -((x.get('likes') or 0) + (x.get('comments') or 0))))
     return out
 
@@ -2348,7 +2348,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/fix':
                 return self.send(200, fix(req['file'], req.get('engine', 'gpt'), req.get('level', 'light'), req.get('account', '')))
             if path == '/api/collected':
-                return self.send(200, {'items': load_collected()})
+                return self.send(200, {'items': with_must(load_collected())})
             if path == '/api/collected-save':
                 return self.send(200, save_collected(req.get('items') or []))
             if path == '/api/fix-batch':
@@ -2424,6 +2424,84 @@ def load_collected():
         return json.loads(COLLECTED.read_text(encoding='utf8'))
     except Exception:
         return []
+
+
+# 사용자 요청(2026-12-15): config.json 의 mustAccounts 계정 게시글은 무조건 목록에 넣고, 자동 모음에서도 맨 먼저
+MUST_CACHE = {'at': 0, 'items': []}
+
+
+def must_accounts():
+    return [a.lstrip('@').lower() for a in config().get('mustAccounts', []) if a.strip()]
+
+
+def must_posts():
+    """mustAccounts 계정의 최근 게시글 (최대 100개, 30분 캐시). 비즈니스·크리에이터 계정만 가능."""
+    if time.time() - MUST_CACHE['at'] < 1800:
+        return MUST_CACHE['items']
+    uid = keys().get('IG_USER_ID')
+    fields = 'media_type,media_product_type,permalink,caption,timestamp,like_count,comments_count,media_url,thumbnail_url'
+    out = []
+    for acc in must_accounts():
+        after = None
+        for _ in range(9):
+            page = f'.after({after})' if after else ''
+            r = None
+            for _try in range(3):
+                try:
+                    r = ig_get(uid, {'fields': f'business_discovery.username({acc}){{media{page}.limit(12){{{fields}}}}}'})
+                    break
+                except Exception as e:
+                    print(f'@{acc} 게시글 못 가져옴:', e)
+            if not r:
+                break
+            media = r.get('business_discovery', {}).get('media', {})
+            for m in media.get('data', []):
+                sc = SHORT.search(m.get('permalink', ''))
+                if not sc:
+                    continue
+                reel = m.get('media_product_type') == 'REELS' or sc.group(1) != 'p'
+                out.append({
+                    'code': sc.group(2), 'url': f"https://www.instagram.com/{'reel' if reel else 'p'}/{sc.group(2)}/",
+                    'type': '릴스' if reel else ('캐러셀' if m.get('media_type') == 'CAROUSEL_ALBUM' else '사진'),
+                    'added': int(time.time() * 1000), 'fresh': False, 'loading': False,
+                    'likes': m.get('like_count'), 'comments': m.get('comments_count'),
+                    'date': (m.get('timestamp') or '')[:19], 'author': '@' + acc, 'caption': (m.get('caption') or '')[:2000],
+                    'thumb': m.get('thumbnail_url') or m.get('media_url') or '', 'must': True,
+                })
+            after = media.get('paging', {}).get('cursors', {}).get('after')
+            if not after:
+                break
+    if out:
+        MUST_CACHE.update(at=time.time(), items=out)
+    return out
+
+
+def with_must(items):
+    """모은 목록에 mustAccounts 게시글을 빠짐없이 넣는다 (새로 넣은 게 있으면 파일에도 저장)."""
+    try:
+        must = must_posts()
+    except Exception as e:
+        print('고정 계정 게시글 못 가져옴:', e)
+        return items
+    accs = {'@' + a for a in must_accounts()}
+    have = {x.get('code'): x for x in items}
+    new = []
+    for m in must:
+        x = have.get(m['code'])
+        if x:
+            if not x.get('must') or x.get('loading') or x.get('failed'):   # 이미 있던 것도 고정 표시 + 정보 채우기
+                x.update({k: v for k, v in m.items() if k not in ('added', 'used')})
+                x.pop('failed', None)
+                new.append(None)
+        else:
+            new.append(m)
+    for x in items:   # 계정에서 지워진 게시글은 고정 표시만 유지
+        if (x.get('author') or '').lower() in accs:
+            x['must'] = True
+    if new:
+        items = [m for m in new if m] + items
+        save_collected(items)
+    return items
 
 
 def save_collected(items):
