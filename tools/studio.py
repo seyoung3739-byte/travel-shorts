@@ -1548,7 +1548,7 @@ def cp_blog_photos(blogs, most=10):
 def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
     """숙소 정보 + 실제 사진을 보고 훅 문구·캡션·6컷 콘티(JSON)를 짠다. 주변 명소는 웹 검색으로 실제 모습 확인."""
     season = season_of(datetime.now().month)
-    cut1, staging = CP_PLAN_LOOK.get('vivid' if style in ('photo', 'pop') else style) or CP_PLAN_LOOK['vivid']
+    cut1, staging = CP_PLAN_LOOK.get('vivid' if style in ('photo', 'pop', 'mix') else style) or CP_PLAN_LOOK['vivid']
     tags = ', '.join(f'img{k:02d}={im["group"] or "사진"}' for k, im in enumerate(info['images'][:len(imgs)], 1))
     prompt = (
         f"첨부 사진 img01~img{len(imgs):02d} 은 쿠팡 트래블에 올라온 숙소 '{info['name']}'의 실제 사진이야 (쿠팡 분류: {tags}). "
@@ -1581,7 +1581,7 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
         '사진에 없는 시설·뷰·구조는 절대 지어내지 말 것 (사진에 바다가 안 보이면 오션뷰 금지, 사진에 없는 수영장·노천탕 금지). '
         '맞는 사진이 없는 장면은 사진이 있는 다른 장면으로 바꿀 것. 6컷은 서로 다른 장소·구도여야 하고, 같은 사진 번호를 두 컷 이상의 refs 에 쓰지 말 것 (비슷한 객실 창가 컷이 두 번 나오면 안 됨). '
         'kind=nearby 컷은 웹 검색으로 그 명소의 실제 생김새를 확인하고 scene 에 실제 모양을 구체적으로 적을 것, refs 는 []. JSON 외에는 아무것도 쓰지 말 것.')
-    if style in ('photo', 'pop'):
+    if style in ('photo', 'pop', 'mix'):
         a, b = prompt.index('cuts: 정확히 6개, 이 순서:'), prompt.index('각 cut 에 "motion"')
         prompt = prompt[:a] + CP_PHOTO_CUTS + prompt[b:]
         prompt = prompt.replace('kind=nearby 컷은 웹 검색으로 그 명소의 실제 생김새를 확인하고 scene 에 실제 모양을 구체적으로 적을 것, refs 는 []. ', '')
@@ -1660,7 +1660,7 @@ def cp_dream(real, cut, no, look='photo'):
         return cp_pop(real, cut, no)
     sdir = WORK / '스타일' / '쿠팡감성'
     styles = sorted(sdir.glob('*.jpg')) if sdir.exists() else []
-    picks = [styles[(no - 1 + k * 3) % len(styles)] for k in range(min(3, len(styles)))] if styles else []
+    picks = [styles[(no - 1 + k * 3) % len(styles)] for k in range(min(1 if look == 'mix' else 3, len(styles)))] if styles else []
     refs = [('real_photo.jpg', real)] + [(f'style_ref{k}.jpg', rt.imread(f)) for k, f in enumerate(picks, 1)]
     refs = [(nm, im) for nm, im in refs if im is not None]
     title = cut.get('title') or ''
@@ -1676,9 +1676,12 @@ def cp_dream(real, cut, no, look='photo'):
                  'rich but soft colors, crisp high-detail render quality. Do not copy objects or content from the style references. ' if len(refs) > 1 else
                  'Look: ultra clean and smooth, glowing soft light, warm golden lamps, creamy whites, honey wood tones, dreamy calm mood, flawless composition, '
                  'crisp high-detail render quality. ')
+              + ('Balance it halfway between that warm cozy look and a bright vivid travel-ad look: clear blue sky and clean turquoise water outside, '
+                 'brighter and more saturated colors and a bit more contrast than the style references, while the interior keeps its warm golden glow. '
+                 if look == 'mix' else '')
               + CP_DREAM_SEASON.get(season_of(datetime.now().month), '').replace('fresh soft snow', 'thick pristine fluffy snow')
               + ('Make this one a magical night scene: deep navy starry sky with gently falling snowflakes, warm golden light glowing from every window, '
-                 'small warm garden lights. ' if night else '')
+                 'small warm garden lights' + (', a few sparkling string lights' if look == 'mix' else '') + '. ' if night else '')
               + ('This is a close-up detail shot: shallow depth of field, a few beautiful objects in sharp focus in this space '
                  '(for example coffee and pastries on a table by the window, cozy bedding, a lamp), background softly blurred but still showing this place. '
                  if detail else '')
@@ -1890,7 +1893,7 @@ def cp_one(job, it):
         blogs = cp_blogs(info)
         it['blogUrls'] = [b['url'] for b in blogs]
         job['step'] = f"콘티 짜는 중 ({it['no']}/{n}) · {it['name']}" + (f" (블로그 후기 {len(blogs)}개 참고)" if blogs else '')
-        photo = job.get('style') in ('photo', 'pop')
+        photo = job.get('style') in ('photo', 'pop', 'mix')
         hook, caption, cuts, blog, threads = cp_plan(info, good, blogs, cp_blog_photos(blogs), job.get('style', 'vivid'))
         if photo:   # 사용자 요청(2026-12-16): 쿠팡 실제 사진을 인스타 AI 가공처럼 보정 → 실제 사진이 있는 컷만, 같은 사진은 한 번만
             used, keep = set(), []
@@ -1918,7 +1921,7 @@ def cp_one(job, it):
         first = next((k for k, c in enumerate(cuts, 1) if c['people'] == 'one'), 0)
         for k, c in enumerate(cuts, 1):
             c['no'] = k
-            c['prompt'] = cp_prompt(k, c, first, 'vivid' if job.get('style') in ('photo', 'pop') else job.get('style', 'vivid'))
+            c['prompt'] = cp_prompt(k, c, first, 'vivid' if job.get('style') in ('photo', 'pop', 'mix') else job.get('style', 'vivid'))
             c['refFiles'] = [it['src'][r - 1] for r in c['refs'] if r - 1 < len(it['src'])]
         it.update({'hook': hook, 'caption': caption, 'cuts': cuts, 'threads': cp_threads(threads), 'feat': threads})
         cp_write(it)
@@ -1947,7 +1950,7 @@ def cp_one(job, it):
                   + guide + '아래 지시대로 만들어: ' + c['prompt'].split('\n\n', 1)[-1]
                   + ' Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
         try:
-            if job.get('style') in ('photo', 'pop'):
+            if job.get('style') in ('photo', 'pop', 'mix'):
                 if not refs:
                     raise RuntimeError('이 컷에 쓸 실제 사진이 없어요')
                 out = cp_dream(refs[0][1], c, c['no'], job.get('style'))
@@ -2492,7 +2495,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/cp-start':
-                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), req.get('style') if req.get('style') in ('film', 'vivid', 'pop') else 'photo'))
+                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), req.get('style') if req.get('style') in ('film', 'vivid', 'pop', 'mix') else 'photo'))
             if path == '/api/cp-status':
                 return self.send(200, cp_status(bool(req.get('stop'))))
             if path == '/api/open-path':
