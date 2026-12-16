@@ -1680,7 +1680,8 @@ def cp_season_text(snowy):
 def cp_dream(real, cut, no, look='photo', snowy=True):
     """사용자 요청(2026-12-16): 쿠팡 실제 사진을 예시 사진(작업실/스타일/쿠팡감성)처럼 — 세로 3:4, 계절감, 따뜻한 조명, 잡지 같은 감성.
     숙소 구조(건물·창·가구 배치·재질)는 실제 사진 그대로."""
-    if look == 'pop':
+    is_night = any(w in (cut.get('title') or '') for w in ('야경', '밤', '저녁')) or (no == 3 and not cut.get('typed'))
+    if look == 'pop' and not is_night:   # 2026-12-17 사용자: 쨍함의 화려한 밤은 과함 → 야경 컷만 감성 숙소 느낌으로
         return cp_pop(real, cut, no, snowy)
     sdir = WORK / '스타일' / '쿠팡감성'
     styles = sorted(sdir.glob('*.jpg')) if sdir.exists() else []
