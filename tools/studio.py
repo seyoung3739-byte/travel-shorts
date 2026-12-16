@@ -1548,7 +1548,7 @@ def cp_blog_photos(blogs, most=10):
 def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
     """숙소 정보 + 실제 사진을 보고 훅 문구·캡션·6컷 콘티(JSON)를 짠다. 주변 명소는 웹 검색으로 실제 모습 확인."""
     season = season_of(datetime.now().month)
-    cut1, staging = CP_PLAN_LOOK.get('vivid' if style == 'photo' else style) or CP_PLAN_LOOK['vivid']
+    cut1, staging = CP_PLAN_LOOK.get('vivid' if style in ('photo', 'pop') else style) or CP_PLAN_LOOK['vivid']
     tags = ', '.join(f'img{k:02d}={im["group"] or "사진"}' for k, im in enumerate(info['images'][:len(imgs)], 1))
     prompt = (
         f"첨부 사진 img01~img{len(imgs):02d} 은 쿠팡 트래블에 올라온 숙소 '{info['name']}'의 실제 사진이야 (쿠팡 분류: {tags}). "
@@ -1581,7 +1581,7 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
         '사진에 없는 시설·뷰·구조는 절대 지어내지 말 것 (사진에 바다가 안 보이면 오션뷰 금지, 사진에 없는 수영장·노천탕 금지). '
         '맞는 사진이 없는 장면은 사진이 있는 다른 장면으로 바꿀 것. 6컷은 서로 다른 장소·구도여야 하고, 같은 사진 번호를 두 컷 이상의 refs 에 쓰지 말 것 (비슷한 객실 창가 컷이 두 번 나오면 안 됨). '
         'kind=nearby 컷은 웹 검색으로 그 명소의 실제 생김새를 확인하고 scene 에 실제 모양을 구체적으로 적을 것, refs 는 []. JSON 외에는 아무것도 쓰지 말 것.')
-    if style == 'photo':
+    if style in ('photo', 'pop'):
         a, b = prompt.index('cuts: 정확히 6개, 이 순서:'), prompt.index('각 cut 에 "motion"')
         prompt = prompt[:a] + CP_PHOTO_CUTS + prompt[b:]
         prompt = prompt.replace('kind=nearby 컷은 웹 검색으로 그 명소의 실제 생김새를 확인하고 scene 에 실제 모양을 구체적으로 적을 것, refs 는 []. ', '')
@@ -1653,9 +1653,11 @@ CP_DREAM_SEASON = {
 }
 
 
-def cp_dream(real, cut, no):
+def cp_dream(real, cut, no, look='photo'):
     """사용자 요청(2026-12-16): 쿠팡 실제 사진을 예시 사진(작업실/스타일/쿠팡감성)처럼 — 세로 3:4, 계절감, 따뜻한 조명, 잡지 같은 감성.
     숙소 구조(건물·창·가구 배치·재질)는 실제 사진 그대로."""
+    if look == 'pop':
+        return cp_pop(real, cut, no)
     sdir = WORK / '스타일' / '쿠팡감성'
     styles = sorted(sdir.glob('*.jpg')) if sdir.exists() else []
     picks = [styles[(no - 1 + k * 3) % len(styles)] for k in range(min(3, len(styles)))] if styles else []
@@ -1685,6 +1687,29 @@ def cp_dream(real, cut, no):
               'Everything spotless and tidy (no clutter, no signs, no text, no logos, no watermarks). No people at all. '
               'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
     return codex_generate(prompt, refs, ratio=3 / 4)
+
+
+def cp_pop(real, cut, no):
+    """쨍한 스레드 감성: 진한 색감·HDR·극적인 빛, 밤은 눈 내리는 화려한 조명. 숙소 구조는 실제 사진 그대로."""
+    title = cut.get('title') or ''
+    night = any(w in title for w in ('야경', '밤', '저녁')) or (no == 3 and not cut.get('typed'))
+    detail = '디테일' in title
+    season = season_of(datetime.now().month)
+    prompt = ('Use your image generation tool to create ONE new eye-catching vertical image (3:4 portrait) for a viral travel post on Threads/Instagram. '
+              'real_photo.jpg is a real photo of this accommodation: keep it recognizable as the same place (building shape, windows, pool, furniture, '
+              'materials, view), but show it as a jaw-dropping, idealized dream version. '
+              'Look: bold vivid saturated colors, punchy contrast, crisp HDR detail, glossy polished AI-render quality, dramatic light. '
+              + ('Deep blue sky, turquoise clear water, ' if not night else '')
+              + ('pristine thick snow and frosted trees, ' if season == '겨울' else 'lush vivid greenery and flowers, ')
+              + ('magical night: dark navy sky with heavy falling snowflakes, glowing warm windows, sparkling colorful lights and illuminations around, '
+                 'steam rising from warm water. ' if night else 'bright sunny day with a few soft clouds. ')
+              + ('Close-up detail shot with shallow depth of field, rich colors, this place softly visible behind. ' if detail else
+                 'Use a dynamic, impressive angle (high drone view for exteriors, wide low angle for pools and views, wide eye-level for rooms) '
+                 'with perfectly straight vertical lines. ')
+              + 'Focus on: ' + one_line(cut.get('scene') or title, 120) + '. '
+              'Spotless and tidy, no text, no logos, no watermarks, no people at all. '
+              'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
+    return codex_generate(prompt, [('real_photo.jpg', real)], ratio=3 / 4)
 
 
 def cp_threads(th):
@@ -1865,7 +1890,7 @@ def cp_one(job, it):
         blogs = cp_blogs(info)
         it['blogUrls'] = [b['url'] for b in blogs]
         job['step'] = f"콘티 짜는 중 ({it['no']}/{n}) · {it['name']}" + (f" (블로그 후기 {len(blogs)}개 참고)" if blogs else '')
-        photo = job.get('style') == 'photo'
+        photo = job.get('style') in ('photo', 'pop')
         hook, caption, cuts, blog, threads = cp_plan(info, good, blogs, cp_blog_photos(blogs), job.get('style', 'vivid'))
         if photo:   # 사용자 요청(2026-12-16): 쿠팡 실제 사진을 인스타 AI 가공처럼 보정 → 실제 사진이 있는 컷만, 같은 사진은 한 번만
             used, keep = set(), []
@@ -1893,7 +1918,7 @@ def cp_one(job, it):
         first = next((k for k, c in enumerate(cuts, 1) if c['people'] == 'one'), 0)
         for k, c in enumerate(cuts, 1):
             c['no'] = k
-            c['prompt'] = cp_prompt(k, c, first, 'vivid' if job.get('style') == 'photo' else job.get('style', 'vivid'))
+            c['prompt'] = cp_prompt(k, c, first, 'vivid' if job.get('style') in ('photo', 'pop') else job.get('style', 'vivid'))
             c['refFiles'] = [it['src'][r - 1] for r in c['refs'] if r - 1 < len(it['src'])]
         it.update({'hook': hook, 'caption': caption, 'cuts': cuts, 'threads': cp_threads(threads), 'feat': threads})
         cp_write(it)
@@ -1922,10 +1947,10 @@ def cp_one(job, it):
                   + guide + '아래 지시대로 만들어: ' + c['prompt'].split('\n\n', 1)[-1]
                   + ' Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
         try:
-            if job.get('style') == 'photo':
+            if job.get('style') in ('photo', 'pop'):
                 if not refs:
                     raise RuntimeError('이 컷에 쓸 실제 사진이 없어요')
-                out = cp_dream(refs[0][1], c, c['no'])
+                out = cp_dream(refs[0][1], c, c['no'], job.get('style'))
             else:
                 out = codex_generate(prompt, refs, search=c['kind'] == 'nearby')
             f = Path(it['folder']) / safe_name(f"2_사진{c['no']:02d}_{c['title'].split(':')[0]}")
@@ -2467,7 +2492,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/cp-start':
-                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), req.get('style') if req.get('style') in ('film', 'vivid') else 'photo'))
+                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), req.get('style') if req.get('style') in ('film', 'vivid', 'pop') else 'photo'))
             if path == '/api/cp-status':
                 return self.send(200, cp_status(bool(req.get('stop'))))
             if path == '/api/open-path':
