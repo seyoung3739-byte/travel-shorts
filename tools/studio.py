@@ -1441,7 +1441,7 @@ def coupang_product(url):
     }
 
 
-def codex_generate(prompt, refs=(), search=False, timeout=420):
+def codex_generate(prompt, refs=(), search=False, timeout=420, ratio=9 / 16):
     """참고 사진(refs: [(이름, 이미지)])을 붙여 새 사진 한 장 만들기. 진짜 이미지 생성 결과만 돌려줌."""
     exe = codex_exe()
     if not exe:
@@ -1475,9 +1475,9 @@ def codex_generate(prompt, refs=(), search=False, timeout=420):
             raise RuntimeError('ChatGPT 구독 한도에 걸렸어요. 잠시 뒤에 다시 해주세요.')
         print('Codex 출력:', log[-2000:])
         raise RuntimeError('Codex 가 사진을 만들지 못했어요.')
-    h, w = out.shape[:2]   # 세로 9:16 으로 가운데 자르기
-    if w / h > 9 / 16 + 0.01:
-        nw = int(h * 9 / 16)
+    h, w = out.shape[:2]   # 세로 비율(기본 9:16)로 가운데 자르기
+    if w / h > ratio + 0.01:
+        nw = int(h * ratio)
         out = out[:, (w - nw) // 2:(w - nw) // 2 + nw]
     return out
 
@@ -1630,6 +1630,40 @@ def cp_prompt(no, cut, first_person, style='vivid'):
         parts.append('건물·시설·지형 모양은 웹 검색으로 확인한 실제 모습 그대로, 계절만 겨울로.')
     parts.append(CP_COMMON + (CP_LOOK.get(style) or CP_LOOK['vivid']))
     return f"{no}. {cut['title']}\n\n" + ' '.join(parts)
+
+
+CP_DREAM_SEASON = {
+    '겨울': 'Make it a quiet snowy winter day: fresh soft snow on the ground, trees, roofs and railings, snow-covered trees outside the windows, '
+            'steam rising from any hot tub or heated pool. ',
+    '봄': 'Make it a fresh spring day: soft sunlight, fresh green leaves and a few blossoms outside. ',
+    '여름': 'Make it a bright early summer day: lush green trees outside, soft dappled sunlight. ',
+    '가을': 'Make it a calm autumn day: warm golden leaves outside, soft low sunlight. ',
+}
+
+
+def cp_dream(real, cut, no):
+    """사용자 요청(2026-12-16): 쿠팡 실제 사진을 예시 사진(작업실/스타일/쿠팡감성)처럼 — 세로 3:4, 계절감, 따뜻한 조명, 잡지 같은 감성.
+    숙소 구조(건물·창·가구 배치·재질)는 실제 사진 그대로."""
+    sdir = WORK / '스타일' / '쿠팡감성'
+    styles = sorted(sdir.glob('*.jpg')) if sdir.exists() else []
+    picks = [styles[(no - 1 + k * 3) % len(styles)] for k in range(min(2, len(styles)))] if styles else []
+    refs = [('real_photo.jpg', real)] + [(f'style_ref{k}.jpg', rt.imread(f)) for k, f in enumerate(picks, 1)]
+    refs = [(nm, im) for nm, im in refs if im is not None]
+    night = (no == 3)   # 한 컷은 밤 (따뜻한 불빛)
+    prompt = ('Use your image generation tool to create ONE new photorealistic vertical photo (3:4 portrait) for an Instagram accommodation post. '
+              'real_photo.jpg is a real photo of this accommodation: the building shape, windows, rooms, furniture layout, materials and the view '
+              'must stay the same place - do not invent a different building or room. '
+              + ('The style_ref*.jpg images only show the look to match: soft natural light, warm cozy interior lights (warm white spotlights and lamps), '
+                 'clean minimal styling, gentle cinematic color grading with creamy whites and warm wood tones, high-end interior magazine feel. '
+                 'Do not copy any objects or content from the style references. ' if len(refs) > 1 else
+                 'Look: soft natural light, warm cozy interior lights, clean minimal styling, gentle cinematic color grading, high-end interior magazine feel. ')
+              + CP_DREAM_SEASON.get(season_of(datetime.now().month), '')
+              + ('Make this one a calm night scene: deep blue night sky, warm golden light glowing from inside the windows and small garden lights. ' if night else '')
+              + 'Reframe it as a beautiful eye-level vertical shot by a professional photographer (straight vertical lines, no wide-angle distortion), '
+              'focusing on the most attractive part of the scene: ' + one_line(cut.get('scene') or cut.get('title') or '', 120) + '. '
+              'Tidy the space (no clutter, no signs, no text, no logos, no watermarks). No people at all. '
+              'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
+    return codex_generate(prompt, refs, ratio=3 / 4)
 
 
 def cp_threads(th):
@@ -1840,10 +1874,7 @@ def cp_one(job, it):
             if job.get('style') == 'photo':
                 if not refs:
                     raise RuntimeError('이 컷에 쓸 실제 사진이 없어요')
-                real = refs[0][1]
-                m = rt.text_mask(real)
-                m = halo_mask(real, m) if m is not None else np.zeros(real.shape[:2], np.uint8)
-                out = codex_edit(real, m, mode='ai')
+                out = cp_dream(refs[0][1], c, c['no'])
             else:
                 out = codex_generate(prompt, refs, search=c['kind'] == 'nearby')
             f = Path(it['folder']) / safe_name(f"{c['no']:02d}_{c['title'].split(':')[0]}")
