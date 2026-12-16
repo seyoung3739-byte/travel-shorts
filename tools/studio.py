@@ -1645,8 +1645,11 @@ def cp_prompt(no, cut, first_person, style='vivid'):
 
 
 CP_DREAM_SEASON = {
-    '겨울': 'Make it a quiet snowy winter day: fresh soft snow on the ground, trees, roofs and railings, snow-covered trees outside the windows, '
-            'steam rising from any hot tub or heated pool. ',
+    # 2026-12-17 사용자: 겨울 느낌은 좋은데 배경이 너무 설산 → 눈은 가까운 곳에 살짝만, 뒤 풍경은 실제 사진 그대로
+    '겨울': 'Give it a gentle winter feeling: only a light dusting of snow on nearby surfaces (roof edges, railings, terrace, garden plants), '
+            'crisp clear winter air, warm cozy light, steam rising from any hot tub or heated pool. '
+            'Keep the background landscape exactly as in the real photo: do NOT add snowy mountains, snow-covered forests or ski-resort scenery that are not there '
+            '(sea stays sea, city stays city, green hills stay mostly green with at most a light frost). ',
     '봄': 'Make it a fresh spring day: soft sunlight, fresh green leaves and a few blossoms outside. ',
     '여름': 'Make it a bright early summer day: lush green trees outside, soft dappled sunlight. ',
     '가을': 'Make it a calm autumn day: warm golden leaves outside, soft low sunlight. ',
@@ -1679,7 +1682,7 @@ def cp_dream(real, cut, no, look='photo'):
               + ('Balance it halfway between that warm cozy look and a bright vivid travel-ad look: clear blue sky and clean turquoise water outside, '
                  'brighter and more saturated colors and a bit more contrast than the style references, while the interior keeps its warm golden glow. '
                  if look == 'mix' else '')
-              + CP_DREAM_SEASON.get(season_of(datetime.now().month), '').replace('fresh soft snow', 'thick pristine fluffy snow')
+              + CP_DREAM_SEASON.get(season_of(datetime.now().month), '')
               + ('Make this one a magical night scene: deep navy starry sky with gently falling snowflakes, warm golden light glowing from every window, '
                  'small warm garden lights' + (', a few sparkling string lights' if look == 'mix' else '') + '. ' if night else '')
               + ('This is a close-up detail shot: shallow depth of field, a few beautiful objects in sharp focus in this space '
@@ -1703,8 +1706,8 @@ def cp_pop(real, cut, no):
               'materials, view), but show it as a jaw-dropping, idealized dream version. '
               'Look: bold vivid saturated colors, punchy contrast, crisp HDR detail, glossy polished AI-render quality, dramatic light. '
               + ('Deep blue sky, turquoise clear water, ' if not night else '')
-              + ('pristine thick snow and frosted trees, ' if season == '겨울' else 'lush vivid greenery and flowers, ')
-              + ('magical night: dark navy sky with heavy falling snowflakes, glowing warm windows, sparkling colorful lights and illuminations around, '
+              + ('a light dusting of snow only on nearby roofs, railings and plants, background landscape exactly as in the real photo (no added snowy mountains or forests), ' if season == '겨울' else 'lush vivid greenery and flowers, ')
+              + ('magical night: dark navy sky with softly falling snowflakes, glowing warm windows, sparkling colorful lights and illuminations around, '
                  'steam rising from warm water. ' if night else 'bright sunny day with a few soft clouds. ')
               + ('Close-up detail shot with shallow depth of field, rich colors, this place softly visible behind. ' if detail else
                  'Use a dynamic, impressive angle (high drone view for exteriors, wide low angle for pools and views, wide eye-level for rooms) '
