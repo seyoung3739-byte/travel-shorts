@@ -1330,6 +1330,14 @@ CP_PLAN_LOOK = {
              '인스타 감성 연출을 꼭 넣을 것: 빛(골든아워, 창으로 드는 비스듬한 햇살, 저녁 조명), 낮은 눈높이·앞쪽 소품이나 침구는 살짝 흐리게, '
              '계절 소품(니트 담요, 커피·와인잔, 책, 귤 등). 숙소 정면을 그대로 찍은 예약 사이트 같은 구도는 피할 것. 단 숙소 구조·시설은 사진 그대로. '),
 }
+CP_PHOTO_CUTS = ('cuts: 감성 AI 사진용, 6컷이 모두 서로 다른 종류·장소·거리감이어야 함. 정확히 6개, 이 순서와 title 형식 그대로: 1 외관 전경(낮, 숙소 전체가 보이는 넓은 구도, title 은 "외관: ...") '
+                 '2 침실(침대와 큰 창이 함께 보이는 실내, title "침실: ...") '
+                 '3 거실·라운지·다이닝·주방 중 하나(실내 공간, title "거실: ..." 등) '
+                 '4 스파(수영장·노천탕·자쿠지·욕조 중 가장 멋진 것 하나, 김이 오르는 모습, title "스파: ...") '
+                 '5 디테일(가까이서 찍은 정물 컷: 창가 테이블 위 커피·빵·과일, 포근한 침구, 조명·소품 등 — 그 공간이 찍힌 사진을 refs 로, title "디테일: ...") '
+                 '6 야경(밤의 외관이나 테라스, 창마다 켜진 따뜻한 불빛, title "야경: ..."). '
+                 '실내 사진이 부족하면 2·3번은 사진에 있는 다른 실내 공간으로 바꾸고, 그래도 없으면 테라스·정원처럼 다른 장소로. '
+                 '같은 종류(예: 수영장)를 두 컷 이상 쓰지 말 것, kind 는 모두 place (주변 명소 컷 없음). ')
 CP_NOTICE = '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
 
 
@@ -1540,7 +1548,7 @@ def cp_blog_photos(blogs, most=10):
 def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
     """숙소 정보 + 실제 사진을 보고 훅 문구·캡션·6컷 콘티(JSON)를 짠다. 주변 명소는 웹 검색으로 실제 모습 확인."""
     season = season_of(datetime.now().month)
-    cut1, staging = CP_PLAN_LOOK.get(style) or CP_PLAN_LOOK['vivid']
+    cut1, staging = CP_PLAN_LOOK.get('vivid' if style == 'photo' else style) or CP_PLAN_LOOK['vivid']
     tags = ', '.join(f'img{k:02d}={im["group"] or "사진"}' for k, im in enumerate(info['images'][:len(imgs)], 1))
     prompt = (
         f"첨부 사진 img01~img{len(imgs):02d} 은 쿠팡 트래블에 올라온 숙소 '{info['name']}'의 실제 사진이야 (쿠팡 분류: {tags}). "
@@ -1573,6 +1581,10 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
         '사진에 없는 시설·뷰·구조는 절대 지어내지 말 것 (사진에 바다가 안 보이면 오션뷰 금지, 사진에 없는 수영장·노천탕 금지). '
         '맞는 사진이 없는 장면은 사진이 있는 다른 장면으로 바꿀 것. 6컷은 서로 다른 장소·구도여야 하고, 같은 사진 번호를 두 컷 이상의 refs 에 쓰지 말 것 (비슷한 객실 창가 컷이 두 번 나오면 안 됨). '
         'kind=nearby 컷은 웹 검색으로 그 명소의 실제 생김새를 확인하고 scene 에 실제 모양을 구체적으로 적을 것, refs 는 []. JSON 외에는 아무것도 쓰지 말 것.')
+    if style == 'photo':
+        a, b = prompt.index('cuts: 정확히 6개, 이 순서:'), prompt.index('각 cut 에 "motion"')
+        prompt = prompt[:a] + CP_PHOTO_CUTS + prompt[b:]
+        prompt = prompt.replace('kind=nearby 컷은 웹 검색으로 그 명소의 실제 생김새를 확인하고 scene 에 실제 모양을 구체적으로 적을 것, refs 는 []. ', '')
     exe = codex_exe()
     with tempfile.TemporaryDirectory() as d:
         args = []
@@ -1649,7 +1661,9 @@ def cp_dream(real, cut, no):
     picks = [styles[(no - 1 + k * 3) % len(styles)] for k in range(min(3, len(styles)))] if styles else []
     refs = [('real_photo.jpg', real)] + [(f'style_ref{k}.jpg', rt.imread(f)) for k, f in enumerate(picks, 1)]
     refs = [(nm, im) for nm, im in refs if im is not None]
-    night = (no == 3)   # 한 컷은 밤 (따뜻한 불빛)
+    title = cut.get('title') or ''
+    night = any(w in title for w in ('야경', '밤', '저녁')) or (no == 3 and not cut.get('typed'))   # 밤 컷
+    detail = '디테일' in title
     # 2026-12-16 사용자: "좀 더 AI스러운 느낌" → 예시처럼 매끈하고 몽환적인 AI 렌더 느낌을 더 강하게
     prompt = ('Use your image generation tool to create ONE new dreamy, idealized vertical image (3:4 portrait) for an Instagram accommodation post, '
               'in the polished AI-rendered look of the style_ref*.jpg images. '
@@ -1663,6 +1677,9 @@ def cp_dream(real, cut, no):
               + CP_DREAM_SEASON.get(season_of(datetime.now().month), '').replace('fresh soft snow', 'thick pristine fluffy snow')
               + ('Make this one a magical night scene: deep navy starry sky with gently falling snowflakes, warm golden light glowing from every window, '
                  'small warm garden lights. ' if night else '')
+              + ('This is a close-up detail shot: shallow depth of field, a few beautiful objects in sharp focus in this space '
+                 '(for example coffee and pastries on a table by the window, cozy bedding, a lamp), background softly blurred but still showing this place. '
+                 if detail else '')
               + 'Eye-level vertical shot with perfectly straight vertical lines, focusing on the most attractive part of the scene: '
               + one_line(cut.get('scene') or cut.get('title') or '', 120) + '. '
               'Everything spotless and tidy (no clutter, no signs, no text, no logos, no watermarks). No people at all. '
@@ -1713,7 +1730,7 @@ def cp_last():
         return runs[-1].parent, []
 
 
-def cp_start(links=(), resume=False, n=0, style='vivid'):
+def cp_start(links=(), resume=False, n=0, style='photo'):
     if CP.get('running'):
         return {'error': '쿠팡 숏폼 작업이 이미 돌고 있어요.'}
     if resume:
@@ -1823,7 +1840,7 @@ def cp_one(job, it):
         it['blogUrls'] = [b['url'] for b in blogs]
         job['step'] = f"콘티 짜는 중 ({it['no']}/{n}) · {it['name']}" + (f" (블로그 후기 {len(blogs)}개 참고)" if blogs else '')
         photo = job.get('style') == 'photo'
-        hook, caption, cuts, blog, threads = cp_plan(info, good, blogs, cp_blog_photos(blogs), 'vivid' if photo else job.get('style', 'vivid'))
+        hook, caption, cuts, blog, threads = cp_plan(info, good, blogs, cp_blog_photos(blogs), job.get('style', 'vivid'))
         if photo:   # 사용자 요청(2026-12-16): 쿠팡 실제 사진을 인스타 AI 가공처럼 보정 → 실제 사진이 있는 컷만, 같은 사진은 한 번만
             used, keep = set(), []
             for c in cuts:
@@ -1832,13 +1849,17 @@ def cp_one(job, it):
                     continue
                 used.add(r)
                 c['refs'] = [r]
+                c['typed'] = True
                 keep.append(c)
             for r in range(1, len(it['src']) + 1):   # 6장 안 되면 안 쓴 실제 사진으로 채우기
                 if len(keep) >= 6:
                     break
-                if r not in used and imgs[r - 1] is not None:
+                if r not in used and imgs[r - 1] is not None and not any(same_scene(scene_sig(imgs[r - 1]), scene_sig(imgs[u - 1])) for u in used if imgs[u - 1] is not None):
                     used.add(r)
                     keep.append({'title': f'추가 사진 {r}', 'scene': '쿠팡 실제 사진 보정', 'people': 'none', 'refs': [r], 'kind': 'place'})
+            if keep and not any('야경' in c['title'] or '밤' in c['title'] for c in keep):   # 밤 컷 하나는 꼭
+                outs = [c for c in keep if '외관' not in c['title']] or keep
+                outs[-1]['title'] = '야경: ' + outs[-1]['title'].split(':')[-1].strip()
             cuts = keep
         it['blog'] = blog if any(blog.values()) else {}
         if not cuts:
@@ -2420,7 +2441,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/cp-start':
-                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), req.get('style') if req.get('style') in ('film', 'photo') else 'vivid'))
+                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), req.get('style') if req.get('style') in ('film', 'vivid') else 'photo'))
             if path == '/api/cp-status':
                 return self.send(200, cp_status(bool(req.get('stop'))))
             if path == '/api/open-path':
