@@ -1646,22 +1646,26 @@ def cp_dream(real, cut, no):
     숙소 구조(건물·창·가구 배치·재질)는 실제 사진 그대로."""
     sdir = WORK / '스타일' / '쿠팡감성'
     styles = sorted(sdir.glob('*.jpg')) if sdir.exists() else []
-    picks = [styles[(no - 1 + k * 3) % len(styles)] for k in range(min(2, len(styles)))] if styles else []
+    picks = [styles[(no - 1 + k * 3) % len(styles)] for k in range(min(3, len(styles)))] if styles else []
     refs = [('real_photo.jpg', real)] + [(f'style_ref{k}.jpg', rt.imread(f)) for k, f in enumerate(picks, 1)]
     refs = [(nm, im) for nm, im in refs if im is not None]
     night = (no == 3)   # 한 컷은 밤 (따뜻한 불빛)
-    prompt = ('Use your image generation tool to create ONE new photorealistic vertical photo (3:4 portrait) for an Instagram accommodation post. '
-              'real_photo.jpg is a real photo of this accommodation: the building shape, windows, rooms, furniture layout, materials and the view '
-              'must stay the same place - do not invent a different building or room. '
-              + ('The style_ref*.jpg images only show the look to match: soft natural light, warm cozy interior lights (warm white spotlights and lamps), '
-                 'clean minimal styling, gentle cinematic color grading with creamy whites and warm wood tones, high-end interior magazine feel. '
-                 'Do not copy any objects or content from the style references. ' if len(refs) > 1 else
-                 'Look: soft natural light, warm cozy interior lights, clean minimal styling, gentle cinematic color grading, high-end interior magazine feel. ')
-              + CP_DREAM_SEASON.get(season_of(datetime.now().month), '')
-              + ('Make this one a calm night scene: deep blue night sky, warm golden light glowing from inside the windows and small garden lights. ' if night else '')
-              + 'Reframe it as a beautiful eye-level vertical shot by a professional photographer (straight vertical lines, no wide-angle distortion), '
-              'focusing on the most attractive part of the scene: ' + one_line(cut.get('scene') or cut.get('title') or '', 120) + '. '
-              'Tidy the space (no clutter, no signs, no text, no logos, no watermarks). No people at all. '
+    # 2026-12-16 사용자: "좀 더 AI스러운 느낌" → 예시처럼 매끈하고 몽환적인 AI 렌더 느낌을 더 강하게
+    prompt = ('Use your image generation tool to create ONE new dreamy, idealized vertical image (3:4 portrait) for an Instagram accommodation post, '
+              'in the polished AI-rendered look of the style_ref*.jpg images. '
+              'real_photo.jpg is a real photo of this accommodation: keep it recognizable as the same place (building shape, windows, pool, furniture types, '
+              'materials, view), but freely re-imagine it as a perfect, picture-postcard version of itself. '
+              + ('Match the style_ref*.jpg look strongly: ultra clean and smooth surfaces, glowing soft light, warm golden spotlights and lamps, creamy whites, '
+                 'honey wood tones, airy calm mood, perfectly styled minimal interior, soft haze and gentle glow, flawless symmetrical composition, '
+                 'rich but soft colors, crisp high-detail render quality. Do not copy objects or content from the style references. ' if len(refs) > 1 else
+                 'Look: ultra clean and smooth, glowing soft light, warm golden lamps, creamy whites, honey wood tones, dreamy calm mood, flawless composition, '
+                 'crisp high-detail render quality. ')
+              + CP_DREAM_SEASON.get(season_of(datetime.now().month), '').replace('fresh soft snow', 'thick pristine fluffy snow')
+              + ('Make this one a magical night scene: deep navy starry sky with gently falling snowflakes, warm golden light glowing from every window, '
+                 'small warm garden lights. ' if night else '')
+              + 'Eye-level vertical shot with perfectly straight vertical lines, focusing on the most attractive part of the scene: '
+              + one_line(cut.get('scene') or cut.get('title') or '', 120) + '. '
+              'Everything spotless and tidy (no clutter, no signs, no text, no logos, no watermarks). No people at all. '
               'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
     return codex_generate(prompt, refs, ratio=3 / 4)
 
