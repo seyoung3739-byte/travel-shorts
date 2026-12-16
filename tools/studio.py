@@ -1696,22 +1696,48 @@ def cp_threads(th):
     return {'main': '\n'.join(th['main']), 'reply': reply}
 
 
+CP_TYPE_KO = {'PENSION': '펜션', 'HOTEL': '호텔', 'RESORT': '리조트', 'CAMPING': '캠핑·글램핑', 'MOTEL': '모텔',
+              'POOL_VILLA': '풀빌라', 'GUEST_HOUSE': '게스트하우스', 'HANOK': '한옥'}
+
+
 def cp_write(item):
+    """사용자 요청(2026-12-16): 숙소 폴더 하나에 ① 쿠팡 링크 ② 사진 ③ 특징 글 — 이 세 가지만. 원본사진·프롬프트는 작업용 폴더로."""
     d = Path(item['folder'])
     d.mkdir(parents=True, exist_ok=True)
-    (d / '글.txt').write_text('\n'.join([
-        item['name'], f"쿠팡: {item['link']}", '', '[훅 문구]', *item.get('hook', []), '', '[캡션]', item.get('caption', ''), '',
-        *(['[스레드 본글]', it_th['main'], '', '[스레드 답글] (링크 번호는 쿠팡 인플루언서 페이지 번호로 바꾸기)', it_th['reply'], '']
-          if (it_th := item.get('threads') or {}).get('main') else []),
-        f'[꼭 넣기] {CP_NOTICE}', '[권장] 인스타 올릴 때 "AI 정보" 표시 켜기 (AI로 만든 사진)', '',
-        *(['[블로그 후기 요약 — 글 쓸 때 참고]', *('· 장점: ' + x for x in item['blog'].get('points', [])),
-           *('· 꿀팁: ' + x for x in item['blog'].get('tips', [])), *('· 아쉬운 점: ' + x for x in item['blog'].get('cons', [])),
-           '출처:', *item.get('blogUrls', [])] if item.get('blog') else [])]), encoding='utf8')
-    (d / '프롬프트.txt').write_text('\n\n```\n\n'.join(c['prompt'] for c in item.get('cuts', [])), encoding='utf8')
+    info, feat, blog = item.get('info') or {}, item.get('feat') or {}, item.get('blog') or {}
+    (d / '1_쿠팡링크.txt').write_text('\n'.join([
+        item['name'], item['link'], '', '※ 올릴 때는 쿠팡 파트너스에서 이 링크를 파트너스 링크로 바꿔서 쓰기']), encoding='utf8')
+    it_th = item.get('threads') or {}
+    sec = lambda title, rows: ([f'[{title}]', *rows, ''] if [r for r in rows if r] else [])
+    (d / '3_특징글.txt').write_text('\n'.join([
+        item['name'], '',
+        *sec('한 줄 요약', [feat.get('pin') or '']),
+        *sec('기본 정보', [x for x in (
+            f"종류: {CP_TYPE_KO.get(info.get('type'), info.get('type'))}" if info.get('type') else '',
+            f"위치: {info.get('address')}" if info.get('address') else '',
+            f"가까운 곳: {info.get('landmark')}" if info.get('landmark') else '',
+            f"가격: 평일 1박 2인 {info['price']:,}원부터" if info.get('price') else '',
+            f"평점: {info.get('rating')}" if info.get('rating') else '') if x]),
+        *sec('특징', ['✔️ ' + x for x in feat.get('points') or []] + ['· ' + x for x in blog.get('points') or []]),
+        *sec('꿀팁', ['· ' + x for x in blog.get('tips') or []]),
+        *sec('아쉬운 점', ['· ' + x for x in blog.get('cons') or []]),
+        *sec('시설', [', '.join((info.get('facilities') or [])[:30])]),
+        '=' * 40, '아래는 올릴 때 쓰는 글', '=' * 40, '',
+        *sec('훅 문구 (사진 위 글씨)', item.get('hook', [])),
+        *sec('인스타 캡션', [item.get('caption', '')]),
+        *(sec('스레드 본글', [it_th['main']]) + sec('스레드 답글 (링크 번호는 쿠팡 인플루언서 페이지 번호로 바꾸기)', [it_th['reply']]) if it_th.get('main') else []),
+        f'[꼭 넣기] {CP_NOTICE}', '[권장] 인스타 올릴 때 "AI 정보" 표시 켜기 (AI로 만든 사진)',
+        *(['', '[후기 출처]', *item.get('blogUrls', [])] if item.get('blogUrls') else [])]), encoding='utf8')
+    w = d / '작업용'
+    w.mkdir(exist_ok=True)
+    (w / '프롬프트.txt').write_text('\n\n```\n\n'.join(c['prompt'] for c in item.get('cuts', [])), encoding='utf8')
     if any(c.get('motion') for c in item.get('cuts', [])):   # 드리미나 같은 '사진 1장 → 영상' 용
-        (d / '영상프롬프트.txt').write_text('\n\n'.join(
+        (w / '영상프롬프트.txt').write_text('\n\n'.join(
             f"{c['no']:02d} ({c['title']}) — 사진: {Path(c['file']).name if c.get('file') else '(아직 없음)'}\n{c.get('motion') or ''}"
             for c in item.get('cuts', [])), encoding='utf8')
+    for old in ('글.txt', '프롬프트.txt', '영상프롬프트.txt'):   # 예전 방식 파일 정리
+        if (d / old).exists():
+            (d / old).unlink()
 
 
 def cp_save_list(job):
@@ -1786,7 +1812,7 @@ def cp_run(job):
             zpath = downloads_dir() / f'숙소딸깍_쿠팡숏폼{len(job["items"])}개_{d.name}.zip'
             with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_STORED) as z:
                 for f in sorted(d.rglob('*')):
-                    if f.is_file() and '원본사진' not in f.parts and f.name != '목록.json':
+                    if f.is_file() and '원본사진' not in f.parts and '작업용' not in f.parts and f.name != '목록.json':
                         z.write(f, f'{d.name}/{f.relative_to(d).as_posix()}')
             job['zip'] = str(zpath)
             if not os.environ.get('NO_BROWSER'):
@@ -1810,7 +1836,7 @@ def cp_one(job, it):
         it.update({'info': info, 'name': info['name'], 'link': info['link'],
                    'folder': str(Path(job['dir']) / safe_name(f"{it['no']:02d}_{info['name']}"))})
     info = it['info']
-    srcdir = Path(it['folder']) / '원본사진'
+    srcdir = Path(it['folder']) / '작업용' / '원본사진'
     srcdir.mkdir(parents=True, exist_ok=True)
     if len(it.get('src') or []) < len(info['images']):
         it['src'] = []
@@ -1869,7 +1895,7 @@ def cp_one(job, it):
             c['no'] = k
             c['prompt'] = cp_prompt(k, c, first, 'vivid' if job.get('style') == 'photo' else job.get('style', 'vivid'))
             c['refFiles'] = [it['src'][r - 1] for r in c['refs'] if r - 1 < len(it['src'])]
-        it.update({'hook': hook, 'caption': caption, 'cuts': cuts, 'threads': cp_threads(threads)})
+        it.update({'hook': hook, 'caption': caption, 'cuts': cuts, 'threads': cp_threads(threads), 'feat': threads})
         cp_write(it)
         cp_save_list(job)
     # 3) 컷마다 사진 만들기 (한 장씩, 이미 만든 컷은 건너뜀 → 이어서 하기 가능)
@@ -1902,7 +1928,7 @@ def cp_one(job, it):
                 out = cp_dream(refs[0][1], c, c['no'])
             else:
                 out = codex_generate(prompt, refs, search=c['kind'] == 'nearby')
-            f = Path(it['folder']) / safe_name(f"{c['no']:02d}_{c['title'].split(':')[0]}")
+            f = Path(it['folder']) / safe_name(f"2_사진{c['no']:02d}_{c['title'].split(':')[0]}")
             f = f.with_suffix('.jpg')
             save_img(f, out)
             c['file'] = save_img_rel(f)
