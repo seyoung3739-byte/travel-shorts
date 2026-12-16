@@ -1784,14 +1784,31 @@ def cp_one(job, it):
         blogs = cp_blogs(info)
         it['blogUrls'] = [b['url'] for b in blogs]
         job['step'] = f"콘티 짜는 중 ({it['no']}/{n}) · {it['name']}" + (f" (블로그 후기 {len(blogs)}개 참고)" if blogs else '')
-        hook, caption, cuts, blog, threads = cp_plan(info, good, blogs, cp_blog_photos(blogs), job.get('style', 'vivid'))
+        photo = job.get('style') == 'photo'
+        hook, caption, cuts, blog, threads = cp_plan(info, good, blogs, cp_blog_photos(blogs), 'vivid' if photo else job.get('style', 'vivid'))
+        if photo:   # 사용자 요청(2026-12-16): 쿠팡 실제 사진을 인스타 AI 가공처럼 보정 → 실제 사진이 있는 컷만, 같은 사진은 한 번만
+            used, keep = set(), []
+            for c in cuts:
+                r = next((r for r in c['refs'] if r - 1 < len(it['src']) and r not in used), None)
+                if r is None or c.get('kind') == 'nearby':
+                    continue
+                used.add(r)
+                c['refs'] = [r]
+                keep.append(c)
+            for r in range(1, len(it['src']) + 1):   # 6장 안 되면 안 쓴 실제 사진으로 채우기
+                if len(keep) >= 6:
+                    break
+                if r not in used and imgs[r - 1] is not None:
+                    used.add(r)
+                    keep.append({'title': f'추가 사진 {r}', 'scene': '쿠팡 실제 사진 보정', 'people': 'none', 'refs': [r], 'kind': 'place'})
+            cuts = keep
         it['blog'] = blog if any(blog.values()) else {}
         if not cuts:
             raise RuntimeError('실제 사진으로 만들 수 있는 장면이 없어요')
         first = next((k for k, c in enumerate(cuts, 1) if c['people'] == 'one'), 0)
         for k, c in enumerate(cuts, 1):
             c['no'] = k
-            c['prompt'] = cp_prompt(k, c, first, job.get('style', 'vivid'))
+            c['prompt'] = cp_prompt(k, c, first, 'vivid' if job.get('style') == 'photo' else job.get('style', 'vivid'))
             c['refFiles'] = [it['src'][r - 1] for r in c['refs'] if r - 1 < len(it['src'])]
         it.update({'hook': hook, 'caption': caption, 'cuts': cuts, 'threads': cp_threads(threads)})
         cp_write(it)
@@ -1820,7 +1837,15 @@ def cp_one(job, it):
                   + guide + '아래 지시대로 만들어: ' + c['prompt'].split('\n\n', 1)[-1]
                   + ' Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
         try:
-            out = codex_generate(prompt, refs, search=c['kind'] == 'nearby')
+            if job.get('style') == 'photo':
+                if not refs:
+                    raise RuntimeError('이 컷에 쓸 실제 사진이 없어요')
+                real = refs[0][1]
+                m = rt.text_mask(real)
+                m = halo_mask(real, m) if m is not None else np.zeros(real.shape[:2], np.uint8)
+                out = codex_edit(real, m, mode='ai')
+            else:
+                out = codex_generate(prompt, refs, search=c['kind'] == 'nearby')
             f = Path(it['folder']) / safe_name(f"{c['no']:02d}_{c['title'].split(':')[0]}")
             f = f.with_suffix('.jpg')
             save_img(f, out)
@@ -2360,7 +2385,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/cp-start':
-                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), 'film' if req.get('style') == 'film' else 'vivid'))
+                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), req.get('style') if req.get('style') in ('film', 'photo') else 'vivid'))
             if path == '/api/cp-status':
                 return self.send(200, cp_status(bool(req.get('stop'))))
             if path == '/api/open-path':
