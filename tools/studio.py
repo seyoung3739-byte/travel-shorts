@@ -1739,7 +1739,10 @@ def cp_grade(real, look='photo'):
               'This is ONLY a color and light retouch: keep the exact same framing, aspect ratio, camera angle, building, rooms, furniture, '
               'objects, trees, plants, sky shape and landscape - do not add, remove, move or redraw anything. '
               'Apply ' + CP_GRADE.get(look, CP_GRADE['photo']) + '. Improve exposure and white balance, lift shadows a little, '
-              'make it a bit sharper and cleaner, with a subtle polished, slightly AI-enhanced magazine finish (keep it looking like a real photo). '
+              'make it sharper and cleaner with a noticeably polished, moderately AI-enhanced travel-ad finish: richer luminous colors, '
+              'a light soft glow on bright areas and lamps, smooth clean surfaces, clear HDR-like depth - '
+              'clearly retouched and a little dreamy, but still believable as a real photo, not overdone, not cartoonish. '
+              'Keep signs and building lettering exactly as in the photo (do not rewrite, sharpen into new words or invent names). '
               'Only remove overlaid text, watermarks or logos if there are any. '
               'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
     out = codex_generate(prompt, [('real_photo.jpg', real)], ratio=max(w / h, 0.3))
