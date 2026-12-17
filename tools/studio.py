@@ -1772,6 +1772,20 @@ def cp_grade(real, look='photo'):
     return cv2.resize(out, (w, h), interpolation=cv2.INTER_CUBIC)
 
 
+def cp_fit(im, w=1080, h=1350):
+    """모든 사진을 같은 크기(세로 4:5, 인스타·스레드 기본)로: 가운데 기준으로 잘라 맞춤."""
+    ih, iw = im.shape[:2]
+    if iw / ih > w / h:
+        nw = int(ih * w / h)
+        x = (iw - nw) // 2
+        im = im[:, x:x + nw]
+    else:
+        nh = int(iw * h / w)
+        y = max(0, (ih - nh) // 2 - (ih - nh) // 8)   # 세로가 길면 살짝 위쪽을 살림
+        im = im[y:y + nh]
+    return cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA if im.shape[1] > w else cv2.INTER_CUBIC)
+
+
 def cp_photo_ok(im):
     """사진 컷으로 쓸 수 있는 실제 사진인지 — 티켓 상세 설명의 세로로 긴 글자 포스터는 뺌."""
     return im is not None and im.shape[0] <= im.shape[1] * 1.5
@@ -2065,8 +2079,10 @@ def cp_one(job, it):
         hook, caption, cuts, blog, threads = cp_plan(info, good, blogs[:5], cp_blog_photos(blogs[:5]), job.get('style', 'vivid'))
         if photo:   # 사용자 요청(2026-12-16): 쿠팡 실제 사진을 인스타 AI 가공처럼 보정 → 실제 사진이 있는 컷만, 같은 사진은 한 번만
             used, keep = set(), []
+            job['step'] = f"사람 나온 사진 빼는 중 ({it['no']}/{n}) · {it['name']}"
+            withp = {k for k, f in enumerate(people_flags([im if im is not None else np.zeros((64, 64, 3), np.uint8) for im in imgs]), 1) if f}   # 2026-12-18: 쿠팡 원본에 사람 나온 사진은 색감 보정만 하니 아예 뺌
             for c in cuts:
-                r = next((r for r in c['refs'] if r - 1 < len(it['src']) and r not in used and cp_photo_ok(imgs[r - 1])), None)
+                r = next((r for r in c['refs'] if r - 1 < len(it['src']) and r not in used and r not in withp and cp_photo_ok(imgs[r - 1])), None)
                 if r is None or c.get('kind') == 'nearby':
                     continue
                 used.add(r)
@@ -2076,7 +2092,7 @@ def cp_one(job, it):
             for r in range(1, len(it['src']) + 1):   # 6장 안 되면 안 쓴 실제 사진으로 채우기
                 if len(keep) >= 7:
                     break
-                if r not in used and cp_photo_ok(imgs[r - 1]) and not any(same_scene(scene_sig(imgs[r - 1]), scene_sig(imgs[u - 1])) for u in used if imgs[u - 1] is not None):
+                if r not in used and r not in withp and cp_photo_ok(imgs[r - 1]) and not any(same_scene(scene_sig(imgs[r - 1]), scene_sig(imgs[u - 1])) for u in used if imgs[u - 1] is not None):
                     used.add(r)
                     keep.append({'title': f'추가 사진 {r}', 'scene': '쿠팡 실제 사진 보정', 'people': 'none', 'refs': [r], 'kind': 'place'})
             # 2026-12-18 사용자: 클릭 유도 → 5장 = 블로그 글 기반 '주인공 컷' 2장 + 쿠팡 '와' 컷 3장 (예쁜 컷 먼저)
@@ -2143,6 +2159,8 @@ def cp_one(job, it):
                 out = codex_generate(prompt, refs, search=c['kind'] == 'nearby')
             f = Path(it['folder']) / safe_name(f"2_사진{c['no']:02d}_{c['title'].split(':')[0]}")
             f = f.with_suffix('.jpg')
+            if job.get('style') in ('photo', 'pop', 'mix'):
+                out = cp_fit(out)   # 2026-12-18 사용자: 사진 크기 맞추기 → 전부 세로 4:5 (1080x1350)
             save_img(f, out)
             c['file'] = save_img_rel(f)
             c.pop('error', None)
