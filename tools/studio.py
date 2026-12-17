@@ -1786,6 +1786,25 @@ def cp_fit(im, w=1080, h=1350):
     return cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA if im.shape[1] > w else cv2.INTER_CUBIC)
 
 
+def cp_renumber(it):
+    """못 만든 컷은 빼고 남은 사진 파일 이름을 2_사진01, 02, … 순서대로 다시 붙인다."""
+    keep = [c for c in it['cuts'] if c.get('file')]
+    tmp = []
+    for c in keep:   # 이름 겹치지 않게 임시 이름으로 먼저
+        f = WORK / urllib.parse.unquote(c['file'].replace('/files/', '', 1))
+        t = f.with_name('_tmp_' + f.name)
+        if f.exists():
+            f.rename(t)
+        tmp.append(t)
+    for k, (c, t) in enumerate(zip(keep, tmp), 1):
+        c['no'] = k
+        f = (Path(it['folder']) / safe_name(f"2_사진{k:02d}_{c['title'].split(':')[0]}")).with_suffix('.jpg')
+        if t.exists():
+            t.rename(f)
+        c['file'] = save_img_rel(f)
+    it['cuts'] = keep
+
+
 def cp_photo_ok(im):
     """사진 컷으로 쓸 수 있는 실제 사진인지 — 티켓 상세 설명의 세로로 긴 글자 포스터는 뺌."""
     return im is not None and im.shape[0] <= im.shape[1] * 1.5
@@ -2082,7 +2101,7 @@ def cp_one(job, it):
             job['step'] = f"사람 나온 사진 빼는 중 ({it['no']}/{n}) · {it['name']}"
             withp = {k for k, f in enumerate(people_flags([im if im is not None else np.zeros((64, 64, 3), np.uint8) for im in imgs]), 1) if f}   # 2026-12-18: 쿠팡 원본에 사람 나온 사진은 색감 보정만 하니 아예 뺌
             for c in cuts:
-                r = next((r for r in c['refs'] if r - 1 < len(it['src']) and r not in used and r not in withp and cp_photo_ok(imgs[r - 1])), None)
+                r = next((r for r in c['refs'] if r - 1 < len(it['src']) and r not in used and r not in withp and cp_photo_ok(imgs[r - 1]) and info['images'][r - 1].get('group') != '상세 설명'), None)
                 if r is None or c.get('kind') == 'nearby':
                     continue
                 used.add(r)
@@ -2092,7 +2111,7 @@ def cp_one(job, it):
             for r in range(1, len(it['src']) + 1):   # 6장 안 되면 안 쓴 실제 사진으로 채우기
                 if len(keep) >= 7:
                     break
-                if r not in used and r not in withp and cp_photo_ok(imgs[r - 1]) and not any(same_scene(scene_sig(imgs[r - 1]), scene_sig(imgs[u - 1])) for u in used if imgs[u - 1] is not None):
+                if r not in used and r not in withp and cp_photo_ok(imgs[r - 1]) and info['images'][r - 1].get('group') != '상세 설명' and not any(same_scene(scene_sig(imgs[r - 1]), scene_sig(imgs[u - 1])) for u in used if imgs[u - 1] is not None):
                     used.add(r)
                     keep.append({'title': f'추가 사진 {r}', 'scene': '쿠팡 실제 사진 보정', 'people': 'none', 'refs': [r], 'kind': 'place'})
             # 2026-12-18 사용자: 클릭 유도 → 5장 = 블로그 글 기반 '주인공 컷' 2장 + 쿠팡 '와' 컷 3장 (예쁜 컷 먼저)
@@ -2170,6 +2189,8 @@ def cp_one(job, it):
             c['error'] = str(e)
             print('쿠팡 컷 실패', it['name'], c['title'], e)
         cp_save_list(job)
+    if not job['stop'] and any(not c.get('file') for c in it['cuts']) and sum(1 for c in it['cuts'] if c.get('file')) >= 5:
+        cp_renumber(it)   # 2026-12-18: 못 만든 컷은 빼고 사진 번호를 1,2,3… 빈칸 없이
     bad = sum(1 for c in it['cuts'] if not c.get('file'))
     # 사진 6장 → 숏폼 영상 자동 만들기는 뺌 (2026-12-14 사용자: "숏폼 빼주삼 구림"). 영상은 영상프롬프트.txt 로 드리미나 등에서.
     it['state'] = '끝' if not bad else ('끝 (중지)' if job['stop'] else f'끝 ({bad}컷 못 만듦)')
