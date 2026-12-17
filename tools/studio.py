@@ -1564,10 +1564,11 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
            + '그리고 JSON 에 "blog":{"points":["장점 요약"],"tips":["꿀팁 요약"],"cons":["아쉬운 점 요약"]} 도 넣을 것 (각 2~5개, 짧게). ' if blogs else '')
         + 
         f"이 숙소를 소개하는 인스타 숏폼(세로 사진 6장 슬라이드)과 스레드 글을 기획해줘. 계절은 {season}. "
-        + (f"가격: 평일 1박 2인 최저 {info['price']:,}원 (글에는 '1박 {info['price'] // 10000}만원대'처럼만). " if info.get('price') else '가격 정보 없음 (가격은 쓰지 말 것). ')
-        + '반드시 JSON 하나만 출력: {"hook":["줄1","줄2"],"caption":"...","threads":{"main":["줄1","줄2"],"pin":"...","points":["...","...","..."]},"cuts":[{"title":"...","scene":"...","people":"none","refs":[1],"kind":"place"}]}. '
-        'threads: 스레드에 올릴 글. main 은 본글 4~6줄 반말 구어체 — 첫 줄은 비싼 대안과 비교하거나 반전으로 시선 끌기(예: 돈 많이 드는 곳 가지 말고 여기 가;;), '
-        '그다음 줄들은 이 숙소만의 구체적인 사실을 숫자와 함께(가격, 거리, 크기, 시설 수), ㄷㄷ·;;·ㅋㅋㅋ 같은 말투 조금, 마지막 줄은 이 숙소를 한 줄로 정의. '
+        + (f"가격: 평일 1박 2인 최저 {info['price']:,}원 — 글에는 정확한 숫자 절대 쓰지 말고 '1박 {price_vague(info['price'])}'처럼 애매하게만. " if info.get('price') else '가격 정보 없음 (가격은 쓰지 말 것). ')
+        + '반드시 JSON 하나만 출력: {"hook":["줄1","줄2"],"caption":"...","threads":{"main":[["본문1 문단1","본문1 문단2","본문1 문단3"],["본문2 문단1","..."],["본문3 문단1","..."]],"pin":"...","points":["...","...","..."]},"cuts":[{"title":"...","scene":"...","people":"none","refs":[1],"kind":"place"}]}. '
+        'threads: 스레드에 올릴 글. main 은 서로 다른 각도의 본문 정확히 3개 (2026-12-18 사용자 예시 말투): '
+        '① 숨은 곳 발견·썰 풀기(예: 서울에서 1시간 거리에 이런 데 숨어있는 거 실화냐;;) ② 돈·고생 아끼라는 반전(예: ~하느라 고생하지 마;;) ③ 가성비·가격 썰(예: 1박 20만원 후반대로 ~ 잡은 썰 푼다ㅋㅋㅋ). '
+        '각 본문은 문단 2~3개, 문단은 1~2문장 반말 구어체, ㅋㅋㅋ·;;·ㄷㄷ·🔥 를 자연스럽게, 이 숙소만의 구체적 사실(뷰·스파·바비큐·거리·시설) 넣기, 마지막 문단은 저장해둬·나만 알고 싶음 같은 한 방. '
         'pin 은 답글 첫 줄 📍 뒤에 붙일 숙소 한 줄 요약(이름 없이, 예: 전 객실 오션뷰 온천 리조트). points 는 답글의 ✔️ 항목 정확히 3개 — 각각 한 문장, 구체적인 시설·객실·위치 장점과 숫자. '
         '숫자·사실은 쿠팡 정보·블로그 후기·사진으로 확인된 것만. 숙소 이름은 threads 에도 절대 쓰지 말 것. '
         '숙소 이름은 hook·caption·해시태그 어디에도 절대 쓰지 말 것 (어딘지 궁금해서 링크를 누르게). 위치는 서해 바다 앞, 강원도 숲속처럼 넓은 지역까지만. '
@@ -1622,7 +1623,11 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
     blog = plan.get('blog') if isinstance(plan.get('blog'), dict) else {}
     blog = {k: [one_line(x, 120) for x in (blog.get(k) or []) if str(x).strip()][:5] for k in ('points', 'tips', 'cons')}
     th = plan.get('threads') if isinstance(plan.get('threads'), dict) else {}
-    threads = {'main': [one_line(x, 80) for x in (th.get('main') or []) if str(x).strip()][:7], 'pin': one_line(th.get('pin'), 80),
+    mains = th.get('main') or []
+    if mains and not any(isinstance(x, list) for x in mains):   # 예전 형식(줄 목록 하나) → 본문 하나
+        mains = [mains]
+    mains = [[one_line(p, 160) for p in (b if isinstance(b, list) else [b]) if str(p).strip()] for b in mains]
+    threads = {'main': [b for b in mains if b][:3], 'pin': one_line(th.get('pin'), 80),
                'points': [one_line(x, 160) for x in (th.get('points') or []) if str(x).strip()][:3]}
     return hook, str(plan.get('caption') or '').replace('\\n', '\n').strip(), cuts, blog, threads
 
@@ -1844,7 +1849,18 @@ def cp_threads(th):
         return {}
     reply = '\n'.join([f"📍 {th.get('pin') or ''}".strip(), '프로필 > 링크 [ 번 ] 에 정리해뒀어!', '-' * 40,
                        *('✔️ ' + x for x in th.get('points') or []), '', CP_NOTICE])
-    return {'main': '\n'.join(th['main']), 'reply': reply}
+    bodies = [b if isinstance(b, list) else [b] for b in th['main']] if any(isinstance(b, list) for b in th['main']) else [th['main']]
+    main = '\n\n'.join(f'===== 본문 {k} =====\n' + '\n\n'.join(b) for k, b in enumerate(bodies, 1))
+    return {'main': main, 'reply': reply}
+
+
+def price_vague(p):
+    """가격 애매하게 (2026-12-18 사용자: 27만원대는 가격이 다 나오니까 '20만원 후반대'처럼)."""
+    man = int(p) // 10000
+    if man < 10:
+        return '10만원 안쪽'
+    r = man % 10
+    return f"{man - r}만원 {'초반' if r < 4 else '중반' if r < 7 else '후반'}대"
 
 
 CP_TYPE_KO = {'PENSION': '펜션', 'HOTEL': '호텔', 'RESORT': '리조트', 'CAMPING': '캠핑·글램핑', 'MOTEL': '모텔',
@@ -1876,7 +1892,7 @@ def cp_write(item):
         '=' * 40, '아래는 올릴 때 쓰는 글', '=' * 40, '',
         *sec('훅 문구 (사진 위 글씨)', item.get('hook', [])),
         *sec('인스타 캡션', [item.get('caption', '')]),
-        *(sec('스레드 본글', [it_th['main']]) + sec('스레드 답글 (링크 번호는 쿠팡 인플루언서 페이지 번호로 바꾸기)', [it_th['reply']]) if it_th.get('main') else []),
+        *(sec('스레드 본문 (3개 중 골라 쓰기)', [it_th['main']]) + sec('스레드 답글 (링크 번호는 쿠팡 인플루언서 페이지 번호로 바꾸기)', [it_th['reply']]) if it_th.get('main') else []),
         f'[꼭 넣기] {CP_NOTICE}', '[권장] 인스타 올릴 때 "AI 정보" 표시 켜기 (AI로 만든 사진)',
         *(['', '[후기 출처]', *item.get('blogUrls', [])] if item.get('blogUrls') else [])]), encoding='utf8')
     w = d / '작업용'
