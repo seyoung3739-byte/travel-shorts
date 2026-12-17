@@ -1337,7 +1337,9 @@ CP_PHOTO_CUTS = ('cuts: 감성 AI 사진용, 6컷이 모두 서로 다른 종류
                  '5 디테일(가까이서 찍은 정물 컷: 창가 테이블 위 커피·빵·과일, 포근한 침구, 조명·소품 등 — 그 공간이 찍힌 사진을 refs 로, title "디테일: ...") '
                  '6 야경(밤의 외관이나 테라스, 창마다 켜진 따뜻한 불빛, title "야경: ..."). '
                  '실내 사진이 부족하면 2·3번은 사진에 있는 다른 실내 공간으로 바꾸고, 그래도 없으면 테라스·정원처럼 다른 장소로. '
-                 '같은 종류(예: 수영장)를 두 컷 이상 쓰지 말 것, kind 는 모두 place (주변 명소 컷 없음). ')
+                 '같은 종류(예: 수영장)를 두 컷 이상 쓰지 말 것, kind 는 모두 place (주변 명소 컷 없음). '
+                 '[실사 유지] scene 에는 실제 사진에 보이는 것만 쓸 것: 눈·서리·눈 덮인 나무·소나무 숲·나뭇가지 프레임처럼 사진에 없는 자연을 덧붙이지 말 것. '
+                 '계절감은 햇빛·조명·김(수증기)으로만 표현. ')
 CP_NOTICE = '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
 
 
@@ -1717,6 +1719,7 @@ def cp_dream(real, cut, no, look='photo', snowy=True):
                  if detail else '')
               + 'Eye-level vertical shot with perfectly straight vertical lines, focusing on the most attractive part of the scene: '
               + one_line(cut.get('scene') or cut.get('title') or '', 120) + '. '
+              'Do NOT add any trees, pine branches, bushes, plants or foliage that are not in the real photo - no foreground branches framing the shot. '
               'Everything spotless and tidy (no clutter, no signs, no text, no logos, no watermarks). No people at all. '
               'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
     return codex_generate(prompt, refs, ratio=3 / 4)
@@ -1732,6 +1735,7 @@ def cp_twilight(real, cut):
               'with the first stars, a thin glowing band of orange-pink light on the horizon, the water surface glowing and mirroring the sky and warm lights, '
               'soft mist or steam drifting over the water, a few warm lights glowing, calm cinematic mood. Photoreal, like a professional long-exposure camera shot, '
               'not an illustration. Focus on: ' + one_line(cut.get('scene') or cut.get('title') or '', 120) + '. '
+              'Do NOT add any trees, pine branches, bushes, plants or foliage that are not in the real photo - no foreground branches framing the shot. '
               'No text, no logos, no watermarks, no people at all. '
               'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
     return codex_generate(prompt, [('real_photo.jpg', real)], ratio=3 / 4)
@@ -1755,6 +1759,7 @@ def cp_pop(real, cut, no, snowy=True):
                  'Use a dynamic, impressive angle (high drone view for exteriors, wide low angle for pools and views, wide eye-level for rooms) '
                  'with perfectly straight vertical lines. ')
               + 'Focus on: ' + one_line(cut.get('scene') or title, 120) + '. '
+              'Do NOT add any trees, pine branches, bushes, plants or foliage that are not in the real photo - no foreground branches framing the shot. '
               'Spotless and tidy, no text, no logos, no watermarks, no people at all. '
               'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
     return codex_generate(prompt, [('real_photo.jpg', real)], ratio=3 / 4)
