@@ -1645,11 +1645,10 @@ def cp_prompt(no, cut, first_person, style='vivid'):
 
 
 CP_DREAM_SEASON = {
-    # 2026-12-17 사용자: 겨울 느낌은 좋은데 배경이 너무 설산 → 눈은 가까운 곳에 살짝만, 뒤 풍경은 실제 사진 그대로
-    '겨울': 'Give it a gentle winter feeling: only a light dusting of snow on nearby surfaces (roof edges, railings, terrace, garden plants), '
-            'crisp clear winter air, warm cozy light, steam rising from any hot tub or heated pool. '
-            'Keep the background landscape exactly as in the real photo: do NOT add snowy mountains, snow-covered forests or ski-resort scenery that are not there '
-            '(sea stays sea, city stays city, green hills stay mostly green with at most a light frost). ',
+    # 2026-12-17 사용자: 어딜 가나 눈 덮인 나무 → 실사에 없는 눈은 넣지 않고 실사폼 유지. 겨울 느낌은 빛·조명·김으로만
+    '겨울': 'Give it a cozy winter mood using only light: low warm winter sunlight or soft overcast, warm interior lights, '
+            'steam rising from any hot tub or heated pool. Do NOT add any snow, frost or snow-covered trees - keep every tree, plant, '
+            'ground and the background landscape exactly as they look in the real photo. ',
     '봄': 'Make it a fresh spring day: soft sunlight, fresh green leaves and a few blossoms outside. ',
     '여름': 'Make it a bright early summer day: lush green trees outside, soft dappled sunlight. ',
     '가을': 'Make it a calm autumn day: warm golden leaves outside, soft low sunlight. ',
@@ -1671,10 +1670,13 @@ def cp_snowy(info):
 
 def cp_season_text(snowy):
     season = season_of(datetime.now().month)
-    if season == '겨울' and not snowy:
+    if season == '겨울' and False:   # 눈은 이제 어느 지역에도 새로 넣지 않음 (위 '겨울' 문구가 공통)
         return ('Give it a clear crisp winter feeling WITHOUT any snow (this region rarely gets snow): bright low winter sunlight, clear blue sky, '
                 'warm cozy light, steam rising from any hot tub or heated pool. No snow anywhere. ')
     return CP_DREAM_SEASON.get(season, '')
+
+
+CP_STYLE_NOSNOW = ('06', '07')   # 작업실/스타일/쿠팡감성 중 눈이 안 나온 예시 (테이블 정물, 원목 다락방)
 
 
 def cp_dream(real, cut, no, look='photo', snowy=True):
@@ -1685,6 +1687,7 @@ def cp_dream(real, cut, no, look='photo', snowy=True):
         return cp_pop(real, cut, no, snowy)
     sdir = WORK / '스타일' / '쿠팡감성'
     styles = sorted(sdir.glob('*.jpg')) if sdir.exists() else []
+    styles = [f for f in styles if f.stem in CP_STYLE_NOSNOW] or styles
     picks = [styles[(no - 1 + k * 3) % len(styles)] for k in range(min(1 if look == 'mix' else 3, len(styles)))] if styles else []
     refs = [('real_photo.jpg', real)] + [(f'style_ref{k}.jpg', rt.imread(f)) for k, f in enumerate(picks, 1)]
     refs = [(nm, im) for nm, im in refs if im is not None]
@@ -1695,7 +1698,7 @@ def cp_dream(real, cut, no, look='photo', snowy=True):
     prompt = ('Use your image generation tool to create ONE new dreamy, idealized vertical image (3:4 portrait) for an Instagram accommodation post, '
               'in the polished AI-rendered look of the style_ref*.jpg images. '
               'real_photo.jpg is a real photo of this accommodation: keep it recognizable as the same place (building shape, windows, pool, furniture types, '
-              'materials, view), but freely re-imagine it as a perfect, picture-postcard version of itself. '
+              'materials, view), and keep it a real photograph (photoreal, like a professional camera shot, not an illustration): only perfect the light, color, styling and framing. '
               + ('Match the style_ref*.jpg look strongly: ultra clean and smooth surfaces, glowing soft light, warm golden spotlights and lamps, creamy whites, '
                  'honey wood tones, airy calm mood, perfectly styled minimal interior, soft haze and gentle glow, flawless symmetrical composition, '
                  'rich but soft colors, crisp high-detail render quality. Do not copy objects or content from the style references. ' if len(refs) > 1 else
@@ -1705,7 +1708,7 @@ def cp_dream(real, cut, no, look='photo', snowy=True):
                  'brighter and more saturated colors and a bit more contrast than the style references, while the interior keeps its warm golden glow. '
                  if look == 'mix' else '')
               + cp_season_text(snowy)
-              + ('Make this one a magical night scene: deep navy starry sky' + (' with gently falling snowflakes' if snowy else '') + ', warm golden light glowing from every window, '
+              + ('Make this one a magical night scene: deep navy starry sky' + ', warm golden light glowing from every window, '
                  'small warm garden lights' + (', a few sparkling string lights' if look == 'mix' else '') + '. ' if night else '')
               + ('This is a close-up detail shot: shallow depth of field, a few beautiful objects in sharp focus in this space '
                  '(for example coffee and pastries on a table by the window, cozy bedding, a lamp), background softly blurred but still showing this place. '
@@ -1725,11 +1728,11 @@ def cp_pop(real, cut, no, snowy=True):
     season = season_of(datetime.now().month)
     prompt = ('Use your image generation tool to create ONE new eye-catching vertical image (3:4 portrait) for a viral travel post on Threads/Instagram. '
               'real_photo.jpg is a real photo of this accommodation: keep it recognizable as the same place (building shape, windows, pool, furniture, '
-              'materials, view), but show it as a jaw-dropping, idealized dream version. '
+              'materials, view), and keep it a real photograph (photoreal, like a professional camera shot, not an illustration): only make the light, color and framing jaw-dropping. '
               'Look: bold vivid saturated colors, punchy contrast, crisp HDR detail, glossy polished AI-render quality, dramatic light. '
               + ('Deep blue sky, turquoise clear water, ' if not night else '')
-              + ('a light dusting of snow only on nearby roofs, railings and plants, background landscape exactly as in the real photo (no added snowy mountains or forests), ' if season == '겨울' and snowy else 'crisp clear winter sunlight with NO snow anywhere (this region rarely gets snow), ' if season == '겨울' else 'lush vivid greenery and flowers, ')
-              + ('magical night: dark navy sky' + (' with softly falling snowflakes' if snowy else ' full of stars') + ', glowing warm windows, sparkling colorful lights and illuminations around, '
+              + ('crisp clear winter sunlight, NO added snow or snow-covered trees anywhere, every tree, plant and the landscape exactly as in the real photo, ' if season == '겨울' else 'lush vivid greenery and flowers, ')
+              + ('magical night: dark navy sky' + ' full of stars' + ', glowing warm windows, sparkling colorful lights and illuminations around, '
                  'steam rising from warm water. ' if night else 'bright sunny day with a few soft clouds. ')
               + ('Close-up detail shot with shallow depth of field, rich colors, this place softly visible behind. ' if detail else
                  'Use a dynamic, impressive angle (high drone view for exteriors, wide low angle for pools and views, wide eye-level for rooms) '
