@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-17T17:44:31.733Z",
+ "updatedAt": "2026-12-17T21:35:44.375Z",
  "status": {
   "youtube": {
    "enabled": true,
@@ -8,11 +8,11 @@
   "igHashtag": {
    "enabled": true,
    "errors": [
-    "#감성숙소: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 09:44:37 PST.",
-    "#이색숙소: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 09:44:37 PST.",
-    "#풀빌라: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 09:44:37 PST.",
-    "#겨울여행: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 09:44:37 PST.",
-    "#여행: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 09:44:37 PST."
+    "#감성숙소: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 13:35:49 PST.",
+    "#이색숙소: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 13:35:49 PST.",
+    "#풀빌라: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 13:35:49 PST.",
+    "#겨울여행: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 13:35:49 PST.",
+    "#여행: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 13:35:49 PST."
    ],
    "limited": false,
    "expired": true,
@@ -21,11 +21,11 @@
   "igAccounts": {
    "enabled": true,
    "errors": [
-    "@ohayo.to_travel: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 09:44:38 PST.",
-    "@lulu__mignon: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 09:44:38 PST.",
-    "@gogo.nayoung: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 09:44:38 PST.",
-    "@heo.jinny.gogo: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 09:44:38 PST.",
-    "@juyoung.stay: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 09:44:38 PST."
+    "@ohayo.to_travel: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 13:35:50 PST.",
+    "@lulu__mignon: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 13:35:50 PST.",
+    "@gogo.nayoung: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 13:35:50 PST.",
+    "@heo.jinny.gogo: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 13:35:50 PST.",
+    "@juyoung.stay: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Thursday, 17-Dec-26 13:35:50 PST."
    ],
    "limited": false,
    "expired": true,
@@ -34,6 +34,57 @@
  },
  "hashtagIds": {},
  "items": [
+  {
+   "id": "yt:X0wBQVXhGYY",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "X0wBQVXhGYY",
+   "url": "https://www.youtube.com/shorts/X0wBQVXhGYY",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "여행뉴스"
+   ],
+   "title": "MOTS — Aer Lingus Strike Threat Dec 23 & 26 #Shorts",
+   "author": "LeeSider.com. TL",
+   "thumb": "https://i.ytimg.com/vi/X0wBQVXhGYY/hqdefault.jpg",
+   "publishedAt": "2026-12-17T19:21:17Z",
+   "collectedAt": "2026-12-17T21:35:44.375Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:RkXXdxnG9Rw",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "RkXXdxnG9Rw",
+   "url": "https://www.youtube.com/shorts/RkXXdxnG9Rw",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "겨울 여행이 더 재밌어지는 법! 전국 도장깨기 & 여행 여권 | 체크인고(CheckinGo) #Shorts",
+   "author": "CheckinGo",
+   "thumb": "https://i.ytimg.com/vi/RkXXdxnG9Rw/hqdefault.jpg",
+   "publishedAt": "2026-12-17T18:09:56Z",
+   "collectedAt": "2026-12-17T21:35:44.375Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:rWUX1adwQvQ",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "rWUX1adwQvQ",
+   "url": "https://www.youtube.com/shorts/rWUX1adwQvQ",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "60대 겨울여행, 이렇게 입으면 공항부터 고생",
+   "author": "엄마옷 고쳐주는 아들",
+   "thumb": "https://i.ytimg.com/vi/rWUX1adwQvQ/hqdefault.jpg",
+   "publishedAt": "2026-12-17T17:00:15Z",
+   "collectedAt": "2026-12-17T21:35:44.375Z",
+   "abroad": false
+  },
   {
    "id": "yt:fEfZtqAPlvM",
    "platform": "yt",
@@ -61,7 +112,7 @@
    "tags": [
     "겨울여행"
    ],
-   "title": "가리왕산케이블카...겨울",
+   "title": "겨울에만 만나는 하얀 동화❄️ 가리왕산 케이블카 눈꽃여행 #Shorts",
    "author": "갈왕~디비",
    "thumb": "https://i.ytimg.com/vi/WVUzC877ygk/hqdefault.jpg",
    "publishedAt": "2026-12-17T16:01:13Z",
@@ -84,6 +135,23 @@
    "publishedAt": "2026-12-17T15:43:36Z",
    "collectedAt": "2026-12-17T17:44:31.733Z",
    "abroad": true
+  },
+  {
+   "id": "yt:uuHAKCfynUM",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "uuHAKCfynUM",
+   "url": "https://www.youtube.com/shorts/uuHAKCfynUM",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "GRWM in my private pool villa 🌸 Wait for the twirl | Heli Ved #shorts",
+   "author": "Heli Ved",
+   "thumb": "https://i.ytimg.com/vi/uuHAKCfynUM/hqdefault.jpg",
+   "publishedAt": "2026-12-17T15:35:55Z",
+   "collectedAt": "2026-12-17T21:35:44.375Z",
+   "abroad": false
   },
   {
    "id": "yt:xxXoIjmIHXE",
@@ -373,6 +441,23 @@
    "thumb": "https://i.ytimg.com/vi/2dppuUXZkU4/hqdefault.jpg",
    "publishedAt": "2026-12-17T11:37:42Z",
    "collectedAt": "2026-12-17T11:59:57.978Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:_QbHoxNJv4s",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "_QbHoxNJv4s",
+   "url": "https://www.youtube.com/shorts/_QbHoxNJv4s",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "정동진 절벽 위 배 모양 호텔 🚢 썬크루즈 #shorts",
+   "author": "쇼핑장바구니",
+   "thumb": "https://i.ytimg.com/vi/_QbHoxNJv4s/hqdefault.jpg",
+   "publishedAt": "2026-12-17T11:09:54Z",
+   "collectedAt": "2026-12-17T21:35:44.375Z",
    "abroad": false
   },
   {
@@ -752,6 +837,23 @@
    "abroad": false
   },
   {
+   "id": "yt:YpXECR104Y8",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "YpXECR104Y8",
+   "url": "https://www.youtube.com/shorts/YpXECR104Y8",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "서울 겨울 길거리 음식 TOP 4 🍢🔥 #Shorts #KoreaTravel #KoreanFood",
+   "author": "발렌티노",
+   "thumb": "https://i.ytimg.com/vi/YpXECR104Y8/hqdefault.jpg",
+   "publishedAt": "2026-12-17T09:31:25Z",
+   "collectedAt": "2026-12-17T21:35:44.375Z",
+   "abroad": false
+  },
+  {
    "id": "yt:1Mn3UNt0ABc",
    "platform": "yt",
    "kind": "shorts",
@@ -766,6 +868,23 @@
    "thumb": "https://i.ytimg.com/vi/1Mn3UNt0ABc/hqdefault.jpg",
    "publishedAt": "2026-12-17T09:21:55Z",
    "collectedAt": "2026-12-17T11:59:57.978Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:DiC4WY-gy0Q",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "DiC4WY-gy0Q",
+   "url": "https://www.youtube.com/shorts/DiC4WY-gy0Q",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "눈 내리는 겨울 밤, 홋카이도 오타루 운하의 낭만 야경 ❄️✨ #Shorts",
+   "author": "Felix여행",
+   "thumb": "https://i.ytimg.com/vi/DiC4WY-gy0Q/hqdefault.jpg",
+   "publishedAt": "2026-12-17T09:10:35Z",
+   "collectedAt": "2026-12-17T21:35:44.375Z",
    "abroad": false
   },
   {
@@ -1451,6 +1570,23 @@
    "thumb": "https://i.ytimg.com/vi/xlZmJ7gbOJg/hqdefault.jpg",
    "publishedAt": "2026-12-17T03:35:22Z",
    "collectedAt": "2026-12-17T03:44:13.700Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:SirZWe40Lcw",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "SirZWe40Lcw",
+   "url": "https://www.youtube.com/shorts/SirZWe40Lcw",
+   "type": "여행쇼츠",
+   "tags": [
+    "감성숙소"
+   ],
+   "title": "[07번] 1박 28만원 경주 한옥 자쿠지 독채 ♨️ #shorts",
+   "author": "감성숙소 연구실",
+   "thumb": "https://i.ytimg.com/vi/SirZWe40Lcw/hqdefault.jpg",
+   "publishedAt": "2026-12-17T03:28:02Z",
+   "collectedAt": "2026-12-17T21:35:44.375Z",
    "abroad": false
   },
   {
