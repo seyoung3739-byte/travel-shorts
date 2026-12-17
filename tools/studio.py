@@ -1725,6 +1725,27 @@ def cp_dream(real, cut, no, look='photo', snowy=True):
     return codex_generate(prompt, refs, ratio=3 / 4)
 
 
+CP_GRADE = {
+    'photo': 'warm cozy grading: golden warm light, creamy whites, honey wood tones, soft gentle glow',
+    'mix': 'bright clean grading: clear fresh blue sky and water, crisp whites, interior lights slightly warm, balanced natural saturation',
+    'pop': 'vivid punchy grading: deep blue sky, clear turquoise water, rich saturated colors, strong but clean contrast, crisp detail',
+}
+
+
+def cp_grade(real, look='photo'):
+    """쿠팡 실제 사진을 그대로 두고 색감·빛만 보정 (구도·물건·풍경 변형 없음). AI 보정 티는 살짝만."""
+    h, w = real.shape[:2]
+    prompt = ('Use your image generation tool to EDIT the attached photo (real_photo.jpg) of an accommodation. '
+              'This is ONLY a color and light retouch: keep the exact same framing, aspect ratio, camera angle, building, rooms, furniture, '
+              'objects, trees, plants, sky shape and landscape - do not add, remove, move or redraw anything. '
+              'Apply ' + CP_GRADE.get(look, CP_GRADE['photo']) + '. Improve exposure and white balance, lift shadows a little, '
+              'make it a bit sharper and cleaner, with a subtle polished, slightly AI-enhanced magazine finish (keep it looking like a real photo). '
+              'Only remove overlaid text, watermarks or logos if there are any. '
+              'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
+    out = codex_generate(prompt, [('real_photo.jpg', real)], ratio=max(w / h, 0.3))
+    return cv2.resize(out, (w, h), interpolation=cv2.INTER_CUBIC)
+
+
 def cp_twilight(real, cut):
     """몽환 컷 (사용자가 보여준 부산 미디어아트 전시 사진 느낌): 해 진 직후 깊은 보랏빛·남색 하늘과 별, 물 위에 번지는 빛 반사, 옅은 물안개.
     사진처럼 실감 나게, 숙소 구조와 풍경은 실제 사진 그대로, 사람 없음."""
@@ -2003,7 +2024,7 @@ def cp_one(job, it):
             if job.get('style') in ('photo', 'pop', 'mix'):
                 if not refs:
                     raise RuntimeError('이 컷에 쓸 실제 사진이 없어요')
-                out = cp_dream(refs[0][1], c, c['no'], job.get('style'), cp_snowy(info))
+                out = cp_grade(refs[0][1], job.get('style'))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
             else:
                 out = codex_generate(prompt, refs, search=c['kind'] == 'nearby')
             f = Path(it['folder']) / safe_name(f"2_사진{c['no']:02d}_{c['title'].split(':')[0]}")
