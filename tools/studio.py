@@ -1565,11 +1565,11 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
         + 
         f"이 숙소를 소개하는 인스타 숏폼(세로 사진 6장 슬라이드)과 스레드 글을 기획해줘. 계절은 {season}. "
         + (f"가격: 평일 1박 2인 최저 {info['price']:,}원 — 글에는 정확한 숫자 절대 쓰지 말고 '1박 {price_vague(info['price'])}'처럼 애매하게만. " if info.get('price') else '가격 정보 없음 (가격은 쓰지 말 것). ')
-        + '반드시 JSON 하나만 출력: {"hook":["줄1","줄2"],"caption":"...","threads":{"main":[["본문1 문단1","본문1 문단2","본문1 문단3"],["본문2 문단1","..."],["본문3 문단1","..."]],"pin":"...","points":["...","...","..."]},"cuts":[{"title":"...","scene":"...","people":"none","refs":[1],"kind":"place"}]}. '
+        + '반드시 JSON 하나만 출력: {"hook":["줄1","줄2"],"caption":"...","threads":{"main":[["본문1 문단1","본문1 문단2","본문1 문단3"],["본문2 문단1","..."],["본문3 문단1","..."]],"pin":"...","points":["...","...","..."],"facts":[["위치","..."],["온천","..."],["혜택","..."],["객실","..."]],"tip":"..."},"cuts":[{"title":"...","scene":"...","people":"none","refs":[1],"kind":"place"}]}. '
         'threads: 스레드에 올릴 글. main 은 서로 다른 각도의 본문 정확히 3개 (2026-12-18 사용자 예시 말투): '
         '① 숨은 곳 발견·썰 풀기(예: 서울에서 1시간 거리에 이런 데 숨어있는 거 실화냐;;) ② 돈·고생 아끼라는 반전(예: ~하느라 고생하지 마;;) ③ 가성비·가격 썰(예: 1박 20만원 후반대로 ~ 잡은 썰 푼다ㅋㅋㅋ). '
-        '각 본문은 문단 2~3개, 문단은 1~2문장 반말 구어체, ㅋㅋㅋ·;;·ㄷㄷ·🔥 를 자연스럽게, 이 숙소만의 구체적 사실(뷰·스파·바비큐·거리·시설) 넣기, 마지막 문단은 저장해둬·나만 알고 싶음 같은 한 방. '
-        'pin 은 답글 첫 줄 📍 뒤에 붙일 숙소 한 줄 요약(이름 없이, 예: 전 객실 오션뷰 온천 리조트). points 는 답글의 ✔️ 항목 정확히 3개 — 각각 한 문장, 구체적인 시설·객실·위치 장점과 숫자. '
+        '각 본문은 짧게 2~4줄(줄마다 한 문장) 반말 구어체 — 1줄: 비싼 대안 포기하려다 찾은 곳/숨은 곳 같은 훅(예: 교토 료칸 비싸서 포기하려다 찾은 곳인데 대박임.), 2줄: 위치·거리 같은 구체적 사실 + ㅋㅋ, 3줄: 무료 혜택·시설 핵심을 숫자로(예: 프라이빗 전세탕 5개에 야식 라멘까지 전부 무료임.). ㅋㅋㅋ·;;·ㄷㄷ·🔥 는 자연스럽게 조금만. '
+        'pin 은 답글 첫 줄 📍 뒤에 붙일 숙소 한 줄 요약(이름 없이, 예: 전 객실 오션뷰 온천 리조트). points 는 특징 요약 3개(각 한 문장). facts 는 스레드 타래(답글)에 「- 항목: 내용」 으로 들어갈 4~5개 — [항목, 내용] 쌍, 항목은 위치·온천/스파/수영장 같은 이 숙소 핵심 시설·혜택·객실 등 2~4글자, 내용은 숫자 넣어 한 줄(예: ["위치","역에서 도보 1분"], ["혜택","웰컴 라운지, 밤 야식 라멘 무료"]). tip 은 💡 뒤에 붙일 알아두면 좋은 꿀팁 한 줄. '
         '숫자·사실은 쿠팡 정보·블로그 후기·사진으로 확인된 것만. 숙소 이름은 threads 에도 절대 쓰지 말 것. '
         '숙소 이름은 hook·caption·해시태그 어디에도 절대 쓰지 말 것 (어딘지 궁금해서 링크를 누르게). 위치는 서해 바다 앞, 강원도 숲속처럼 넓은 지역까지만. '
         'hook: 영상 위에 얹을 짧은 문구 4~6줄, 한 줄 20자 안팎, 반말 구어체, 첫 줄은 시선을 끄는 비교나 과장(예: 산토리니 비행기표 당장 취소해), '
@@ -1628,7 +1628,9 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
         mains = [mains]
     mains = [[one_line(p, 160) for p in (b if isinstance(b, list) else [b]) if str(p).strip()] for b in mains]
     threads = {'main': [b for b in mains if b][:3], 'pin': one_line(th.get('pin'), 80),
-               'points': [one_line(x, 160) for x in (th.get('points') or []) if str(x).strip()][:3]}
+               'points': [one_line(x, 160) for x in (th.get('points') or []) if str(x).strip()][:3],
+               'facts': [[one_line(f[0], 12), one_line(f[1], 120)] for f in (th.get('facts') or []) if isinstance(f, (list, tuple)) and len(f) >= 2 and str(f[1]).strip()][:5],
+               'tip': one_line(th.get('tip'), 120)}
     return hook, str(plan.get('caption') or '').replace('\\n', '\n').strip(), cuts, blog, threads
 
 
@@ -1847,8 +1849,12 @@ def cp_threads(th):
     """스레드 본글 + 답글 (2026-12-14 사용자가 보여준 @dontthinkboy 형식: 본글 훅 → 답글 📍 요약·링크 번호·✔️ 3개)."""
     if not th or not th.get('main'):
         return {}
-    reply = '\n'.join([f"📍 {th.get('pin') or ''}".strip(), '프로필 > 링크 [ 번 ] 에 정리해뒀어!', '-' * 40,
-                       *('✔️ ' + x for x in th.get('points') or []), '', CP_NOTICE])
+    if th.get('facts'):   # 2026-12-18 사용자 예시 형식: 📍 프로필링크 N번 / - 항목: 내용 / 💡 꿀팁
+        reply = '\n'.join(['📍 프로필링크 [ ]번', '', *(f'- {a}: {b}' for a, b in th['facts']),
+                           *(['', '💡 ' + th['tip']] if th.get('tip') else []), '', CP_NOTICE])
+    else:
+        reply = '\n'.join([f"📍 {th.get('pin') or ''}".strip(), '프로필 > 링크 [ 번 ] 에 정리해뒀어!', '-' * 40,
+                           *('✔️ ' + x for x in th.get('points') or []), '', CP_NOTICE])
     bodies = [b if isinstance(b, list) else [b] for b in th['main']] if any(isinstance(b, list) for b in th['main']) else [th['main']]
     main = '\n\n'.join(f'===== 본문 {k} =====\n' + '\n\n'.join(b) for k, b in enumerate(bodies, 1))
     return {'main': main, 'reply': reply}
