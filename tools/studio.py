@@ -1749,6 +1749,55 @@ def cp_grade(real, look='photo'):
     return cv2.resize(out, (w, h), interpolation=cv2.INTER_CUBIC)
 
 
+CP_WOW = (('스파', '수영장', '풀', '노천', '온천', '자쿠지', '월풀', '히노키', '욕조'), ('야경', '밤', '노을', '불멍'),
+          ('뷰', '전망', '테라스', '데크', '바다', '계곡', '오션'), ('침실', '객실', '침대'), ('거실', '라운지'), ('외관',))
+
+
+def cp_wow(c):
+    """예쁜(클릭 부르는) 컷 먼저: 스파·수영장 → 야경·노을 → 뷰 → 침실 → 거실 → 외관 → 나머지(부엌·식탁 등)."""
+    return next((i for i, ks in enumerate(CP_WOW) if any(k in c['title'] for k in ks)), 9)
+
+
+def cp_moments(info, blogs, most=2):
+    """블로그 후기 '글'만 읽고 (사진은 안 씀) 가고 싶어지는 경험·풍경 장면을 고른다 (2026-12-18 사용자: 친구도 글 기반)."""
+    if not blogs:
+        return []
+    texts = ' || '.join(f'[후기{i + 1}] ' + re.sub(r'["\\<>|&^%\r\n]', ' ', b['text'][:500]) for i, b in enumerate(blogs[:10]))
+    try:
+        ans = codex_ask(f'숙소 "{info.get("name")}" 방문 블로그 후기 {len(blogs[:10])}개야. 숏폼 첫 장에 쓸 "가고 싶어지는" 경험·풍경 장면 {most}개를 골라줘 '
+                        '(예: 숙소 강아지·동물, 계곡 데크, 불멍, 바비큐 그릴, 노을, 별, 노천탕 김, 수영장 물빛). 후기에 실제로 나온 것만, 서로 다른 장면, 사람 없는 장면. '
+                        '부엌·식탁·화장실은 빼. JSON 배열로만 답해: [{"title":"한국어 4~8자","scene":"English: subject in the foreground, the place around it, time of day"}] '
+                        '코드 실행 금지. 후기: ' + texts, [], timeout=240)
+        m = re.findall(r'\[.*\]', ans, re.S)
+        out = [{'title': str(s['title'])[:20], 'scene': str(s['scene'])} for s in json.loads(m[-1])[:most] if s.get('scene')] if m else []
+    except Exception as e:
+        print('블로그 장면 고르기 실패:', e)
+        out = []
+    return out
+
+
+def cp_moment(c, place_imgs):
+    """블로그 글에서 고른 장면을 '주인공 컷'으로 새로 그린다: 주인공 크게, 역광 햇살·빛 번짐, 숙소 모습은 쿠팡 실제 사진 기준.
+    분위기 참고: 작업실/스타일/주인공컷 (사용자가 '깔 괜찮다' 한 예시)."""
+    refs = [(f'place_photo{k}.jpg', im) for k, im in enumerate(place_imgs[:2], 1) if im is not None]
+    sdir = WORK / '스타일' / '주인공컷'
+    style = sorted(sdir.glob('*.jpg'))[:1] if sdir.exists() else []
+    for f in style:
+        im = rt.imread(f)
+        if im is not None:
+            refs.append(('style_mood.jpg', im))
+    prompt = ('Use your image generation tool to create ONE new vertical photo for an Instagram travel post. '
+              'Scene: ' + c['scene'] + '. The main subject is large and close to the camera in the foreground. '
+              'The accommodation in the background must look like the attached place_photo images (same buildings, roofs, materials, surroundings), slightly out of focus. '
+              + ('Light and mood like style_mood.jpg (use it ONLY for light, color and lens style, not its content): ' if style else '')
+              + 'golden late-afternoon backlight, a soft sun flare through leaves in a top corner, glowing rim light, lush rich colors, dreamy shallow depth of field, '
+              'polished AI-enhanced travel-ad look that still feels like a real phone photo. '
+              'No people, no hands, no text, no logos, no watermark, no snow unless it is in the place photos. '
+              'No autumn red/orange maple leaves and no cherry blossoms (it is not that season) - keep the trees and plants like the place photos. '
+              'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
+    return codex_generate(prompt, refs, ratio=4 / 5)
+
+
 def cp_twilight(real, cut):
     """몽환 컷 (사용자가 보여준 부산 미디어아트 전시 사진 느낌): 해 진 직후 깊은 보랏빛·남색 하늘과 별, 물 위에 번지는 빛 반사, 옅은 물안개.
     사진처럼 실감 나게, 숙소 구조와 풍경은 실제 사진 그대로, 사람 없음."""
@@ -1964,11 +2013,11 @@ def cp_one(job, it):
         it['state'] = '콘티 짜는 중'
         good = [im for im in imgs if im is not None]
         job['step'] = f"블로그 후기 찾는 중 ({it['no']}/{n}) · {it['name']}"
-        blogs = cp_blogs(info)
+        blogs = cp_blogs(info, 10)
         it['blogUrls'] = [b['url'] for b in blogs]
         job['step'] = f"콘티 짜는 중 ({it['no']}/{n}) · {it['name']}" + (f" (블로그 후기 {len(blogs)}개 참고)" if blogs else '')
         photo = job.get('style') in ('photo', 'pop', 'mix')
-        hook, caption, cuts, blog, threads = cp_plan(info, good, blogs, cp_blog_photos(blogs), job.get('style', 'vivid'))
+        hook, caption, cuts, blog, threads = cp_plan(info, good, blogs[:5], cp_blog_photos(blogs[:5]), job.get('style', 'vivid'))
         if photo:   # 사용자 요청(2026-12-16): 쿠팡 실제 사진을 인스타 AI 가공처럼 보정 → 실제 사진이 있는 컷만, 같은 사진은 한 번만
             used, keep = set(), []
             for c in cuts:
@@ -1985,10 +2034,15 @@ def cp_one(job, it):
                 if r not in used and imgs[r - 1] is not None and not any(same_scene(scene_sig(imgs[r - 1]), scene_sig(imgs[u - 1])) for u in used if imgs[u - 1] is not None):
                     used.add(r)
                     keep.append({'title': f'추가 사진 {r}', 'scene': '쿠팡 실제 사진 보정', 'people': 'none', 'refs': [r], 'kind': 'place'})
-            if keep and not any('야경' in c['title'] or '밤' in c['title'] for c in keep):   # 밤 컷 하나는 꼭
-                outs = [c for c in keep if '외관' not in c['title']] or keep
-                outs[-1]['title'] = '야경: ' + outs[-1]['title'].split(':')[-1].strip()
-            cuts = keep
+            # 2026-12-18 사용자: 클릭 유도 → 5장 = 블로그 글 기반 '주인공 컷' 2장 + 쿠팡 '와' 컷 3장 (예쁜 컷 먼저)
+            outside = next((c['refs'][0] for c in keep if '외관' in c['title']), keep[0]['refs'][0] if keep else None)
+            keep = sorted(keep, key=cp_wow)[:3]
+            job['step'] = f"블로그 후기에서 장면 고르는 중 ({it['no']}/{n}) · {it['name']}"
+            moments = cp_moments(info, blogs)
+            for m in moments:
+                m.update({'people': 'none', 'kind': 'moment', 'typed': True,
+                          'refs': [r for r in dict.fromkeys([outside] + (keep[0]['refs'][:1] if keep else [])) if r]})
+            cuts = moments[:1] + keep + moments[1:2]
         it['blog'] = blog if any(blog.values()) else {}
         if not cuts:
             raise RuntimeError('실제 사진으로 만들 수 있는 장면이 없어요')
@@ -2025,9 +2079,12 @@ def cp_one(job, it):
                   + ' Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
         try:
             if job.get('style') in ('photo', 'pop', 'mix'):
-                if not refs:
+                if c.get('kind') == 'moment':
+                    out = cp_moment(c, [im for _, im in refs])
+                elif not refs:
                     raise RuntimeError('이 컷에 쓸 실제 사진이 없어요')
-                out = cp_grade(refs[0][1], job.get('style'))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
+                else:
+                    out = cp_grade(refs[0][1], job.get('style'))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
             else:
                 out = codex_generate(prompt, refs, search=c['kind'] == 'nearby')
             f = Path(it['folder']) / safe_name(f"2_사진{c['no']:02d}_{c['title'].split(':')[0]}")
