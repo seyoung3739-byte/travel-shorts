@@ -1683,6 +1683,8 @@ def cp_dream(real, cut, no, look='photo', snowy=True):
     """사용자 요청(2026-12-16): 쿠팡 실제 사진을 예시 사진(작업실/스타일/쿠팡감성)처럼 — 세로 3:4, 계절감, 따뜻한 조명, 잡지 같은 감성.
     숙소 구조(건물·창·가구 배치·재질)는 실제 사진 그대로."""
     is_night = any(w in (cut.get('title') or '') for w in ('야경', '밤', '저녁')) or (no == 3 and not cut.get('typed'))
+    if look == 'pop' and '스파' in (cut.get('title') or ''):   # 2026-12-17 사용자: 몽환적인 미디어아트 전시 같은 밤 느낌도 쨍함에 같이
+        return cp_twilight(real, cut)
     if look == 'pop' and not is_night:   # 2026-12-17 사용자: 쨍함의 화려한 밤은 과함 → 야경 컷만 감성 숙소 느낌으로
         return cp_pop(real, cut, no, snowy)
     sdir = WORK / '스타일' / '쿠팡감성'
@@ -1718,6 +1720,21 @@ def cp_dream(real, cut, no, look='photo', snowy=True):
               'Everything spotless and tidy (no clutter, no signs, no text, no logos, no watermarks). No people at all. '
               'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
     return codex_generate(prompt, refs, ratio=3 / 4)
+
+
+def cp_twilight(real, cut):
+    """몽환 컷 (사용자가 보여준 부산 미디어아트 전시 사진 느낌): 해 진 직후 깊은 보랏빛·남색 하늘과 별, 물 위에 번지는 빛 반사, 옅은 물안개.
+    사진처럼 실감 나게, 숙소 구조와 풍경은 실제 사진 그대로, 사람 없음."""
+    prompt = ('Use your image generation tool to create ONE new vertical photo (3:4 portrait) for a viral travel post. '
+              'real_photo.jpg is a real photo of this accommodation: keep the same place exactly (building, pool or bath, windows, furniture, '
+              'trees, plants and the background landscape as they really are; do not add snow). '
+              'Show it at dreamy blue hour just after sunset, like an immersive media-art scene but still a real photograph: deep violet and navy sky '
+              'with the first stars, a thin glowing band of orange-pink light on the horizon, the water surface glowing and mirroring the sky and warm lights, '
+              'soft mist or steam drifting over the water, a few warm lights glowing, calm cinematic mood. Photoreal, like a professional long-exposure camera shot, '
+              'not an illustration. Focus on: ' + one_line(cut.get('scene') or cut.get('title') or '', 120) + '. '
+              'No text, no logos, no watermarks, no people at all. '
+              'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
+    return codex_generate(prompt, [('real_photo.jpg', real)], ratio=3 / 4)
 
 
 def cp_pop(real, cut, no, snowy=True):
