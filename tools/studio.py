@@ -1763,14 +1763,14 @@ def cp_wow(c):
     return next((i for i, ks in enumerate(CP_WOW) if any(k in c['title'] for k in ks)), 9)
 
 
-def cp_moments(info, blogs, most=2):
+def cp_moments(info, blogs, most=3):
     """블로그 후기 '글'만 읽고 (사진은 안 씀) 가고 싶어지는 경험·풍경 장면을 고른다 (2026-12-18 사용자: 친구도 글 기반)."""
     if not blogs:
         return []
     texts = ' || '.join(f'[후기{i + 1}] ' + re.sub(r'["\\<>|&^%\r\n]', ' ', b['text'][:500]) for i, b in enumerate(blogs[:10]))
     try:
         ans = codex_ask(f'숙소 "{info.get("name")}" 방문 블로그 후기 {len(blogs[:10])}개야. 숏폼 첫 장에 쓸 "가고 싶어지는" 경험·풍경 장면 {most}개를 골라줘 '
-                        '(예: 숙소 강아지·동물, 계곡 데크, 불멍, 바비큐 그릴, 노을, 별, 노천탕 김, 수영장 물빛). 후기에 실제로 나온 것만, 서로 다른 장면, 사람 없는 장면. '
+                        '(예: 숙소 강아지·동물, 계곡 데크, 불멍, 바비큐 그릴, 노을, 별, 노천탕 김, 수영장 물빛, 근처 바다·명소, 조식 한 상). 후기에 실제로 나온 것만, 서로 다른 장면·다른 시간대(낮 하나, 노을이나 밤 하나 포함), 사람 없는 장면. '
                         '부엌·식탁·화장실은 빼. JSON 배열로만 답해: [{"title":"한국어 4~8자","scene":"English: subject in the foreground, the place around it, time of day"}] '
                         '코드 실행 금지. 후기: ' + texts, [], timeout=240)
         m = re.findall(r'\[.*\]', ans, re.S)
@@ -1795,7 +1795,7 @@ def cp_moment(c, place_imgs):
               'Scene: ' + c['scene'] + '. The main subject is large and close to the camera in the foreground. '
               'The accommodation in the background must look like the attached place_photo images (same buildings, roofs, materials, surroundings), slightly out of focus. '
               + ('Light and mood like style_mood.jpg (use it ONLY for light, color and lens style, not its content): ' if style else '')
-              + 'golden late-afternoon backlight, a soft sun flare through leaves in a top corner, glowing rim light, lush rich colors, dreamy shallow depth of field, '
+              + 'light that fits the scene time - for daytime: golden late-afternoon backlight with a soft sun flare and glowing rim light; for sunset or night: warm glowing lights, deep blue or pink sky, soft reflections - lush rich colors, dreamy shallow depth of field, '
               'polished AI-enhanced travel-ad look that still feels like a real phone photo. '
               'No people, no hands, no text, no logos, no watermark, no snow unless it is in the place photos. '
               'No autumn red/orange maple leaves and no cherry blossoms (it is not that season) - keep the trees and plants like the place photos. '
@@ -2045,20 +2045,25 @@ def cp_one(job, it):
                 c['typed'] = True
                 keep.append(c)
             for r in range(1, len(it['src']) + 1):   # 6장 안 되면 안 쓴 실제 사진으로 채우기
-                if len(keep) >= 6:
+                if len(keep) >= 7:
                     break
                 if r not in used and imgs[r - 1] is not None and not any(same_scene(scene_sig(imgs[r - 1]), scene_sig(imgs[u - 1])) for u in used if imgs[u - 1] is not None):
                     used.add(r)
                     keep.append({'title': f'추가 사진 {r}', 'scene': '쿠팡 실제 사진 보정', 'people': 'none', 'refs': [r], 'kind': 'place'})
             # 2026-12-18 사용자: 클릭 유도 → 5장 = 블로그 글 기반 '주인공 컷' 2장 + 쿠팡 '와' 컷 3장 (예쁜 컷 먼저)
             outside = next((c['refs'][0] for c in keep if '외관' in c['title']), keep[0]['refs'][0] if keep else None)
-            keep = sorted(keep, key=cp_wow)[:3]
+            keep = sorted(keep, key=cp_wow)[:6]   # 2026-12-18 사용자: 7~10장, 다양한 소스로
             job['step'] = f"블로그 후기에서 장면 고르는 중 ({it['no']}/{n}) · {it['name']}"
-            moments = cp_moments(info, blogs)
+            moments = cp_moments(info, blogs, min(4, max(3, 7 - len(keep))))
             for m in moments:
                 m.update({'people': 'none', 'kind': 'moment', 'typed': True,
                           'refs': [r for r in dict.fromkeys([outside] + (keep[0]['refs'][:1] if keep else [])) if r]})
-            cuts = moments[:1] + keep + moments[1:2]
+            cuts = []
+            for k in range(max(len(keep), len(moments) * 2)):   # 주인공 컷 → 실제 2장 → 주인공 컷 … 섞기
+                if k % 2 == 0 and k // 2 < len(moments):
+                    cuts.append(moments[k // 2])
+                if k < len(keep):
+                    cuts.append(keep[k])
         it['blog'] = blog if any(blog.values()) else {}
         if not cuts:
             raise RuntimeError('실제 사진으로 만들 수 있는 장면이 없어요')
