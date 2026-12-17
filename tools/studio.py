@@ -1392,8 +1392,9 @@ def coupang_product(url):
     if not m:
         raise ValueError('쿠팡 여행 숙소 상품 페이지가 아니에요 (trip.coupang.com/tp/products/... 링크를 넣어주세요)')
     p = json.loads(m.group(1)).get('product') or {}
-    if p.get('productType') and p['productType'] != 'ACCOMMODATION':
-        raise SkipItem('숙소 상품이 아니에요 (투어·항공 등)')
+    ticket = p.get('productType') == 'TICKET'   # 2026-12-18 사용자: 전시·해외 투어도 (티켓 상품)
+    if p.get('productType') and p['productType'] not in ('ACCOMMODATION', 'TICKET'):
+        raise SkipItem('숙소·전시·투어 상품이 아니에요 (항공·렌터카 등)')
     pid = p.get('productId') or (re.search(r'/products/(\d+)', final) or [None, ''])[1]
     imgs, seen = [], set()
     groups = sorted(p.get('imageGroups') or [], key=lambda g: g.get('type') == 'all')   # '전체'는 맨 뒤 (분류 이름을 살리려고)
@@ -1408,9 +1409,15 @@ def coupang_product(url):
                 seen.add(s)
                 imgs.append({'url': s, 'group': g.get('name') or ''})
     imgs = imgs[:14]
+    if ticket:   # 티켓은 대표 사진이 적어서 상세 설명 사진도 (글자 많은 긴 포스터는 나중에 사진 컷에서 빠짐)
+        for src in re.findall(r'<img[^>]+src="([^"]+)"', (p.get('content') or {}).get('content') or ''):
+            src = 'https:' + src if src.startswith('//') else src
+            if src not in seen and len(imgs) < 22:
+                seen.add(src)
+                imgs.append({'url': src, 'group': '상세 설명'})
     # 객실 사진은 페이지에 없고 따로 불러옴 (객실 타입별 공식 사진)
     rooms = []
-    for days in (7, 14, 30):
+    for days in (() if ticket else (7, 14, 30)):
         try:
             ci = datetime.now() + timedelta(days=days)
             body = json.dumps({'checkIn': f'{ci:%Y-%m-%d}', 'checkOut': f'{ci + timedelta(days=1):%Y-%m-%d}',
@@ -1425,6 +1432,9 @@ def coupang_product(url):
             break
     prices = [int(((rm.get('representativePrice') or {}).get('discountedSalePrice')) or 0) for rm in rooms]
     price = min([x for x in prices if x > 0] or [0])   # 평일 1박·2인 최저가 (스레드 글에 '1박 N만원대')
+    if ticket:
+        pr = (p.get('representativeVendorItem') or {}).get('price') or {}
+        price = int(pr.get('discountedSalePrice') or pr.get('salePrice') or 0)
     per_room, room_imgs = {}, []
     for rm in rooms:
         rname = re.sub(r'\s*-\s*.*?(?=\()', ' ', rm.get('vendorItemName') or '객실').strip()
@@ -1448,6 +1458,8 @@ def coupang_product(url):
         'intro': one_line(' '.join(x.get('description') or '' for x in (p.get('introductions') or [])[:1]), 1500),
         'facilities': sorted({f.get('description') for g in (p.get('facilities') or []) for f in (g.get('facilities') or []) if f.get('description')}),
         'review': one_line(review.get('content'), 300), 'images': imgs, 'price': price,
+        'kind': ('전시' if p.get('productDetailType') == 'EXHIBITION' else '투어·입장권') if ticket else '숙소',
+        'keyInfos': [f"{k.get('title')}: {k.get('description')}" for k in (p.get('keyInfos') or []) if k.get('description')],
     }
 
 
@@ -1553,7 +1565,10 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
     cut1, staging = CP_PLAN_LOOK.get('vivid' if style in ('photo', 'pop', 'mix') else style) or CP_PLAN_LOOK['vivid']
     tags = ', '.join(f'img{k:02d}={im["group"] or "사진"}' for k, im in enumerate(info['images'][:len(imgs)], 1))
     prompt = (
-        f"첨부 사진 img01~img{len(imgs):02d} 은 쿠팡 트래블에 올라온 숙소 '{info['name']}'의 실제 사진이야 (쿠팡 분류: {tags}). "
+        (f"※ 이 상품은 숙소가 아니라 {info.get('kind')} 상품이야 (쿠팡 티켓, 1인 가격). 아래 글의 '숙소'는 이 {info.get('kind')}(으)로 바꿔 읽고, "
+         "객실·침실·거실·스파 컷 대신 대표 공간·작품·포토존·풍경·코스·밤 분위기 컷으로, 글도 1박 대신 1인 기준으로. 상세 설명 이미지의 글자는 사실 확인용. "
+         + (f"상품 정보: {', '.join(info.get('keyInfos') or [])}. " if info.get('keyInfos') else '') if info.get('kind', '숙소') != '숙소' else '')
+        + f"첨부 사진 img01~img{len(imgs):02d} 은 쿠팡 트래블에 올라온 숙소 '{info['name']}'의 실제 사진이야 (쿠팡 분류: {tags}). "
         f"숙소 정보 — 종류: {info['type']}, 주소: {info['address']}, 가까운 곳: {info['landmark']}, 평점: {info['rating']}, "
         f"시설: {', '.join(info['facilities'])}, 소개: {info['intro']}, 대표 후기: {info['review']}. "
         + (f"같은 폴더의 blogs.txt 에 이 숙소에 실제로 묵은 사람들의 네이버 블로그 후기 {len(blogs)}개가 있어. 꼭 읽고, 여러 후기에서 확인되는 실제 장점·꿀팁(뷰, 객실, 수영장, 조식, 주차, 걸어갈 수 있는 맛집·시장 등)을 hook·caption 에 녹일 것. "
@@ -1564,12 +1579,13 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
            + '그리고 JSON 에 "blog":{"points":["장점 요약"],"tips":["꿀팁 요약"],"cons":["아쉬운 점 요약"]} 도 넣을 것 (각 2~5개, 짧게). ' if blogs else '')
         + 
         f"이 숙소를 소개하는 인스타 숏폼(세로 사진 6장 슬라이드)과 스레드 글을 기획해줘. 계절은 {season}. "
-        + (f"가격: 평일 1박 2인 최저 {info['price']:,}원 — 글에는 정확한 숫자 절대 쓰지 말고 '1박 {price_vague(info['price'])}'처럼 애매하게만. " if info.get('price') else '가격 정보 없음 (가격은 쓰지 말 것). ')
+        + ((f"가격: 1인 {info['price']:,}원 — 글에는 정확한 숫자 절대 쓰지 말고 '{price_vague(info['price'])}'처럼 애매하게만. " if info.get('kind', '숙소') != '숙소' else
+            f"가격: 평일 1박 2인 최저 {info['price']:,}원 — 글에는 정확한 숫자 절대 쓰지 말고 '1박 {price_vague(info['price'])}'처럼 애매하게만. ") if info.get('price') else '가격 정보 없음 (가격은 쓰지 말 것). ')
         + '반드시 JSON 하나만 출력: {"hook":["줄1","줄2"],"caption":"...","threads":{"main":[["본문1 문단1","본문1 문단2","본문1 문단3"],["본문2 문단1","..."],["본문3 문단1","..."]],"pin":"...","points":["...","...","..."],"facts":[["위치","..."],["온천","..."],["혜택","..."],["객실","..."]],"tip":"..."},"cuts":[{"title":"...","scene":"...","people":"none","refs":[1],"kind":"place"}]}. '
         'threads: 스레드에 올릴 글. main 은 서로 다른 각도의 본문 정확히 3개 (2026-12-18 사용자 예시 말투): '
         '① 숨은 곳 발견·썰 풀기(예: 서울에서 1시간 거리에 이런 데 숨어있는 거 실화냐;;) ② 돈·고생 아끼라는 반전(예: ~하느라 고생하지 마;;) ③ 가성비·가격 썰(예: 1박 20만원 후반대로 ~ 잡은 썰 푼다ㅋㅋㅋ). '
         '각 본문은 짧게 2~4줄(줄마다 한 문장) 반말 구어체 — 1줄: 비싼 대안 포기하려다 찾은 곳/숨은 곳 같은 훅(예: 교토 료칸 비싸서 포기하려다 찾은 곳인데 대박임.), 2줄: 위치·거리 같은 구체적 사실 + ㅋㅋ, 3줄: 무료 혜택·시설 핵심을 숫자로(예: 프라이빗 전세탕 5개에 야식 라멘까지 전부 무료임.). ㅋㅋㅋ·;;·ㄷㄷ·🔥 는 자연스럽게 조금만. '
-        'pin 은 답글 첫 줄 📍 뒤에 붙일 숙소 한 줄 요약(이름 없이, 예: 전 객실 오션뷰 온천 리조트). points 는 특징 요약 3개(각 한 문장). facts 는 스레드 타래(답글)에 「- 항목: 내용」 으로 들어갈 4~5개 — [항목, 내용] 쌍, 항목은 위치·온천/스파/수영장 같은 이 숙소 핵심 시설·혜택·객실 등 2~4글자, 내용은 숫자 넣어 한 줄(예: ["위치","역에서 도보 1분"], ["혜택","웰컴 라운지, 밤 야식 라멘 무료"]). tip 은 💡 뒤에 붙일 알아두면 좋은 꿀팁 한 줄. '
+        'pin 은 인포크 제목으로 쓸 아주 짧은 한 줄 요약 — 12~18자, 지역 + 핵심 매력 1~2개, 이름 없이, 꾸밈말 빼고 (예: 남해 오션뷰 스파 풀빌라, 강릉 아르떼 미디어아트 전시). points 는 특징 요약 3개(각 한 문장). facts 는 스레드 타래(답글)에 「- 항목: 내용」 으로 들어갈 4~5개 — [항목, 내용] 쌍, 항목은 위치·온천/스파/수영장 같은 이 숙소 핵심 시설·혜택·객실 등 2~4글자, 내용은 숫자 넣어 한 줄(예: ["위치","역에서 도보 1분"], ["혜택","웰컴 라운지, 밤 야식 라멘 무료"]). tip 은 💡 뒤에 붙일 알아두면 좋은 꿀팁 한 줄. '
         '숫자·사실은 쿠팡 정보·블로그 후기·사진으로 확인된 것만. 숙소 이름은 threads 에도 절대 쓰지 말 것. '
         '숙소 이름은 hook·caption·해시태그 어디에도 절대 쓰지 말 것 (어딘지 궁금해서 링크를 누르게). 위치는 서해 바다 앞, 강원도 숲속처럼 넓은 지역까지만. '
         'hook: 영상 위에 얹을 짧은 문구 4~6줄, 한 줄 20자 안팎, 반말 구어체, 첫 줄은 시선을 끄는 비교나 과장(예: 산토리니 비행기표 당장 취소해), '
@@ -1756,6 +1772,11 @@ def cp_grade(real, look='photo'):
     return cv2.resize(out, (w, h), interpolation=cv2.INTER_CUBIC)
 
 
+def cp_photo_ok(im):
+    """사진 컷으로 쓸 수 있는 실제 사진인지 — 티켓 상세 설명의 세로로 긴 글자 포스터는 뺌."""
+    return im is not None and im.shape[0] <= im.shape[1] * 1.5
+
+
 CP_WOW = (('스파', '수영장', '풀', '노천', '온천', '자쿠지', '월풀', '히노키', '욕조'), ('야경', '밤', '노을', '불멍'),
           ('뷰', '전망', '테라스', '데크', '바다', '계곡', '오션'), ('침실', '객실', '침대'), ('거실', '라운지'), ('외관',))
 
@@ -1771,7 +1792,7 @@ def cp_moments(info, blogs, most=3):
         return []
     texts = ' || '.join(f'[후기{i + 1}] ' + re.sub(r'["\\<>|&^%\r\n]', ' ', b['text'][:500]) for i, b in enumerate(blogs[:10]))
     try:
-        ans = codex_ask(f'숙소 "{info.get("name")}" 방문 블로그 후기 {len(blogs[:10])}개야. 숏폼 첫 장에 쓸 "가고 싶어지는" 경험·풍경 장면 {most}개를 골라줘 '
+        ans = codex_ask(f'{info.get("kind") or "숙소"} "{info.get("name")}" 방문 블로그 후기 {len(blogs[:10])}개야. 숏폼 첫 장에 쓸 "가고 싶어지는" 경험·풍경 장면 {most}개를 골라줘 '
                         '(예: 숙소 강아지·동물, 계곡 데크, 불멍, 바비큐 그릴, 노을, 별, 노천탕 김, 수영장 물빛, 근처 바다·명소, 조식 한 상). 후기에 실제로 나온 것만, 서로 다른 장면·다른 시간대(낮 하나, 노을이나 밤 하나 포함), 사람 없는 장면. '
                         '부엌·식탁·화장실은 빼. JSON 배열로만 답해: [{"title":"한국어 4~8자","scene":"English: subject in the foreground, the place around it, time of day"}] '
                         '코드 실행 금지. 후기: ' + texts, [], timeout=240)
@@ -1795,7 +1816,7 @@ def cp_moment(c, place_imgs):
             refs.append(('style_mood.jpg', im))
     prompt = ('Use your image generation tool to create ONE new vertical photo for an Instagram travel post. '
               'Scene: ' + c['scene'] + '. The main subject is large and close to the camera in the foreground. '
-              'The accommodation in the background must look like the attached place_photo images (same buildings, roofs, materials, surroundings), slightly out of focus. '
+              'The place in the background (accommodation, exhibition space or tour spot) must look like the attached place_photo images (same buildings, rooms, artworks, materials, surroundings), slightly out of focus. '
               + ('Light and mood like style_mood.jpg (use it ONLY for light, color and lens style, not its content): ' if style else '')
               + 'light that fits the scene time - for daytime: golden late-afternoon backlight with a soft sun flare and glowing rim light; for sunset or night: warm glowing lights, deep blue or pink sky, soft reflections - lush rich colors, dreamy shallow depth of field, '
               'polished AI-enhanced travel-ad look that still feels like a real phone photo. '
@@ -1863,14 +1884,16 @@ def cp_threads(th):
 def price_vague(p):
     """가격 애매하게 (2026-12-18 사용자: 27만원대는 가격이 다 나오니까 '20만원 후반대'처럼)."""
     man = int(p) // 10000
+    if man < 1:
+        return '1만원 안쪽'
     if man < 10:
-        return '10만원 안쪽'
+        return f'{man}만원대'
     r = man % 10
     return f"{man - r}만원 {'초반' if r < 4 else '중반' if r < 7 else '후반'}대"
 
 
 CP_TYPE_KO = {'PENSION': '펜션', 'HOTEL': '호텔', 'RESORT': '리조트', 'CAMPING': '캠핑·글램핑', 'MOTEL': '모텔',
-              'POOL_VILLA': '풀빌라', 'GUEST_HOUSE': '게스트하우스', 'HANOK': '한옥'}
+              'POOL_VILLA': '풀빌라', 'EXHIBITION': '전시', 'LOCAL_TOUR': '현지 투어', 'ATTRACTION': '입장권', 'GUEST_HOUSE': '게스트하우스', 'HANOK': '한옥'}
 
 
 def cp_write(item):
@@ -1889,7 +1912,7 @@ def cp_write(item):
             f"종류: {CP_TYPE_KO.get(info.get('type'), info.get('type'))}" if info.get('type') else '',
             f"위치: {info.get('address')}" if info.get('address') else '',
             f"가까운 곳: {info.get('landmark')}" if info.get('landmark') else '',
-            f"가격: 평일 1박 2인 {info['price']:,}원부터" if info.get('price') else '',
+            (f"가격: 1인 {info['price']:,}원부터" if info.get('kind', '숙소') != '숙소' else f"가격: 평일 1박 2인 {info['price']:,}원부터") if info.get('price') else '',
             f"평점: {info.get('rating')}" if info.get('rating') else '') if x]),
         *sec('특징', ['✔️ ' + x for x in feat.get('points') or []] + ['· ' + x for x in blog.get('points') or []]),
         *sec('꿀팁', ['· ' + x for x in blog.get('tips') or []]),
@@ -2043,7 +2066,7 @@ def cp_one(job, it):
         if photo:   # 사용자 요청(2026-12-16): 쿠팡 실제 사진을 인스타 AI 가공처럼 보정 → 실제 사진이 있는 컷만, 같은 사진은 한 번만
             used, keep = set(), []
             for c in cuts:
-                r = next((r for r in c['refs'] if r - 1 < len(it['src']) and r not in used), None)
+                r = next((r for r in c['refs'] if r - 1 < len(it['src']) and r not in used and cp_photo_ok(imgs[r - 1])), None)
                 if r is None or c.get('kind') == 'nearby':
                     continue
                 used.add(r)
@@ -2053,14 +2076,14 @@ def cp_one(job, it):
             for r in range(1, len(it['src']) + 1):   # 6장 안 되면 안 쓴 실제 사진으로 채우기
                 if len(keep) >= 7:
                     break
-                if r not in used and imgs[r - 1] is not None and not any(same_scene(scene_sig(imgs[r - 1]), scene_sig(imgs[u - 1])) for u in used if imgs[u - 1] is not None):
+                if r not in used and cp_photo_ok(imgs[r - 1]) and not any(same_scene(scene_sig(imgs[r - 1]), scene_sig(imgs[u - 1])) for u in used if imgs[u - 1] is not None):
                     used.add(r)
                     keep.append({'title': f'추가 사진 {r}', 'scene': '쿠팡 실제 사진 보정', 'people': 'none', 'refs': [r], 'kind': 'place'})
             # 2026-12-18 사용자: 클릭 유도 → 5장 = 블로그 글 기반 '주인공 컷' 2장 + 쿠팡 '와' 컷 3장 (예쁜 컷 먼저)
             outside = next((c['refs'][0] for c in keep if '외관' in c['title']), keep[0]['refs'][0] if keep else None)
             keep = sorted(keep, key=cp_wow)[:6]   # 2026-12-18 사용자: 7~10장, 다양한 소스로
             job['step'] = f"블로그 후기에서 장면 고르는 중 ({it['no']}/{n}) · {it['name']}"
-            moments = cp_moments(info, blogs, min(4, max(3, 7 - len(keep))))
+            moments = cp_moments(info, blogs, min(6, max(3, 8 - len(keep))))   # 실제 사진 적은 전시·투어는 주인공 컷 더
             for m in moments:
                 m.update({'people': 'none', 'kind': 'moment', 'typed': True,
                           'refs': [r for r in dict.fromkeys([outside] + (keep[0]['refs'][:1] if keep else [])) if r]})
@@ -2106,12 +2129,16 @@ def cp_one(job, it):
                   + ' Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
         try:
             if job.get('style') in ('photo', 'pop', 'mix'):
-                if c.get('kind') == 'moment':
-                    out = cp_moment(c, [im for _, im in refs])
-                elif not refs:
+                if not refs and c.get('kind') != 'moment':
                     raise RuntimeError('이 컷에 쓸 실제 사진이 없어요')
-                else:
-                    out = cp_grade(refs[0][1], job.get('style'))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
+                for tries in (1, 2):   # Codex 가 가끔 못 만듦 → 한 번 더
+                    try:
+                        out = (cp_moment(c, [im for _, im in refs]) if c.get('kind') == 'moment'
+                               else cp_grade(refs[0][1], job.get('style')))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
+                        break
+                    except Exception:
+                        if tries == 2:
+                            raise
             else:
                 out = codex_generate(prompt, refs, search=c['kind'] == 'nearby')
             f = Path(it['folder']) / safe_name(f"2_사진{c['no']:02d}_{c['title'].split(':')[0]}")
