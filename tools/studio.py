@@ -1853,6 +1853,15 @@ def cp_moments(info, blogs, most=3, bphotos=()):
     return out
 
 
+CP_ANGLES = (   # 블로그 사진과 구도가 겹치지 않게 카메라를 확실히 바꿈
+    'shot from the side at a 40-degree angle instead of straight on, showing the depth of the space',
+    'a close-up detail shot moving much closer to the main artwork or subject, filling the frame',
+    'a wide shot from much further back and lower, showing more of the floor reflections and surroundings',
+    'a low-angle shot from near the floor looking up at the main subject',
+    'shot from a higher position looking slightly down across the whole scene',
+)
+
+
 def cp_moment(c, place_imgs, blog_imgs=()):
     """블로그 글에서 고른 장면을 '주인공 컷'으로 새로 그린다: 주인공 크게, 역광 햇살·빛 번짐, 숙소 모습은 쿠팡 실제 사진 기준.
     분위기 참고: 작업실/스타일/주인공컷 (사용자가 '깔 괜찮다' 한 예시)."""
@@ -1862,7 +1871,8 @@ def cp_moment(c, place_imgs, blog_imgs=()):
         prompt = ('Use your image generation tool to create ONE new vertical photo for an Instagram travel post. '
                   'The attached real_scene photos are real visitor photos of this exact place. Recreate THE SAME real scene faithfully - '
                   'same artwork, colors, motifs, lights, structures and surroundings, nothing invented - as a new clean shot: '
-                  'a slightly different camera position and composition from every reference (do not copy any reference framing), sharp and clear. '
+                  'BUT with a clearly different camera: ' + CP_ANGLES[sum(map(ord, c.get('title') or '')) % len(CP_ANGLES)] + ' - '
+                  'the framing must look obviously different from every reference photo (2026-12-18 사용자: 구도만 바꿔줘), sharp and clear. '
                   'Scene: ' + c['scene'] + '. Remove all people, hands, phones, text, logos and watermarks. '
                   'Rich vivid colors, polished travel-ad look that still feels like a real photo. '
                   'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
