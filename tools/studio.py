@@ -1537,7 +1537,7 @@ def cp_blogs(info, want=5):
         if len(text) < 300 or not any(k.replace(' ', '') in squash for k in keys):   # 다른 숙소 글은 빼기
             continue
         photos = [re.sub(r'\?type=\w+', '?type=w400', x) for x in re.findall(r'data-lazy-src="(https://[^"]+pstatic\.net[^"]+)"', page)]
-        out.append({'url': f'https://blog.naver.com/{bid}/{no}', 'text': text[:3000], 'photos': photos[1:4] or photos[:3]})
+        out.append({'url': f'https://blog.naver.com/{bid}/{no}', 'text': text[:3000], 'photos': photos[1:9] or photos[:8]})
     return out
 
 
@@ -1819,10 +1819,26 @@ def cp_wow(c):
     return next((i for i, ks in enumerate(CP_WOW) if any(k in c['title'] for k in ks)), 9)
 
 
-def cp_moments(info, blogs, most=3):
-    """블로그 후기 '글'만 읽고 (사진은 안 씀) 가고 싶어지는 경험·풍경 장면을 고른다 (2026-12-18 사용자: 친구도 글 기반)."""
+def cp_moments(info, blogs, most=3, bphotos=()):
+    """블로그 후기 '글'만 읽고 (사진은 안 씀) 가고 싶어지는 경험·풍경 장면을 고른다 (2026-12-18 사용자: 친구도 글 기반).
+    전시·투어(bphotos 있음): 2026-12-18 사용자 "진짜가 아니면 못 올림 → 블로그 후기 사진 가져와서 재구성" — 사진에 실제로 찍힌 장면만, refs 로 사진 번호."""
     if not blogs:
         return []
+    if bphotos:
+        texts = ' || '.join(f'[후기{i + 1}] ' + re.sub(r'["\\<>|&^%\r\n]', ' ', b['text'][:300]) for i, b in enumerate(blogs[:10]))
+        try:
+            ans = codex_ask(f'{info.get("kind")} "{info.get("name")}" 방문 블로그 사진 img01~img{len(bphotos):02d} 와 후기야. 숏폼에 쓸 장면 {most}개를 골라줘 - '
+                            '반드시 첨부 사진에 실제로 찍힌 작품·공간·풍경만, 서로 다른 장면, 선명하고 예쁜 것. 이 상품과 관계없는 사진(음식점·카페·차 안·다른 장소)은 빼. '
+                            'JSON 배열로만 답해: [{"title":"한국어 4~8자","scene":"English: exactly what the real artwork/space/view looks like (colors, motifs, structure)","refs":[1,2]}] '
+                            'refs 는 그 장면이 찍힌 사진 번호 1~3개. 코드 실행 금지. 후기: ' + texts, list(bphotos), timeout=300, width=400)
+            m = re.findall(r'\[.*\]', ans, re.S)
+            out = [{'title': str(x['title'])[:20], 'scene': str(x['scene']),
+                    'brefs': [int(r) for r in (x.get('refs') or []) if str(r).isdigit() and 0 < int(r) <= len(bphotos)][:3]}
+                   for x in json.loads(m[-1])[:most] if x.get('scene')] if m else []
+            return [x for x in out if x['brefs']]
+        except Exception as e:
+            print('블로그 사진 장면 고르기 실패:', e)
+            return []
     texts = ' || '.join(f'[후기{i + 1}] ' + re.sub(r'["\\<>|&^%\r\n]', ' ', b['text'][:500]) for i, b in enumerate(blogs[:10]))
     try:
         ans = codex_ask(f'{info.get("kind") or "숙소"} "{info.get("name")}" 방문 블로그 후기 {len(blogs[:10])}개야. 숏폼 첫 장에 쓸 "가고 싶어지는" 경험·풍경 장면 {most}개를 골라줘 '
@@ -1837,9 +1853,20 @@ def cp_moments(info, blogs, most=3):
     return out
 
 
-def cp_moment(c, place_imgs):
+def cp_moment(c, place_imgs, blog_imgs=()):
     """블로그 글에서 고른 장면을 '주인공 컷'으로 새로 그린다: 주인공 크게, 역광 햇살·빛 번짐, 숙소 모습은 쿠팡 실제 사진 기준.
     분위기 참고: 작업실/스타일/주인공컷 (사용자가 '깔 괜찮다' 한 예시)."""
+    blog_imgs = [im for im in blog_imgs if im is not None][:3]
+    if blog_imgs:   # 전시·투어: 블로그 실제 사진 속 장면을 다른 구도로 재구성 (실제 모습 유지)
+        refs = [(f'real_scene{k}.jpg', im) for k, im in enumerate(blog_imgs, 1)]
+        prompt = ('Use your image generation tool to create ONE new vertical photo for an Instagram travel post. '
+                  'The attached real_scene photos are real visitor photos of this exact place. Recreate THE SAME real scene faithfully - '
+                  'same artwork, colors, motifs, lights, structures and surroundings, nothing invented - as a new clean shot: '
+                  'a slightly different camera position and composition from every reference (do not copy any reference framing), sharp and clear. '
+                  'Scene: ' + c['scene'] + '. Remove all people, hands, phones, text, logos and watermarks. '
+                  'Rich vivid colors, polished travel-ad look that still feels like a real photo. '
+                  'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
+        return codex_generate(prompt, refs, ratio=4 / 5)
     refs = [(f'place_photo{k}.jpg', im) for k, im in enumerate(place_imgs[:2], 1) if im is not None]
     sdir = WORK / '스타일' / '주인공컷'
     style = sorted(sdir.glob('*.jpg'))[:1] if sdir.exists() else []
@@ -2118,7 +2145,21 @@ def cp_one(job, it):
             outside = next((c['refs'][0] for c in keep if '외관' in c['title']), keep[0]['refs'][0] if keep else None)
             keep = sorted(keep, key=cp_wow)[:6]   # 2026-12-18 사용자: 7~10장, 다양한 소스로
             job['step'] = f"블로그 후기에서 장면 고르는 중 ({it['no']}/{n}) · {it['name']}"
-            moments = cp_moments(info, blogs, min(6, max(3, 8 - len(keep))))   # 실제 사진 적은 전시·투어는 주인공 컷 더
+            bphotos, bfiles = [], []
+            if info.get('kind', '숙소') != '숙소' and blogs:   # 전시·투어: 블로그 후기 사진을 참고로 실제 모습 재구성 (2026-12-18 사용자)
+                job['step'] = f"블로그 후기 사진 모으는 중 ({it['no']}/{n}) · {it['name']}"
+                for b in blogs:
+                    b['photos'] = [u.replace('type=w400', 'type=w966') for u in b.get('photos') or []]
+                bphotos = cp_blog_photos(blogs, 16)
+                bdir = Path(it['folder']) / '작업용' / '블로그참고'
+                bdir.mkdir(parents=True, exist_ok=True)
+                for k, im in enumerate(bphotos, 1):
+                    save_img(bdir / f'b{k:02d}.jpg', im)
+                    bfiles.append(save_img_rel(bdir / f'b{k:02d}.jpg'))
+            job['step'] = f"블로그 후기에서 장면 고르는 중 ({it['no']}/{n}) · {it['name']}"
+            moments = cp_moments(info, blogs, min(6, max(3, 8 - len(keep))), bphotos)   # 실제 사진 적은 전시·투어는 주인공 컷 더
+            for m in moments:
+                m['blogRefFiles'] = [bfiles[r - 1] for r in m.pop('brefs', []) if r - 1 < len(bfiles)]
             for m in moments:
                 m.update({'people': 'none', 'kind': 'moment', 'typed': True,
                           'refs': [r for r in dict.fromkeys([outside] + (keep[0]['refs'][:1] if keep else [])) if r]})
@@ -2168,7 +2209,8 @@ def cp_one(job, it):
                     raise RuntimeError('이 컷에 쓸 실제 사진이 없어요')
                 for tries in (1, 2):   # Codex 가 가끔 못 만듦 → 한 번 더
                     try:
-                        out = (cp_moment(c, [im for _, im in refs]) if c.get('kind') == 'moment'
+                        out = (cp_moment(c, [im for _, im in refs], [rt.imread(WORK / urllib.parse.unquote(f.replace('/files/', '', 1))) for f in c.get('blogRefFiles') or []])
+                               if c.get('kind') == 'moment'
                                else cp_grade(refs[0][1], job.get('style')))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
                         break
                     except Exception:
