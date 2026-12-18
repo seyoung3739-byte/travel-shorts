@@ -2014,7 +2014,7 @@ def cp_save_list(job):
 
 
 def cp_last():
-    runs = sorted(CP_DIR.glob('*/목록.json')) if CP_DIR.exists() else []
+    runs = sorted(f for f in CP_DIR.glob('*/목록.json') if re.match(r'\d{4}-\d{2}-\d{2}_\d{4}$', f.parent.name)) if CP_DIR.exists() else []   # 테스트 폴더는 빼기
     if not runs:
         return None, []
     try:
