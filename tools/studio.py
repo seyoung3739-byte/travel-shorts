@@ -1832,6 +1832,7 @@ def cp_moments(info, blogs, most=3, bphotos=()):
         try:
             ans = codex_ask(f'{info.get("kind")} "{info.get("name")}" 방문 블로그 사진 img01~img{len(bphotos):02d} 와 후기야. 숏폼에 쓸 장면 {most}개를 골라줘 - '
                             '반드시 첨부 사진에 실제로 찍힌 작품·공간·풍경만, 서로 다른 장면, 선명하고 예쁜 것. 이 상품과 관계없는 사진(음식점·카페·차 안·다른 장소)은 빼. '
+                            '보는 사람이 여기 가고 싶어지는 대표 명소·풍경·포토존 위주로. 집결지·버스·깃발·티켓·영수증·예약 화면 캡처·평범한 도시 거리·음식은 절대 고르지 마. 사진 속 사람은 나중에 지우니 사람이 있어도 장소가 예쁘면 골라도 돼. '
                             'JSON 배열로만 답해: [{"title":"한국어 4~8자","scene":"English: exactly what the real artwork/space/view looks like (colors, motifs, structure)","refs":[1,2]}] '
                             'refs 는 그 장면이 찍힌 사진 번호 1~3개. 코드 실행 금지. 후기: ' + texts, list(bphotos), timeout=300, width=400)
             m = re.findall(r'\[.*\]', ans, re.S)
@@ -1877,7 +1878,8 @@ def cp_moment(c, place_imgs, blog_imgs=()):
                   'BUT with a clearly different camera: ' + CP_ANGLES[sum(map(ord, c.get('title') or '')) % len(CP_ANGLES)] + ' - '
                   'the framing must look obviously different from every reference photo (2026-12-18 사용자: 구도만 바꿔줘), sharp and clear. '
                   'Scene: ' + c['scene'] + '. Remove all people, hands, phones, text, logos and watermarks. '
-                  'Rich vivid colors, polished travel-ad look that still feels like a real photo. '
+                  'Make it feel like a dreamy travel moment (2026-12-18 사용자: 여행 느낌): warm golden-hour sunlight with a soft sun flare, or glowing evening lanterns and a deep blue or pink sky if that fits the place; '
+                  'show a wide sense of the destination, rich vivid colors, polished travel-ad look that still feels like a real photo. '
                   'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
         return codex_generate(prompt, refs, ratio=4 / 5)
     refs = [(f'place_photo{k}.jpg', im) for k, im in enumerate(place_imgs[:2], 1) if im is not None]
@@ -2164,6 +2166,8 @@ def cp_one(job, it):
                 for b in blogs:
                     b['photos'] = [u.replace('type=w400', 'type=w966') for u in b.get('photos') or []]
                 bphotos = cp_blog_photos(blogs, 16)
+                # 2026-12-18 사용자 "여행 느낌이 안 나": 블로그엔 버스·티켓·캡처뿐일 때가 많음 → 사람 때문에 뺀 쿠팡 실제 명소 사진도 재구성 참고로 (사람은 지우고 구도만 바꿈)
+                bphotos = [imgs[k - 1] for k in sorted(withp) if imgs[k - 1] is not None and cp_photo_ok(imgs[k - 1]) and info['images'][k - 1].get('group') != '상세 설명'][:8] + bphotos
                 bdir = Path(it['folder']) / '작업용' / '블로그참고'
                 bdir.mkdir(parents=True, exist_ok=True)
                 for k, im in enumerate(bphotos, 1):
