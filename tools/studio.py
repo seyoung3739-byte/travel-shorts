@@ -1991,7 +1991,7 @@ def cp_write(item):
             f"가까운 곳: {info.get('landmark')}" if info.get('landmark') else '',
             (f"가격: 1인 {info['price']:,}원부터" if info.get('kind', '숙소') != '숙소' else f"가격: 평일 1박 2인 {info['price']:,}원부터") if info.get('price') else '',
             f"평점: {info.get('rating')}" if info.get('rating') else '') if x]),
-        *sec('특징', ['✔️ ' + x for x in feat.get('points') or []] + ['· ' + x for x in blog.get('points') or []]),
+        *sec('특징', ['✔️ ' + x for x in feat.get('points') or []] + (['자세한 정보는 프로필 링크 [ ]번에!'] if feat.get('points') else []) + ['· ' + x for x in blog.get('points') or []]),   # 2026-12-19 사용자: ✔️ 아래 링크 안내 한 줄
         *sec('꿀팁', ['· ' + x for x in blog.get('tips') or []]),
         *sec('아쉬운 점', ['· ' + x for x in blog.get('cons') or []]),
         *sec('시설', [', '.join((info.get('facilities') or [])[:30])]),
