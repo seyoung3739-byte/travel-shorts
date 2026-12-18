@@ -1754,7 +1754,9 @@ def cp_dream(real, cut, no, look='photo', snowy=True):
 CP_GRADE = {
     'photo': 'warm cozy grading: golden warm light, creamy whites, honey wood tones, soft gentle glow',
     'mix': 'bright clean grading: clear fresh blue sky and water, crisp whites, interior lights slightly warm, balanced natural saturation',
-    'pop': 'vivid punchy grading: deep blue sky, clear turquoise water, rich saturated colors, strong but clean contrast, crisp detail',
+    'pop': 'vivid yet dreamy grading (2026-12-18 사용자: 쨍함+몽환 섞기): deep saturated blue sky and clear turquoise water, rich colors and crisp detail, '
+           'BUT with a dreamy airy layer - soft bloom and gentle halation around highlights, sun and lamps, a faint pastel pink-peach glow in the sky and light, '
+           'slightly lifted milky shadows, soft luminous haze in the distance, ethereal magazine mood',
 }
 
 
