@@ -1,18 +1,18 @@
 {
- "updatedAt": "2026-12-18T17:00:12.587Z",
+ "updatedAt": "2026-12-18T21:23:38.287Z",
  "status": {
   "youtube": {
    "enabled": true,
-   "count": 209
+   "count": 208
   },
   "igHashtag": {
    "enabled": true,
    "errors": [
-    "#감성숙소: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 09:00:16 PST.",
-    "#이색숙소: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 09:00:16 PST.",
-    "#풀빌라: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 09:00:17 PST.",
-    "#겨울여행: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 09:00:17 PST.",
-    "#여행: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 09:00:17 PST."
+    "#감성숙소: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 13:23:43 PST.",
+    "#이색숙소: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 13:23:43 PST.",
+    "#풀빌라: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 13:23:43 PST.",
+    "#겨울여행: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 13:23:43 PST.",
+    "#여행: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 13:23:43 PST."
    ],
    "limited": false,
    "expired": true,
@@ -21,11 +21,11 @@
   "igAccounts": {
    "enabled": true,
    "errors": [
-    "@ohayo.to_travel: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 09:00:19 PST.",
-    "@lulu__mignon: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 09:00:19 PST.",
-    "@gogo.nayoung: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 09:00:19 PST.",
-    "@heo.jinny.gogo: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 09:00:19 PST.",
-    "@juyoung.stay: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 09:00:19 PST."
+    "@ohayo.to_travel: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 13:23:44 PST.",
+    "@lulu__mignon: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 13:23:44 PST.",
+    "@gogo.nayoung: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 13:23:44 PST.",
+    "@heo.jinny.gogo: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 13:23:44 PST.",
+    "@juyoung.stay: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Friday, 18-Dec-26 13:23:45 PST."
    ],
    "limited": false,
    "expired": true,
@@ -154,6 +154,23 @@
    "abroad": false
   },
   {
+   "id": "yt:d0AtbUHztXo",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "d0AtbUHztXo",
+   "url": "https://www.youtube.com/shorts/d0AtbUHztXo",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "아이랑 겨울에 가기 좋은 따뜻한 숙소 3곳🔥 끝판왕 TOP3 #아이랑여행 #겨울여행 #shorts",
+   "author": "쏠노마드 | 이색숙소 특가",
+   "thumb": "https://i.ytimg.com/vi/d0AtbUHztXo/hqdefault.jpg",
+   "publishedAt": "2026-12-18T14:16:16Z",
+   "collectedAt": "2026-12-18T21:23:38.287Z",
+   "abroad": false
+  },
+  {
    "id": "yt:FqiPk5YfnIA",
    "platform": "yt",
    "kind": "shorts",
@@ -185,6 +202,40 @@
    "thumb": "https://i.ytimg.com/vi/WjbmpF3EC0I/hqdefault.jpg",
    "publishedAt": "2026-12-18T14:08:45Z",
    "collectedAt": "2026-12-18T17:00:12.587Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:1dqYK7p6xuk",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "1dqYK7p6xuk",
+   "url": "https://www.youtube.com/shorts/1dqYK7p6xuk",
+   "type": "여행쇼츠",
+   "tags": [
+    "일본숙소"
+   ],
+   "title": "아기랑 엄마랑 3대 일본 온천여행 숙소 추천♨️ 호시노리조트 아오모리야",
+   "author": "영이랑 Travel",
+   "thumb": "https://i.ytimg.com/vi/1dqYK7p6xuk/hqdefault.jpg",
+   "publishedAt": "2026-12-18T13:25:58Z",
+   "collectedAt": "2026-12-18T21:23:38.287Z",
+   "abroad": true
+  },
+  {
+   "id": "yt:rLom2lDT_SU",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "rLom2lDT_SU",
+   "url": "https://www.youtube.com/shorts/rLom2lDT_SU",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "아산 온양 레트로 여행｜시장 칼국수 먹고 카페에서 쉬는 겨울 반나절",
+   "author": "RAIL TO REMEMBER | 기억할 인생 여정",
+   "thumb": "https://i.ytimg.com/vi/rLom2lDT_SU/hqdefault.jpg",
+   "publishedAt": "2026-12-18T13:13:14Z",
+   "collectedAt": "2026-12-18T21:23:38.287Z",
    "abroad": false
   },
   {
@@ -356,6 +407,23 @@
    "thumb": "https://i.ytimg.com/vi/HkxAOLSF9B8/hqdefault.jpg",
    "publishedAt": "2026-12-18T11:24:37Z",
    "collectedAt": "2026-12-18T11:43:02.220Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:gctarUsU04w",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "gctarUsU04w",
+   "url": "https://www.youtube.com/shorts/gctarUsU04w",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "삿포로 겨울 여행 BEST 5 | 오타루·노보리베쓰·눈축제 필수 코스 #Shorts",
+   "author": "자, 떠나자",
+   "thumb": "https://i.ytimg.com/vi/gctarUsU04w/hqdefault.jpg",
+   "publishedAt": "2026-12-18T11:24:04Z",
+   "collectedAt": "2026-12-18T21:23:38.287Z",
    "abroad": false
   },
   {
@@ -697,6 +765,40 @@
    "thumb": "https://i.ytimg.com/vi/7P-YHNfsjJY/hqdefault.jpg",
    "publishedAt": "2026-12-18T09:35:18Z",
    "collectedAt": "2026-12-18T11:43:02.220Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:zyjLoivlWqw",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "zyjLoivlWqw",
+   "url": "https://www.youtube.com/shorts/zyjLoivlWqw",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "여행뉴스"
+   ],
+   "title": "결혼 8년 만의 임신! 주진모·민혜연 삿포로 여행 근황 #Shorts",
+   "author": "스타이슈 NOW",
+   "thumb": "https://i.ytimg.com/vi/zyjLoivlWqw/hqdefault.jpg",
+   "publishedAt": "2026-12-18T09:33:07Z",
+   "collectedAt": "2026-12-18T21:23:38.287Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:he7bMlw7rqE",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "he7bMlw7rqE",
+   "url": "https://www.youtube.com/shorts/he7bMlw7rqE",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "겨울 호숫가, 모지의 하루 ☕️ | A View of My Own #Shorts",
+   "author": "MOJI 모지",
+   "thumb": "https://i.ytimg.com/vi/he7bMlw7rqE/hqdefault.jpg",
+   "publishedAt": "2026-12-18T09:30:04Z",
+   "collectedAt": "2026-12-18T21:23:38.287Z",
    "abroad": false
   },
   {
@@ -1161,6 +1263,23 @@
    "abroad": false
   },
   {
+   "id": "yt:YpJBZDVcIxk",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "YpJBZDVcIxk",
+   "url": "https://www.youtube.com/shorts/YpJBZDVcIxk",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "바다 바로 앞 리조트가 평일 1박 6만 원대?! 🌊 여수 블루망고 풀빌라 앤 리조트 | 오늘여행 #Shorts",
+   "author": "오늘여행",
+   "thumb": "https://i.ytimg.com/vi/YpJBZDVcIxk/hqdefault.jpg",
+   "publishedAt": "2026-12-18T05:50:01Z",
+   "collectedAt": "2026-12-18T21:23:38.287Z",
+   "abroad": false
+  },
+  {
    "id": "yt:OWNfZV0hsAI",
    "platform": "yt",
    "kind": "shorts",
@@ -1296,6 +1415,23 @@
    "publishedAt": "2026-12-18T04:35:51Z",
    "collectedAt": "2026-12-18T11:43:02.220Z",
    "abroad": true
+  },
+  {
+   "id": "yt:BZNYrPzucME",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "BZNYrPzucME",
+   "url": "https://www.youtube.com/shorts/BZNYrPzucME",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "여행뉴스"
+   ],
+   "title": "양주 3병, 입국할 때 면세일까? #shorts #관세 #해외여행 #여행자면세",
+   "author": "더아카데미 관세무역교육",
+   "thumb": "https://i.ytimg.com/vi/BZNYrPzucME/hqdefault.jpg",
+   "publishedAt": "2026-12-18T04:35:34Z",
+   "collectedAt": "2026-12-18T21:23:38.287Z",
+   "abroad": false
   },
   {
    "id": "yt:iQQMbHv7i_U",
@@ -2763,6 +2899,23 @@
    "abroad": false
   },
   {
+   "id": "yt:cyXGtYzjmzg",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "cyXGtYzjmzg",
+   "url": "https://www.youtube.com/shorts/cyXGtYzjmzg",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "여행뉴스"
+   ],
+   "title": "케이드라마만 10년 본 인도 여성, 생애 첫 해외여행으로 한국 와서 밤거리 보고 내린 결론",
+   "author": "한국의 온도",
+   "thumb": "https://i.ytimg.com/vi/cyXGtYzjmzg/hqdefault.jpg",
+   "publishedAt": "2026-12-17T09:00:29Z",
+   "collectedAt": "2026-12-18T21:23:38.287Z",
+   "abroad": false
+  },
+  {
    "id": "yt:6huCiTgyOpI",
    "platform": "yt",
    "kind": "shorts",
@@ -3635,6 +3788,23 @@
    "abroad": false
   },
   {
+   "id": "yt:tYAp9LXupeU",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "tYAp9LXupeU",
+   "url": "https://www.youtube.com/shorts/tYAp9LXupeU",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "여행뉴스"
+   ],
+   "title": "아시아나 오늘 사라져, 내 마일리지 줄어들까? #shorts",
+   "author": "이슈모아",
+   "thumb": "https://i.ytimg.com/vi/tYAp9LXupeU/hqdefault.jpg",
+   "publishedAt": "2026-12-17T01:12:22Z",
+   "collectedAt": "2026-12-18T21:23:38.287Z",
+   "abroad": false
+  },
+  {
    "id": "yt:MFwGNUXZCQ8",
    "platform": "yt",
    "kind": "shorts",
@@ -3718,6 +3888,23 @@
    "publishedAt": "2026-12-17T00:46:54Z",
    "collectedAt": "2026-12-17T03:44:13.700Z",
    "abroad": true
+  },
+  {
+   "id": "yt:uW7CL-8-VqU",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "uW7CL-8-VqU",
+   "url": "https://www.youtube.com/shorts/uW7CL-8-VqU",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "여행뉴스"
+   ],
+   "title": "산불진화 헬기인데.. '헬기관광' 웬 말? #shorts",
+   "author": "KBC 뉴스",
+   "thumb": "https://i.ytimg.com/vi/uW7CL-8-VqU/hqdefault.jpg",
+   "publishedAt": "2026-12-17T00:40:47Z",
+   "collectedAt": "2026-12-18T21:23:38.287Z",
+   "abroad": false
   },
   {
    "id": "yt:Rb0aFx0ZRo0",
@@ -25672,184 +25859,6 @@
    "publishedAt": "2026-11-26T10:37:59+0000",
    "popular": true,
    "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgMtNAYTfD1",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgMtNAYTfD1",
-   "url": "https://www.instagram.com/reel/DgMtNAYTfD1/",
-   "type": "릴스",
-   "tags": [],
-   "title": "2만 원도 안 되는 찜질방에 이런 시설까지 있다고요?♨️🔥",
-   "likes": 1457,
-   "comments": 3118,
-   "publishedAt": "2026-11-26T09:02:30+0000",
-   "author": "@ohayo.to_travel",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgMrLl4pffv",
-   "platform": "ig",
-   "kind": "p",
-   "embedId": "DgMrLl4pffv",
-   "url": "https://www.instagram.com/p/DgMrLl4pffv/",
-   "type": "캐러셀",
-   "tags": [
-    "겨울여행"
-   ],
-   "title": "⠀⠀",
-   "likes": 777,
-   "comments": 839,
-   "publishedAt": "2026-11-26T08:27:31+0000",
-   "popular": true,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgMiQMyO58p",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgMiQMyO58p",
-   "url": "https://www.instagram.com/reel/DgMiQMyO58p/",
-   "type": "릴스",
-   "tags": [],
-   "title": "돈 없어서 여행 못한다는 핑계그만. 13만원대 바다 앞 호텔 감",
-   "likes": 29,
-   "comments": 203,
-   "publishedAt": "2026-11-26T07:12:33+0000",
-   "author": "@lulu__mignon",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgMZcveTjjp",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgMZcveTjjp",
-   "url": "https://www.instagram.com/reel/DgMZcveTjjp/",
-   "type": "릴스",
-   "tags": [],
-   "title": "건축가가 그리스 산토리니 마을을 모티브로 지은,",
-   "likes": 45,
-   "comments": 63,
-   "publishedAt": "2026-11-26T05:53:32+0000",
-   "author": "@juyoung.stay",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgMP3ySElN9",
-   "platform": "ig",
-   "kind": "p",
-   "embedId": "DgMP3ySElN9",
-   "url": "https://www.instagram.com/p/DgMP3ySElN9/",
-   "type": "캐러셀",
-   "tags": [],
-   "title": "어그로 없음, 이게 토요일 금액입니다",
-   "likes": 155,
-   "comments": 695,
-   "publishedAt": "2026-11-26T04:28:53+0000",
-   "author": "@lulu__mignon",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgLseBxk6lC",
-   "platform": "ig",
-   "kind": "p",
-   "embedId": "DgLseBxk6lC",
-   "url": "https://www.instagram.com/p/DgLseBxk6lC/",
-   "type": "캐러셀",
-   "tags": [],
-   "title": "우주선처럼 생긴 숲속 숙소에서 온천까지 즐긴다고요?🚀♨️",
-   "likes": 184,
-   "comments": 889,
-   "publishedAt": "2026-11-25T23:19:32+0000",
-   "author": "@ohayo.to_travel",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgKaKWGRtNF",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgKaKWGRtNF",
-   "url": "https://www.instagram.com/reel/DgKaKWGRtNF/",
-   "type": "릴스",
-   "tags": [],
-   "title": "유황온천이 100% 천연이라 손만 담가도 물이 매끈하게 감겨요.",
-   "likes": 22,
-   "comments": 154,
-   "publishedAt": "2026-11-25T11:20:04+0000",
-   "author": "@gogo.nayoung",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgKKgvWzvVO",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgKKgvWzvVO",
-   "url": "https://www.instagram.com/reel/DgKKgvWzvVO/",
-   "type": "릴스",
-   "tags": [],
-   "title": "스위스 산장인 줄 알았는데 국내에 이런 숙소가 있다고요?❄️🏡",
-   "likes": 266,
-   "comments": 818,
-   "publishedAt": "2026-11-25T09:04:17+0000",
-   "author": "@ohayo.to_travel",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgJ1P_4k1ik",
-   "platform": "ig",
-   "kind": "p",
-   "embedId": "DgJ1P_4k1ik",
-   "url": "https://www.instagram.com/p/DgJ1P_4k1ik/",
-   "type": "캐러셀",
-   "tags": [],
-   "title": "라면으로 연 매출 3조 버는 회사가 작정하고 만든! ♨️\r",
-   "likes": 2118,
-   "comments": 7540,
-   "publishedAt": "2026-11-25T05:57:47+0000",
-   "author": "@oneul.sookso",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgJl7BNkQTl",
-   "platform": "ig",
-   "kind": "p",
-   "embedId": "DgJl7BNkQTl",
-   "url": "https://www.instagram.com/p/DgJl7BNkQTl/",
-   "type": "캐러셀",
-   "tags": [],
-   "title": "겨울에 아이랑 뭐 하지 싶을 때 떠올리기 좋은 곳이에요.",
-   "likes": 255,
-   "comments": 1210,
-   "publishedAt": "2026-11-25T03:43:50+0000",
-   "author": "@roomfinder.kr",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgJVd7Ikqtu",
-   "platform": "ig",
-   "kind": "p",
-   "embedId": "DgJVd7Ikqtu",
-   "url": "https://www.instagram.com/p/DgJVd7Ikqtu/",
-   "type": "캐러셀",
-   "tags": [],
-   "title": "온천+찜질방+스파를 한 번에 즐기는\r",
-   "likes": 506,
-   "comments": 3314,
-   "publishedAt": "2026-11-25T00:48:50+0000",
-   "author": "@oneul.sookso",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
    "abroad": false
   }
  ]
