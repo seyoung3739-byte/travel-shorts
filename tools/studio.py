@@ -1610,19 +1610,21 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
         args = []
         if blogs:
             Path(d, 'blogs.txt').write_text('\n\n'.join(f"[후기 {k}] {b['url']}\n{b['text']}" for k, b in enumerate(blogs, 1)), encoding='utf8')
-        for k, img in enumerate(imgs, 1):
+        for k, img in enumerate(imgs, 1):   # 짧은 이름으로 (Windows 명령줄 8191자 한도 — 해외 숙소처럼 사진 많으면 넘쳐서 콘티 실패했음)
             pth = os.path.join(d, f'img{k:02d}.jpg')
             cv2.imwrite(pth, cv2.resize(img, (512, int(512 * img.shape[0] / img.shape[1]))))
-            args.append(f'--image={pth}')
-        for k, img in enumerate(blog_imgs, 1):
+            args.append(f'--image=img{k:02d}.jpg')
+        for k, img in enumerate(blog_imgs[:8], 1):
             pth = os.path.join(d, f'blog{k:02d}.jpg')
             cv2.imwrite(pth, cv2.resize(img, (384, int(384 * img.shape[0] / img.shape[1]))))
-            args.append(f'--image={pth}')
+            args.append(f'--image=blog{k:02d}.jpg')
         outp = os.path.join(d, 'answer.txt')
         r = run_codex([exe, '--search', 'exec', '--skip-git-repo-check', '-c', 'approval_policy="never"', '-s', 'read-only', '-C', d,
-                       '-o', outp, prompt, *args], stdin=subprocess.DEVNULL, env=codex_env(), capture_output=True,
-                      text=True, timeout=420, encoding='utf8', errors='ignore')
+                       '-o', 'answer.txt', prompt, *args], stdin=subprocess.DEVNULL, env=codex_env(), capture_output=True,
+                      text=True, timeout=420, encoding='utf8', errors='ignore', cwd=d)
         ans = Path(outp).read_text(encoding='utf8', errors='ignore') if os.path.exists(outp) else (r.stdout or '')
+        if not ans.strip():
+            print('콘티 Codex 실패', r.returncode, (r.stderr or '')[-300:])
     m = re.search(r'\{.*\}', ans, re.S)
     if not m:
         raise RuntimeError('콘티를 짜지 못했어요.')
