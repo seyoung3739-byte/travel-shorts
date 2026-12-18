@@ -402,7 +402,7 @@
       ③ 여기로 링크가 자동으로 채워져요 (투어·항공은 빼고, 전에 만든 숙소도 빼요)</div>
     <textarea class="field" id="cpLinks" style="width:100%;height:70px;margin-top:8px;box-sizing:border-box" placeholder="https://trip.coupang.com/tp/products/10000002654051"></textarea>
     <div class="row" style="margin-top:8px;align-items:center;gap:8px">
-      <span class="hint">앞에서</span><input class="field" id="cpN" type="number" min="1" max="50" value="5" style="width:64px"><span class="hint">개 만들기</span>
+      <span class="hint">앞에서</span><input class="field" id="cpN" type="number" min="1" max="50" placeholder="전부" style="width:64px"><span class="hint">개 만들기 (비우면 넣은 링크 전부)</span>
       <select class="field" id="cpStyle" style="width:auto"><option value="photo" selected>❄️ 따뜻한 색감 보정 (쿠팡 실제 사진 그대로 · 다양한 컷)</option><option value="mix">🌤️ 맑은 색감 보정 (감성 + 쨍함 중간)</option><option value="pop">🌈 쨍한 색감 보정 (진한 색감)</option><option value="vivid">☀️ 쨍한 여행 사진 (새로 그리기)</option><option value="film">🎞️ 따뜻한 감성 사진 (새로 그리기)</option></select>
       <button class="png ready" id="btnCp">시작</button><button class="sbtn or" id="btnCpResume" style="display:none">▶ 이어서 하기</button><button class="sbtn" id="btnCpStop" style="display:none">멈추기</button>
       <span class="sp" style="flex:1"></span><button class="sbtn" id="btnCpFolder" style="display:none">📁 폴더 열기</button><button class="sbtn" id="btnCpZip" style="display:none">🗜 압축파일 보기</button></div>
@@ -809,7 +809,7 @@ function loadCpLinks() {
 }
 $('#btnCp').onclick = async () => {
   const links = $('#cpLinks').value.split(/\s+/).filter(Boolean);
-  const d = await api('/api/cp-start', { links, n: +$('#cpN').value || 5, style: $('#cpStyle').value }, 30000).catch(e => ({ error: String(e) }));
+  const d = await api('/api/cp-start', { links, n: +$('#cpN').value || 0, style: $('#cpStyle').value }, 30000).catch(e => ({ error: String(e) }));
   if (d.error) return toast(d.error);
   pollCp();
 };
