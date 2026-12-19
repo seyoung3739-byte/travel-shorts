@@ -1373,7 +1373,7 @@ def cp_settled(it):   # 끝났거나 건너뛴 것
 
 def cp_clean_name(name):
     """'★단독특가★ 속초 아이파크스위트호텔, 오션뷰 …' → '속초 아이파크스위트호텔' (홍보 문구 빼고 숙소 이름만)"""
-    promo = re.compile(r'특가|할인|회원|단독|인기|도보|예약|보유|전객실|오션뷰|기간|한정|제공|무료|추천|WOW|쿠팡|쿠폰|기프티콘|스타벅스|아메리카노|입장권|이용권|티켓|PKG|패키지|가볼만한곳|데이트|나들이|%|^\d+월$|^\W*$', re.I)
+    promo = re.compile(r'특가|할인|회원|단독|인기|도보|예약|보유|전객실|오션뷰|기간|한정|제공|무료|추천|WOW|쿠팡|쿠폰|기프티콘|스타벅스|아메리카노|입장권|이용권|티켓|PKG|패키지|가볼만한곳|데이트|나들이|%|^\d+월$|추가|비용|인원|직영|최대|혜택|상품|룸온리|^or$|^객실|^\W*$', re.I)
     segs = [re.sub(r'\s+', ' ', re.split(r'[,~]', x)[0]).strip(' !') for x in re.split(r'[★☆♥♡◆●【】\[\]｜|]', name or '')]
     segs = [' '.join(w for w in x.split() if not promo.search(w)) for x in segs]   # 홍보 낱말만 빼기
     segs = [x for x in segs if len(x) >= 2]
