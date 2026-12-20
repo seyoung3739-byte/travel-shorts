@@ -2769,6 +2769,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, fix(req['file'], req.get('engine', 'gpt'), req.get('level', 'light'), req.get('account', '')))
             if path == '/api/collected':
                 return self.send(200, {'items': with_must(load_collected())})
+            if path == '/api/account-reels':
+                return self.send(200, account_reels(req.get('account', ''), '해외' if req.get('set') == '해외' else '국내'))
             if path == '/api/collected-save':
                 return self.send(200, save_collected(req.get('items') or []))
             if path == '/api/fix-batch':
@@ -2846,6 +2848,77 @@ def load_collected():
         return []
 
 
+def account_media(acc, must=False, pages=9):
+    """business_discovery 로 한 계정의 최근 게시글 (페이지당 12개, 최대 pages 쪽). 비즈니스·크리에이터 계정만 가능."""
+    uid = keys().get('IG_USER_ID')
+    fields = 'media_type,media_product_type,permalink,caption,timestamp,like_count,comments_count,media_url,thumbnail_url'
+    out, after = [], None
+    for _ in range(pages):
+        page = f'.after({after})' if after else ''
+        r, err = None, None
+        for _try in range(3):
+            try:
+                r = ig_get(uid, {'fields': f'business_discovery.username({acc}){{media{page}.limit(12){{{fields}}}}}'})
+                break
+            except Exception as e:
+                err = e
+                print(f'@{acc} 게시글 못 가져옴:', e)
+        if not r:
+            if not out and err and not must:
+                raise err
+            break
+        media = r.get('business_discovery', {}).get('media', {})
+        for m in media.get('data', []):
+            sc = SHORT.search(m.get('permalink', ''))
+            if not sc:
+                continue
+            reel = m.get('media_product_type') == 'REELS' or sc.group(1) != 'p'
+            x = {
+                'code': sc.group(2), 'url': f"https://www.instagram.com/{'reel' if reel else 'p'}/{sc.group(2)}/",
+                'type': '릴스' if reel else ('캐러셀' if m.get('media_type') == 'CAROUSEL_ALBUM' else '사진'),
+                'added': int(time.time() * 1000), 'fresh': not must, 'loading': False,
+                'likes': m.get('like_count'), 'comments': m.get('comments_count'),
+                'date': (m.get('timestamp') or '')[:19], 'author': '@' + acc, 'caption': (m.get('caption') or '')[:2000],
+                'thumb': m.get('thumbnail_url') or m.get('media_url') or '',
+            }
+            if must:
+                x['must'] = True
+            out.append(x)
+        after = media.get('paging', {}).get('cursors', {}).get('after')
+        if not after:
+            break
+    return out
+
+
+# 사용자 요청(2026-12-20): 인스타 아이디를 넣으면 그 계정 릴스를 '숙소 인스타 찾기' 목록에 모으기
+def account_reels(acc, where='국내'):
+    acc = (acc or '').strip()
+    m = re.search(r'instagram\.com/([\w.]+)', acc)
+    acc = (m.group(1) if m else acc).lstrip('@').strip().lower()
+    if not re.fullmatch(r'[\w.]{1,30}', acc):
+        return {'error': '인스타 아이디를 넣어주세요 (예: @travel___4u)'}
+    try:
+        posts = account_media(acc)
+    except Exception as e:
+        msg = str(e)
+        if 'business' in msg.lower() or 'Invalid user id' in msg or '110' in msg:
+            return {'error': f'@{acc} 계정을 못 읽었어요. 아이디가 맞는지, 비즈니스·크리에이터 계정인지 확인해 주세요 (개인 계정은 못 읽어요).'}
+        return {'error': f'@{acc} 계정을 못 읽었어요: {msg[:120]}'}
+    reels = [x for x in posts if x['type'] == '릴스']
+    if not posts:
+        return {'error': f'@{acc} 계정에서 게시글을 못 찾았어요. 아이디가 맞는지, 비즈니스·크리에이터 계정인지 확인해 주세요.'}
+    if not reels:
+        return {'error': f'@{acc} 계정에 릴스가 없어요 (게시글 {len(posts)}개는 전부 사진·캐러셀이에요).'}
+    with COL_LOCK:
+        items = load_collected()
+    have = {x.get('code') for x in items}
+    for x in items:
+        x['fresh'] = False
+    new = [dict(x, set=where) for x in reels if x['code'] not in have]
+    save_collected(new + items)
+    return {'ok': True, 'account': acc, 'reels': len(reels), 'added': len(new)}
+
+
 # 사용자 요청(2026-12-15): config.json 의 mustAccounts 계정 게시글은 무조건 목록에 넣고, 자동 모음에서도 맨 먼저
 MUST_CACHE = {'at': 0, 'items': []}
 
@@ -2858,39 +2931,9 @@ def must_posts():
     """mustAccounts 계정의 최근 게시글 (최대 100개, 30분 캐시). 비즈니스·크리에이터 계정만 가능."""
     if time.time() - MUST_CACHE['at'] < 1800:
         return MUST_CACHE['items']
-    uid = keys().get('IG_USER_ID')
-    fields = 'media_type,media_product_type,permalink,caption,timestamp,like_count,comments_count,media_url,thumbnail_url'
     out = []
     for acc in must_accounts():
-        after = None
-        for _ in range(9):
-            page = f'.after({after})' if after else ''
-            r = None
-            for _try in range(3):
-                try:
-                    r = ig_get(uid, {'fields': f'business_discovery.username({acc}){{media{page}.limit(12){{{fields}}}}}'})
-                    break
-                except Exception as e:
-                    print(f'@{acc} 게시글 못 가져옴:', e)
-            if not r:
-                break
-            media = r.get('business_discovery', {}).get('media', {})
-            for m in media.get('data', []):
-                sc = SHORT.search(m.get('permalink', ''))
-                if not sc:
-                    continue
-                reel = m.get('media_product_type') == 'REELS' or sc.group(1) != 'p'
-                out.append({
-                    'code': sc.group(2), 'url': f"https://www.instagram.com/{'reel' if reel else 'p'}/{sc.group(2)}/",
-                    'type': '릴스' if reel else ('캐러셀' if m.get('media_type') == 'CAROUSEL_ALBUM' else '사진'),
-                    'added': int(time.time() * 1000), 'fresh': False, 'loading': False,
-                    'likes': m.get('like_count'), 'comments': m.get('comments_count'),
-                    'date': (m.get('timestamp') or '')[:19], 'author': '@' + acc, 'caption': (m.get('caption') or '')[:2000],
-                    'thumb': m.get('thumbnail_url') or m.get('media_url') or '', 'must': True,
-                })
-            after = media.get('paging', {}).get('cursors', {}).get('after')
-            if not after:
-                break
+        out += account_media(acc, must=True)
     if out:
         MUST_CACHE.update(at=time.time(), items=out)
     return out

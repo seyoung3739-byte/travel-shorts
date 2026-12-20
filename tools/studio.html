@@ -360,6 +360,7 @@
     </div>
     <div class="row" style="margin-top:8px"><select class="field" id="fSet" style="width:auto"><option value="국내">🏠 국내 숙소</option><option value="해외">✈️ 해외숙소·패키지 (쿠팡 트래블)</option></select><input class="field" id="fKw"><button class="png ready" id="btnIg" style="white-space:nowrap">인스타 열기</button></div>
     <div class="hint" style="margin-top:4px">검색어는 쉼표로 구분해 바꿀 수 있어요 (최대 15개). 인스타에 로그인돼 있어야 모을 수 있어요.</div>
+    <div class="row" style="margin-top:8px;align-items:center"><span class="hint" style="white-space:nowrap">👤 아이디로 릴스 모으기</span><input class="field" id="fAcc" placeholder="@인스타아이디 (비즈니스·크리에이터 계정)"><button class="png ready" id="btnAcc" style="white-space:nowrap">릴스 모으기</button></div>
     <details style="margin-top:6px;font-size:12px"><summary style="cursor:pointer">링크 직접 붙여넣기</summary>
       <textarea class="field" id="fPaste" rows="3" style="margin-top:6px" placeholder="인스타 릴스·게시물 링크를 붙여넣으세요 (여러 개 가능)"></textarea>
       <button class="sbtn" id="btnPaste" style="margin-top:4px">목록에 추가</button></details>
@@ -631,6 +632,18 @@ async function openFind() {
   if (!enriching) { await pullCol(); renderFind(); }   // 다른 탭·브라우저에서 모은 것도 보이게
 }
 $('#hFind').onclick = openFind;
+$('#btnAcc').onclick = async () => {
+  const acc = $('#fAcc').value.trim(); if (!acc) return toast('인스타 아이디를 넣어주세요');
+  const btn = $('#btnAcc'); btn.disabled = true; btn.textContent = '모으는 중…';
+  try {
+    if (colTimer) { clearTimeout(colTimer); colTimer = null; await api('/api/collected-save', { items:COL.map(({ taken, ...x }) => x) }); }
+    const r = await api('/api/account-reels', { account:acc, set:$('#fSet').value });
+    if (r.error) return toast(r.error);
+    await pullCol(); $('#fKind').value = '릴스'; $('#fDays').value = '0'; $('#fUsed').value = ''; renderFind();
+    toast(`@${r.account} 릴스 ${r.reels}개 중 새로 ${r.added}개를 목록에 넣었어요`);
+  } finally { btn.disabled = false; btn.textContent = '릴스 모으기'; }
+};
+$('#fAcc').onkeydown = e => { if (e.key === 'Enter') $('#btnAcc').click(); };
 
 // ---------- 자동으로 모아 가공 (릴스 → 사진 가공 + 캡션 + 쿠팡 링크) ----------
 let autoTimer = null, autoData = null;
