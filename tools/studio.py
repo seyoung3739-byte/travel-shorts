@@ -14,6 +14,7 @@ import contextlib
 import msvcrt
 import subprocess
 import io
+import itertools
 import json
 import os
 import re
@@ -624,6 +625,17 @@ def merge_in_mask(img, out, mask):
     return (img.astype(np.float32) * (1 - soft) + out.astype(np.float32) * soft).astype(np.uint8)
 
 
+# 인스타 AI 가공: 원본과 구도가 확실히 다르게 카메라 위치를 돌아가며 바꿈 (2026-12-20 사용자: '위치 다르게 해줘야지')
+AI_ANGLES = (
+    'move the camera to the left side and shoot diagonally at about a 35-degree angle, revealing the depth of the space',
+    'move the camera to the right side and shoot diagonally at about a 35-degree angle',
+    'step much further back and lower, a wider shot that shows more of the surroundings',
+    'move closer and lower, a low-angle shot near the ground or floor looking slightly up at the main subject',
+    'raise the camera higher and look down across the scene (for outdoor scenes a higher drone view)',
+)
+AI_ANGLE = itertools.cycle(AI_ANGLES)
+
+
 def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
     exe = codex_exe()
     if not exe:
@@ -661,8 +673,10 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
                       'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
                       'Remove ALL people completely (whole bodies, hands, legs, their shadows and reflections) and fill with the natural background. '
                       'Improve the image quality: sharper details, less noise and blur, clean natural colors and good exposure. '
-                      'Show the same scene from a slightly different camera angle, as if a photographer took another shot a few steps away. '
-                      'It must clearly be the same place with the same objects, materials and layout (without any people). Do not invent new rooms or objects. ')
+                      'Then RE-SHOOT it from a clearly DIFFERENT camera position, as if a second photographer stood elsewhere in the same place: '
+                      + next(AI_ANGLE) + '. The composition must look obviously different from input.png (not the same framing slightly zoomed or cropped). '
+                      'It must clearly be the same place with the same buildings, objects, materials and layout (without any people). '
+                      'Show only parts that logically exist; do not invent new rooms, buildings or objects. Photorealistic. ')
         ref_args = []
         if mode == 'style':
             for k, rimg in enumerate(refs[:3], 1):
@@ -1130,7 +1144,7 @@ def last_run():
 AUTO_MIN = 5   # 게시글 하나에 최소 사진 수 (2026-12-20 사용자: 2~3장이면 안 됨, 최소 5장)
 
 
-def auto_start(n=20, level='light', resume=False, picks=None):
+def auto_start(n=20, level='light', resume=False, picks=None, tag=''):
     if AUTO.get('running'):
         return {'error': '자동 작업이 이미 돌고 있어요.'}
     if resume:   # 지난번에 못 끝낸 게시글만 이어서
@@ -1150,7 +1164,7 @@ def auto_start(n=20, level='light', resume=False, picks=None):
         n = len(picks)
     AUTO.clear()
     AUTO.update({'running': True, 'stop': False, 'want': n, 'posts': [], 'step': '모을 게시글 고르는 중', 'sub': None, 'picks': picks,
-                 'dir': str(AUTO_DIR / datetime.now().strftime('%Y-%m-%d_%H%M')), 'zip': '', 'error': ''})
+                 'dir': str(AUTO_DIR / (datetime.now().strftime('%Y-%m-%d_%H%M') + ('_' + safe_name(tag) if tag else ''))), 'zip': '', 'error': ''})
     AUTO['level'] = level if level in ('light', 'ai') else 'light'
     threading.Thread(target=auto_run, args=(AUTO, n), daemon=True).start()
     return {'ok': True}
@@ -2805,7 +2819,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/fix-status':
                 return self.send(200, batch_status(req.get('job', ''), bool(req.get('stop'))))
             if path == '/api/auto-start':
-                return self.send(200, auto_start(max(1, min(50, int(req.get('n') or 20))), req.get('level', 'light'), bool(req.get('resume')), req.get('picks')))
+                return self.send(200, auto_start(max(1, min(50, int(req.get('n') or 20))), req.get('level', 'light'), bool(req.get('resume')), req.get('picks'), str(req.get('tag') or '')[:20]))
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/cp-start':
