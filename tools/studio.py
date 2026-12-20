@@ -2898,7 +2898,7 @@ def account_reels(acc, where='국내'):
     if not re.fullmatch(r'[\w.]{1,30}', acc):
         return {'error': '인스타 아이디를 넣어주세요 (예: @travel___4u)'}
     try:
-        posts = account_media(acc)
+        posts = account_media(acc, pages=40)   # 최근 게시글 최대 약 480개
     except Exception as e:
         msg = str(e)
         if 'business' in msg.lower() or 'Invalid user id' in msg or '110' in msg:
