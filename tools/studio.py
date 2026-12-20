@@ -2809,7 +2809,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/fix':
                 return self.send(200, fix(req['file'], req.get('engine', 'gpt'), req.get('level', 'light'), req.get('account', '')))
             if path == '/api/collected':
-                return self.send(200, {'items': with_must(load_collected())})
+                return self.send(200, {'items': mark_done_used(with_must(load_collected()))})
             if path == '/api/account-reels':
                 return self.send(200, account_reels(req.get('account', ''), '해외' if req.get('set') == '해외' else '국내'))
             if path == '/api/collected-save':
@@ -3004,6 +3004,17 @@ def with_must(items):
             x['must'] = True
     if new:
         items = [m for m in new if m] + items
+        save_collected(items)
+    return items
+
+
+def mark_done_used(items):
+    """자동 가공까지 끝낸 게시글은 목록에서 '쓴 것'으로 (2026-12-21 사용자: 사용했던 건 다시 안 나오게)."""
+    done = auto_done_codes()
+    ch = [x for x in items if x.get('code') in done and not x.get('used')]
+    for x in ch:
+        x['used'] = True
+    if ch:
         save_collected(items)
     return items
 
