@@ -1127,12 +1127,15 @@ def last_run():
         return runs[-1].parent, []
 
 
+AUTO_MIN = 5   # 게시글 하나에 최소 사진 수 (2026-12-20 사용자: 2~3장이면 안 됨, 최소 5장)
+
+
 def auto_start(n=20, level='light', resume=False, picks=None):
     if AUTO.get('running'):
         return {'error': '자동 작업이 이미 돌고 있어요.'}
     if resume:   # 지난번에 못 끝낸 게시글만 이어서
         d, posts = last_run()
-        if not d or all(str(p.get('state', '')).startswith('끝') for p in posts):
+        if not d or all(str(p.get('state', '')).startswith(('끝', '건너뜀')) for p in posts):
             return {'error': '이어서 할 게시글이 없어요.'}
         AUTO.clear()
         AUTO.update({'running': True, 'stop': False, 'want': len(posts), 'posts': posts, 'step': '이어서 하는 중', 'sub': None,
@@ -1155,7 +1158,7 @@ def auto_start(n=20, level='light', resume=False, picks=None):
 
 def auto_run(job, n, resume=False):
     done = auto_done_codes()
-    finished = lambda p: str(p.get('state', '')).startswith('끝')
+    finished = lambda p: str(p.get('state', '')).startswith(('끝', '건너뜀'))
     try:
         cands = [] if resume else (job.get('picks') or auto_candidates())
         if not cands and not resume:
@@ -1173,7 +1176,7 @@ def auto_run(job, n, resume=False):
             if not r.get('ok') or not r.get('files'):
                 continue
             files = drop_same_scenes(r['files'])
-            if len(files) < 4 and not job.get('picks'):   # (직접 고른 건 그대로 씀) 사람·같은 장면을 빼고 4장도 안 남는 게시글은 건너뛰고 다음 것으로 (2026-12-14 사진 1~2장 문제)
+            if len(files) < AUTO_MIN and not job.get('picks'):   # 사람·같은 장면을 빼고 5장도 안 남는 게시글은 건너뛰고 다음 것으로 (2026-12-20 사용자: 최소 5장)
                 print('자동: 사진이 모자라 건너뜀', x['url'], len(files))
                 continue
             r['files'] = files
@@ -1211,6 +1214,20 @@ def auto_run(job, n, resume=False):
                 except Exception as e:
                     print('자동: 다시 받기 실패', p['url'], e)
             p['src'] = drop_same_scenes(p['src']) or p['src']   # 같은 장면 여러 장이면 한 장만 가공
+            if len(p['src']) < AUTO_MIN:   # 사진이 모자라면 한 번 더 받아 보고(장면 찾기 개선 전 목록 등), 그래도 모자라면 건너뜀
+                try:
+                    job['step'] = f"사진이 모자라 다시 받는 중 ({p['no']}/{len(job['posts'])})"
+                    r = fetch(p['url'], (p.get('author') or '').lstrip('@'), True)
+                    more = drop_same_scenes(r.get('files') or [])
+                    if len(more) > len(p['src']):
+                        p['src'] = more
+                except Exception as e:
+                    print('자동: 다시 받기 실패', p['url'], e)
+            if len(p['src']) < AUTO_MIN:
+                p['state'] = f"건너뜀 (사람 없는 장면이 {len(p['src'])}장뿐)"
+                print('자동: 사진이 모자라 건너뜀', p['url'], len(p['src']))
+                auto_write(job)
+                continue
             folder =Path(job['dir']) / safe_name(f"{p['no']:02d}_{p['name'] or (p['author'] or '').lstrip('@')}")
             folder.mkdir(parents=True, exist_ok=True)
             p['folder'] = str(folder)
@@ -2499,7 +2516,17 @@ def scene_sig(im):
     """같은 장면 찾기용 지문: 모양 특징점(ORB) + 흑백 작은 구도."""
     h, w = im.shape[:2]
     g = cv2.cvtColor(cv2.resize(im, (360, max(1, int(h * 360 / w)))), cv2.COLOR_BGR2GRAY)
-    k, d = cv2.ORB_create(800).detectAndCompute(cv2.createCLAHE(2.0, (8, 8)).apply(g), None)
+    # 자막·'광고' 표시처럼 모든 장면 같은 자리에 있는 글자는 빼고 비교 (2026-12-20: 글자 때문에 다른 장면을 같은 장면으로 봐서 사진이 2~3장만 남음)
+    keep = np.full(g.shape, 255, np.uint8)
+    keep[:int(g.shape[0] * 0.07)] = 0
+    try:
+        tm = rt.text_mask(im)
+    except Exception:
+        tm = None
+    if tm is not None:
+        tm = cv2.dilate(cv2.resize(tm, (g.shape[1], g.shape[0]), interpolation=cv2.INTER_NEAREST), np.ones((15, 15), np.uint8))
+        keep[tm > 0] = 0
+    k, d = cv2.ORB_create(800).detectAndCompute(cv2.createCLAHE(2.0, (8, 8)).apply(g), keep)
     t = cv2.resize(g, (36, 64), interpolation=cv2.INTER_AREA).astype(np.float32)
     return [p.pt for p in k], d, (t - t.mean()) / (t.std() + 1e-6)
 
