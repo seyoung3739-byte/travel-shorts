@@ -1305,7 +1305,7 @@ def auto_status(stop=False):
             return {'ok': True, 'none': True}
         stopped = 0
         for p in posts:   # 지난번에 도중에 꺼진 게시글
-            if not str(p.get('state', '')).startswith('끝'):
+            if not str(p.get('state', '')).startswith(('끝', '건너뜀')):
                 p['state'] = '중간에 멈춤 (가공 안 됨)'
                 stopped += 1
         step = '지난번 결과' + (f' — {stopped}개는 중간에 멈췄어요. [▶ 이어서 하기]를 누르면 이어서 해요' if stopped else '')
