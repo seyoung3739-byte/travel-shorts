@@ -684,8 +684,9 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
                       'Keep almost the same camera angle and framing, only a tiny natural shift. '
                       'Then ADD ONE person enjoying this exact place, seen from behind or from the side so the face is NOT visible, '
                       'small to medium in the frame (about 15-25% of the image height), placed naturally where a guest would really be '
-                      '(e.g. sitting by the window looking at the view, soaking in the bath or pool with only shoulders and back visible, '
-                      'walking on the terrace or path). If the photo is taken INSIDE a room, the person MUST be inside that same room close to the camera '
+                      '(e.g. sitting by the window looking at the view, sitting on a terrace chair, walking on the terrace or path). '
+                      'The person may be IN WATER only if it is a small private bathtub (only shoulders and back visible); NEVER put anyone in a swimming pool, '
+                      'infinity pool or large outdoor pool. Never a big close-up person in the foreground: keep the person small, the place is the main subject. If the photo is taken INSIDE a room, the person MUST be inside that same room close to the camera '
                       '(e.g. sitting on the edge of the bed or on the sofa with the back to the camera, looking out of the window), '
                       'NEVER outside the window or far in the background. The person must be clearly noticeable. Natural relaxed pose, simple casual or bathrobe clothing fitting the scene and winter season, '
                       'correct scale, perspective, lighting and shadows so it looks like a real photo, not AI. Natural hands. '
@@ -1192,7 +1193,7 @@ def person_picks(files, most=3):
     ok = [k for k, im in enumerate(imgs) if im is not None]
     tags = scene_tags([imgs[k] for k in ok], 90)
     kind = {k: t[0] for k, t in zip(ok, tags)}
-    order = [k for want in (('pool', 'bath'), ('room',), ('outside',)) for k in ok if kind.get(k) in want]
+    order = [k for want in (('bath',), ('room',), ('outside',)) for k in ok if kind.get(k) in want]   # 2026-12-23 사용자: 수영장엔 사람 넣지 말 것(배경만), 물속은 욕조만
     pick, seen = [], set()
     for k in order:   # 같은 종류만 몰리지 않게 종류별 한 장씩 먼저
         if kind[k] not in seen:
