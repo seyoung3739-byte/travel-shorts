@@ -677,6 +677,19 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
                       + next(AI_ANGLE) + '. The composition must look obviously different from input.png (not the same framing slightly zoomed or cropped). '
                       'It must clearly be the same place with the same buildings, objects, materials and layout (without any people). '
                       'Show only parts that logically exist; do not invent new rooms, buildings or objects. Photorealistic. ')
+        if mode == 'person':   # 2026-12-22 사용자 제안: 각도는 비슷하게 + 사람을 넣어 원본과 다르게 (뒷모습·작게)
+            prompt = ('Use your image generation tool to EDIT the attached photo (input.png) of a travel accommodation. '
+                      'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
+                      'Remove any existing people. Improve the image quality: sharper details, less noise and blur, clean natural colors and good exposure. '
+                      'Keep almost the same camera angle and framing, only a tiny natural shift. '
+                      'Then ADD ONE person enjoying this exact place, seen from behind or from the side so the face is NOT visible, '
+                      'small to medium in the frame (about 15-25% of the image height), placed naturally where a guest would really be '
+                      '(e.g. sitting by the window looking at the view, soaking in the bath or pool with only shoulders and back visible, '
+                      'walking on the terrace or path). If the photo is taken INSIDE a room, the person MUST be inside that same room close to the camera '
+                      '(e.g. sitting on the edge of the bed or on the sofa with the back to the camera, looking out of the window), '
+                      'NEVER outside the window or far in the background. The person must be clearly noticeable. Natural relaxed pose, simple casual or bathrobe clothing fitting the scene and winter season, '
+                      'correct scale, perspective, lighting and shadows so it looks like a real photo, not AI. Natural hands. '
+                      'Keep the place, objects, materials and layout exactly the same. No text. ')
         ref_args = []
         if mode == 'style':
             for k, rimg in enumerate(refs[:3], 1):
