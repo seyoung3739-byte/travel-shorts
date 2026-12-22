@@ -1127,6 +1127,34 @@ def place_name(caption, imgs):
         return '', False
 
 
+def feature_lines(caption, imgs):
+    """인스타 원문 + 사진을 보고 특징글 ✔️ 3줄을 새로 쓴다 (2026-12-23 사용자가 보여준 형식).
+    원문 문장 그대로 베끼지 않고, 숙소 이름은 빼고, 반말(~어/~야)로."""
+    if not codex_exe():
+        return []
+    try:
+        ans = codex_ask('These photos are frames from a Korean Instagram reel about one accommodation. Using the caption below and '
+                        'what you can see in the photos, write exactly 3 short feature lines in Korean for our own post. Rules: '
+                        'casual banmal ending like ~어, ~야, ~돼 (e.g. "통창 너머로 동해가 펼쳐지고 날씨와 객실 방향이 맞으면 방에서 일출도 볼 수 있어.", '
+                        '"침실이 2개로 나뉜 객실도 있어서 아이랑 같이 가기 좋아.", "큰 냉장고와 전자레인지, 식탁이 있어서 포장 음식 먹기 편해."); '
+                        'each line one sentence of 20 to 45 characters ending with a period; each line a different point (view, room, '
+                        'bath/pool, facilities, who it suits, price) with a concrete detail; rewrite in your own words, never copy caption '
+                        'sentences; no accommodation name, no emoji, no hashtags, nothing not supported by the caption or photos. '
+                        'Answer ONLY a JSON array of 3 strings. Do not run code. Caption (line breaks shown as " / "): '
+                        + re.sub(r'\s*\n+\s*', ' / ', (caption or '')[:1500]),
+                        imgs[:6], 180, width=640)
+        m = re.findall(r'\[[^\[\]]*\]', ans, re.S)
+        out = [one_line(x, 80).lstrip('✔️ ').strip() for x in (json.loads(m[-1]) if m else []) if str(x).strip()]
+        return out[:3]
+    except Exception as e:
+        print('특징글 만들기 실패:', e)
+        return []
+
+
+def feature_text(lines):
+    return '\n'.join(['✔️ ' + x for x in lines] + ['자세한 정보는 프로필 링크 [ ]번에!']) if lines else ''
+
+
 def auto_write(job):
     """중간중간 목록 파일(목록.txt, 목록.json)을 갱신 — 도중에 꺼도 된 것까지는 남음."""
     d = Path(job['dir'])
@@ -1275,7 +1303,14 @@ def auto_run(job, n, resume=False):
             folder =Path(job['dir']) / safe_name(f"{p['no']:02d}_{p['name'] or (p['author'] or '').lstrip('@')}")
             folder.mkdir(parents=True, exist_ok=True)
             p['folder'] = str(folder)
-            (folder / '캡션.txt').write_text(f"{p['name']}\n쿠팡: {p['coupang']}\n원본: {p['url']}\n\n{p['caption']}", encoding='utf8')
+            if not p.get('feat'):   # 특징글 ✔️ 3줄 (2026-12-23 사용자 요청)
+                job['step'] = f"특징글 쓰는 중 ({p['no']}/{len(job['posts'])})"
+                imgs = [im for im in (rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))) for f in p['src']) if im is not None]
+                p['feat'] = feature_lines(p['caption'], imgs)
+            if p.get('feat'):
+                (folder / '특징글.txt').write_text(feature_text(p['feat']), encoding='utf8')
+            (folder / '캡션.txt').write_text(f"{p['name']}\n쿠팡: {p['coupang']}\n원본: {p['url']}\n\n"
+                                             + (f"[특징글]\n{feature_text(p['feat'])}\n\n[원문]\n" if p.get('feat') else '') + p['caption'], encoding='utf8')
             p['state'] = '가공 중'
             job['step'] = f"사진 가공 중 ({p['no']}/{len(job['posts'])}) · {p['name'] or p['author']}"
             sub = job['sub'] = {'total': len(p['src']), 'items': [], 'errors': [], 'finished': False, 'stop': False, 'step': ''}
