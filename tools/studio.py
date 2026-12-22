@@ -950,7 +950,7 @@ def batch_start(files, engine, level='light'):
     return {'ok': True, 'job': jid}
 
 
-def batch_run(job, files, engine, level, people=True):
+def batch_run(job, files, engine, level, people=True, person_files=()):
     def done(f, out=None, err=None):
         if err is not None:
             job['errors'].append({'file': f, 'error': str(err)})
@@ -967,7 +967,7 @@ def batch_run(job, files, engine, level, people=True):
                     break
                 job['step'] = '한 장씩 가공 중'
                 try:
-                    r = fix(f, engine, level)
+                    r = fix(f, engine, 'person' if f in person_files else level)   # 고른 2~3장은 사람(뒷모습) 넣기
                     job['items'].append({'file': f, 'result': r['result']})
                 except Exception as e:
                     job['errors'].append({'file': f, 'error': str(e)})
@@ -1157,6 +1157,23 @@ def last_run():
 AUTO_MIN = 5   # 게시글 하나에 최소 사진 수 (2026-12-20 사용자: 2~3장이면 안 됨, 최소 5장)
 
 
+def person_picks(files, most=3):
+    """AI 가공 때 사람(뒷모습)을 넣을 사진 2~3장 고르기 (2026-12-22 사용자: 각도 비슷하게 + 사람 추가 '좋아 넣어줘').
+    노천탕·수영장·욕실 → 객실 → 외관·테라스 순, 풍경·음식은 빼고. 나머지는 다른 각도로 다시 찍은 숙소 사진."""
+    imgs = [rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))) for f in files]
+    ok = [k for k, im in enumerate(imgs) if im is not None]
+    tags = scene_tags([imgs[k] for k in ok], 90)
+    kind = {k: t[0] for k, t in zip(ok, tags)}
+    order = [k for want in (('pool', 'bath'), ('room',), ('outside',)) for k in ok if kind.get(k) in want]
+    pick, seen = [], set()
+    for k in order:   # 같은 종류만 몰리지 않게 종류별 한 장씩 먼저
+        if kind[k] not in seen:
+            pick.append(k); seen.add(kind[k])
+    pick += [k for k in order if k not in pick]
+    n = most if len(files) >= 6 else 2
+    return {files[k] for k in pick[:n]}
+
+
 def auto_start(n=20, level='light', resume=False, picks=None, tag=''):
     if AUTO.get('running'):
         return {'error': '자동 작업이 이미 돌고 있어요.'}
@@ -1262,7 +1279,8 @@ def auto_run(job, n, resume=False):
             p['state'] = '가공 중'
             job['step'] = f"사진 가공 중 ({p['no']}/{len(job['posts'])}) · {p['name'] or p['author']}"
             sub = job['sub'] = {'total': len(p['src']), 'items': [], 'errors': [], 'finished': False, 'stop': False, 'step': ''}
-            batch_run(sub, p['src'], 'codex', job.get('level', 'light'), people=False)   # ai: 화질·각도까지 AI 로 새로 (한 장씩, 오래 걸림)
+            pf = person_picks(p['src']) if job.get('level') == 'ai' else ()
+            batch_run(sub, p['src'], 'codex', job.get('level', 'light'), people=False, person_files=pf)   # ai: 화질·각도까지 AI 로 새로 (한 장씩, 오래 걸림)
             res = {i['file']: i['result'] for i in sub['items']}
             for k, f in enumerate(p['src'], 1):
                 r = res.get(f)
@@ -2660,7 +2678,7 @@ def fix(file, engine, level='light', account=''):
     n = int(cv2.connectedComponents(mask)[0] - 1) if mask is not None else 0
     if engine in ('codex', 'gpt'):
         mask = halo_mask(img, mask)
-    if level in ('ai', 'style'):
+    if level in ('ai', 'style', 'person'):
         if engine != 'codex':
             raise RuntimeError('AI 전부 가공·스타일 가공은 "ChatGPT 구독으로 빼기"(Codex) 에서만 돼요. 이미지 칸에서 바꿔주세요.')
         m = mask if mask is not None else np.zeros(img.shape[:2], np.uint8)
