@@ -1,18 +1,18 @@
 {
- "updatedAt": "2026-12-22T04:39:32.997Z",
+ "updatedAt": "2026-12-22T13:05:39.683Z",
  "status": {
   "youtube": {
    "enabled": true,
-   "count": 221
+   "count": 222
   },
   "igHashtag": {
    "enabled": true,
    "errors": [
-    "#감성숙소: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Monday, 21-Dec-26 20:39:37 PST.",
-    "#이색숙소: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Monday, 21-Dec-26 20:39:37 PST.",
-    "#풀빌라: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Monday, 21-Dec-26 20:39:37 PST.",
-    "#겨울여행: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Monday, 21-Dec-26 20:39:37 PST.",
-    "#여행: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Monday, 21-Dec-26 20:39:37 PST."
+    "#감성숙소: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Tuesday, 22-Dec-26 05:05:43 PST.",
+    "#이색숙소: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Tuesday, 22-Dec-26 05:05:43 PST.",
+    "#풀빌라: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Tuesday, 22-Dec-26 05:05:44 PST.",
+    "#겨울여행: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Tuesday, 22-Dec-26 05:05:44 PST.",
+    "#여행: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Tuesday, 22-Dec-26 05:05:44 PST."
    ],
    "limited": false,
    "expired": true,
@@ -21,11 +21,11 @@
   "igAccounts": {
    "enabled": true,
    "errors": [
-    "@ohayo.to_travel: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Monday, 21-Dec-26 20:39:38 PST.",
-    "@lulu__mignon: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Monday, 21-Dec-26 20:39:38 PST.",
-    "@gogo.nayoung: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Monday, 21-Dec-26 20:39:38 PST.",
-    "@heo.jinny.gogo: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Monday, 21-Dec-26 20:39:38 PST.",
-    "@juyoung.stay: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Monday, 21-Dec-26 20:39:38 PST."
+    "@ohayo.to_travel: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Tuesday, 22-Dec-26 05:05:45 PST.",
+    "@lulu__mignon: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Tuesday, 22-Dec-26 05:05:45 PST.",
+    "@gogo.nayoung: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Tuesday, 22-Dec-26 05:05:45 PST.",
+    "@heo.jinny.gogo: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Tuesday, 22-Dec-26 05:05:45 PST.",
+    "@juyoung.stay: 400 (code 190) Error validating access token: Session has expired on Thursday, 10-Dec-26 13:00:00 PST. The current time is Tuesday, 22-Dec-26 05:05:46 PST."
    ],
    "limited": false,
    "expired": true,
@@ -34,6 +34,878 @@
  },
  "hashtagIds": {},
  "items": [
+  {
+   "id": "yt:wfcyelZJack",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "wfcyelZJack",
+   "url": "https://www.youtube.com/shorts/wfcyelZJack",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "Restoring an Abandoned Greek Cliffside Windmill into a Pool Villa 🌊 #shorts",
+   "author": "Slow Restore",
+   "thumb": "https://i.ytimg.com/vi/wfcyelZJack/hqdefault.jpg",
+   "publishedAt": "2026-12-22T12:54:49Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:ArMcoJcpgDo",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "ArMcoJcpgDo",
+   "url": "https://www.youtube.com/shorts/ArMcoJcpgDo",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "세 모녀의 잊지 못할 겨울 추억 여행 #Shorts",
+   "author": "미소다은튜브",
+   "thumb": "https://i.ytimg.com/vi/ArMcoJcpgDo/hqdefault.jpg",
+   "publishedAt": "2026-12-22T12:44:49Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:TeOqgxTwjzk",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "TeOqgxTwjzk",
+   "url": "https://www.youtube.com/shorts/TeOqgxTwjzk",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "루시(LUCY) 광일 '나였으면' 열창 🎤 | 디어캐빈 #Shorts",
+   "author": "디어캐빈:시크릿풀빌라",
+   "thumb": "https://i.ytimg.com/vi/TeOqgxTwjzk/hqdefault.jpg",
+   "publishedAt": "2026-12-22T12:40:19Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:0WE7qIrSrU4",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "0WE7qIrSrU4",
+   "url": "https://www.youtube.com/shorts/0WE7qIrSrU4",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "루시(LUCY) 디어캐빈:시크릿풀빌라 방문 기념 상엽 산낙지 통먹방 🐙 #Shorts",
+   "author": "디어캐빈:시크릿풀빌라",
+   "thumb": "https://i.ytimg.com/vi/0WE7qIrSrU4/hqdefault.jpg",
+   "publishedAt": "2026-12-22T12:39:10Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:mf4Az37oiTo",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "mf4Az37oiTo",
+   "url": "https://www.youtube.com/shorts/mf4Az37oiTo",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "겨울에도 수영하는 / 8번 바다 앞 풀빌라",
+   "author": "너이거필요해?",
+   "thumb": "https://i.ytimg.com/vi/mf4Az37oiTo/hqdefault.jpg",
+   "publishedAt": "2026-12-22T12:26:31Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:QJwSPay2B7s",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "QJwSPay2B7s",
+   "url": "https://www.youtube.com/shorts/QJwSPay2B7s",
+   "type": "여행쇼츠",
+   "tags": [
+    "감성숙소",
+    "일본숙소"
+   ],
+   "title": "경주 감포, 전 객실 히노끼욕조 료칸 호텔 #shorts",
+   "author": "오늘의 체크인",
+   "thumb": "https://i.ytimg.com/vi/QJwSPay2B7s/hqdefault.jpg",
+   "publishedAt": "2026-12-22T12:19:30Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": true
+  },
+  {
+   "id": "yt:YxrDN9HRg3E",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "YxrDN9HRg3E",
+   "url": "https://www.youtube.com/shorts/YxrDN9HRg3E",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "올 겨울..꼭 가보세요♨️♨️♨️ #shorts #춘천여행 #캠핑",
+   "author": "선재업고(못)튀어",
+   "thumb": "https://i.ytimg.com/vi/YxrDN9HRg3E/hqdefault.jpg",
+   "publishedAt": "2026-12-22T12:00:28Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:VC2akmpyWdc",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "VC2akmpyWdc",
+   "url": "https://www.youtube.com/shorts/VC2akmpyWdc",
+   "type": "여행쇼츠",
+   "tags": [
+    "감성숙소"
+   ],
+   "title": "별빛 아래 물 위를 걷는 완주 한옥 숙소 #shorts",
+   "author": "주말뭐해",
+   "thumb": "https://i.ytimg.com/vi/VC2akmpyWdc/hqdefault.jpg",
+   "publishedAt": "2026-12-22T11:52:14Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:B6oVZ4XVSSw",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "B6oVZ4XVSSw",
+   "url": "https://www.youtube.com/shorts/B6oVZ4XVSSw",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "설산 앞 온수풀, 하루 4시간만 여는 이유 ♨️ 홍천 풀빌라 #shorts",
+   "author": "스위트 트립&스테이",
+   "thumb": "https://i.ytimg.com/vi/B6oVZ4XVSSw/hqdefault.jpg",
+   "publishedAt": "2026-12-22T11:30:17Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:bGDhhKoSFYQ",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "bGDhhKoSFYQ",
+   "url": "https://www.youtube.com/shorts/bGDhhKoSFYQ",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "รีวิว Shadow | พี่หมีพูลวิลล่าพัทยา #Shorts",
+   "author": "พี่หมี พูลวิลล่าพัทยา",
+   "thumb": "https://i.ytimg.com/vi/bGDhhKoSFYQ/hqdefault.jpg",
+   "publishedAt": "2026-12-22T11:00:25Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:A_evKdzr774",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "A_evKdzr774",
+   "url": "https://www.youtube.com/shorts/A_evKdzr774",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라",
+    "키즈풀빌라"
+   ],
+   "title": "겨울에도 물놀이? 강릉 실내 온수풀 키즈 풀빌라 #Shorts",
+   "author": "파파스머프",
+   "thumb": "https://i.ytimg.com/vi/A_evKdzr774/hqdefault.jpg",
+   "publishedAt": "2026-12-22T11:00:10Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:5heDZ0M702A",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "5heDZ0M702A",
+   "url": "https://www.youtube.com/shorts/5heDZ0M702A",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "여수 노을 명소, 숙소에서 다 보여요 | 엘리스테이 여수 돌산 풀빌라 #shorts",
+   "author": "엘리스테이 리조트",
+   "thumb": "https://i.ytimg.com/vi/5heDZ0M702A/hqdefault.jpg",
+   "publishedAt": "2026-12-22T10:51:54Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:DchXpRyriQo",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "DchXpRyriQo",
+   "url": "https://www.youtube.com/shorts/DchXpRyriQo",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "1만원대부터! 서울 근교 겨울 온천 BEST 5 ♨️ #온천 #서울근교온천 #겨울여행 #당일치기 #Shorts",
+   "author": "우주트래블로그",
+   "thumb": "https://i.ytimg.com/vi/DchXpRyriQo/hqdefault.jpg",
+   "publishedAt": "2026-12-22T10:45:01Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:5QNFhlnk36o",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "5QNFhlnk36o",
+   "url": "https://www.youtube.com/shorts/5QNFhlnk36o",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "침대 옆이 바로 수영장인 풀빌라가 거제에 있다고? 💫 #shorts",
+   "author": "여행이 필요할때",
+   "thumb": "https://i.ytimg.com/vi/5QNFhlnk36o/hqdefault.jpg",
+   "publishedAt": "2026-12-22T10:44:17Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:am4GkWDDxqI",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "am4GkWDDxqI",
+   "url": "https://www.youtube.com/shorts/am4GkWDDxqI",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "겨울|눈사람|추억|낭만| 귀여운 눈사람들의 행진☃️❄️ #shorts",
+   "author": "따뜻한단편소설극장 | WarmShortStoryTheater",
+   "thumb": "https://i.ytimg.com/vi/am4GkWDDxqI/hqdefault.jpg",
+   "publishedAt": "2026-12-22T10:42:57Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:fAja0R0Eci4",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "fAja0R0Eci4",
+   "url": "https://www.youtube.com/shorts/fAja0R0Eci4",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "설악산 겨울 설경, 1년 중 반년을 눈에 덮여 '눈의 산'이라 불리는 이유 #Shorts",
+   "author": "DSsoft Travel",
+   "thumb": "https://i.ytimg.com/vi/fAja0R0Eci4/hqdefault.jpg",
+   "publishedAt": "2026-12-22T10:26:32Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:nNxnNC8uECo",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "nNxnNC8uECo",
+   "url": "https://www.youtube.com/shorts/nNxnNC8uECo",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "여기 한국 맞아요? 해운대 바다 앞 겨울 온수풀 🌊 #shorts",
+   "author": "트리포아 | 여행 • 숙소",
+   "thumb": "https://i.ytimg.com/vi/nNxnNC8uECo/hqdefault.jpg",
+   "publishedAt": "2026-12-22T10:25:27Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:d5GcVwANriY",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "d5GcVwANriY",
+   "url": "https://www.youtube.com/shorts/d5GcVwANriY",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "연말 제주 여행, 따뜻한 풀빌라에서 보내는 하루 | 온수풀·자쿠지·불멍 월정연가 #shorts",
+   "author": "월정연가쇼츠",
+   "thumb": "https://i.ytimg.com/vi/d5GcVwANriY/hqdefault.jpg",
+   "publishedAt": "2026-12-22T10:02:01Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:8XVUDENl7tQ",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "8XVUDENl7tQ",
+   "url": "https://www.youtube.com/shorts/8XVUDENl7tQ",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "방마다 수영장에 제트스파까지?! 홍천강 리버뷰 독채풀빌라 ❄️ #홍천여행",
+   "author": "주말여행가자",
+   "thumb": "https://i.ytimg.com/vi/8XVUDENl7tQ/hqdefault.jpg",
+   "publishedAt": "2026-12-22T10:00:38Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:CqzM-0e3Xo4",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "CqzM-0e3Xo4",
+   "url": "https://www.youtube.com/shorts/CqzM-0e3Xo4",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "Private Pool Villa Views in Keliki, Ubud | SUSI Villas #Shorts",
+   "author": "SUSI Villas Ubud",
+   "thumb": "https://i.ytimg.com/vi/CqzM-0e3Xo4/hqdefault.jpg",
+   "publishedAt": "2026-12-22T10:00:12Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:8fgPnOY1MZI",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "8fgPnOY1MZI",
+   "url": "https://www.youtube.com/shorts/8fgPnOY1MZI",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "1박 20만원대? 딱 23채뿐인 독채 풀빌라라고?? 🌿 #해외여행 #감성숙소",
+   "author": "스테이노리",
+   "thumb": "https://i.ytimg.com/vi/8fgPnOY1MZI/hqdefault.jpg",
+   "publishedAt": "2026-12-22T10:00:12Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:vezV4u70bi8",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "vezV4u70bi8",
+   "url": "https://www.youtube.com/shorts/vezV4u70bi8",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라",
+    "키즈풀빌라"
+   ],
+   "title": "키즈 풀빌라 도착!! 물 온도는요? 🏊 #shorts",
+   "author": "AI 시윤",
+   "thumb": "https://i.ytimg.com/vi/vezV4u70bi8/hqdefault.jpg",
+   "publishedAt": "2026-12-22T10:00:02Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:wM1VveRhpbc",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "wM1VveRhpbc",
+   "url": "https://www.youtube.com/shorts/wM1VveRhpbc",
+   "type": "여행쇼츠",
+   "tags": [
+    "감성숙소"
+   ],
+   "title": "🟦 아는 사람들만 가는 꿀 리조트｜유럽감성 숙소 TOP2 (벨포레·오크밸리) #short",
+   "author": "방실이튜브",
+   "thumb": "https://i.ytimg.com/vi/wM1VveRhpbc/hqdefault.jpg",
+   "publishedAt": "2026-12-22T09:56:12Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:BUioPY8vWl8",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "BUioPY8vWl8",
+   "url": "https://www.youtube.com/shorts/BUioPY8vWl8",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "(광고) 프라이빗 온천 풀빌라 ♨️ 노천탕에 불멍까지 #shorts",
+   "author": "옥여운",
+   "thumb": "https://i.ytimg.com/vi/BUioPY8vWl8/hqdefault.jpg",
+   "publishedAt": "2026-12-22T09:32:02Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:XiiW0soXxYg",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "XiiW0soXxYg",
+   "url": "https://www.youtube.com/shorts/XiiW0soXxYg",
+   "type": "여행쇼츠",
+   "tags": [
+    "감성숙소"
+   ],
+   "title": "겨울여행추천! 그림 같은 바다 앞 감성 숙소 | 오션뷰펜션 바디뷰숙소 감성숙소 #shorts",
+   "author": "무드인스테이",
+   "thumb": "https://i.ytimg.com/vi/XiiW0soXxYg/hqdefault.jpg",
+   "publishedAt": "2026-12-22T09:30:27Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:8l0Q_-6iQNY",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "8l0Q_-6iQNY",
+   "url": "https://www.youtube.com/shorts/8l0Q_-6iQNY",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "춘천 단체 모임 독채 풀빌라 온수풀 숙소 모음 013 #shorts",
+   "author": "수영장 있는 숙소 모음",
+   "thumb": "https://i.ytimg.com/vi/8l0Q_-6iQNY/hqdefault.jpg",
+   "publishedAt": "2026-12-22T09:26:26Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:kRQ7w8EE_o0",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "kRQ7w8EE_o0",
+   "url": "https://www.youtube.com/shorts/kRQ7w8EE_o0",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "숙박뉴스"
+   ],
+   "title": "감정가 5억 7천 영흥도 펜션이 4억부터? 법원경매 #shorts",
+   "author": "키우다_숙박업 Story",
+   "thumb": "https://i.ytimg.com/vi/kRQ7w8EE_o0/hqdefault.jpg",
+   "publishedAt": "2026-12-22T09:15:55Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:y2gKuva894w",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "y2gKuva894w",
+   "url": "https://www.youtube.com/shorts/y2gKuva894w",
+   "type": "여행쇼츠",
+   "tags": [
+    "일본숙소"
+   ],
+   "title": "일본 료칸인 줄 알았는데 울진이었다",
+   "author": "잘밤 | 숙소 추천 풀빌라 펜션",
+   "thumb": "https://i.ytimg.com/vi/y2gKuva894w/hqdefault.jpg",
+   "publishedAt": "2026-12-22T09:15:21Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": true
+  },
+  {
+   "id": "yt:IRNnt89X9AI",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "IRNnt89X9AI",
+   "url": "https://www.youtube.com/shorts/IRNnt89X9AI",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "하얀 눈으로 물든 겨울왕국, 강원도 설산의 비경",
+   "author": "Sky.풍경여행",
+   "thumb": "https://i.ytimg.com/vi/IRNnt89X9AI/hqdefault.jpg",
+   "publishedAt": "2026-12-22T09:00:59Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:dct1jfgFSd4",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "dct1jfgFSd4",
+   "url": "https://www.youtube.com/shorts/dct1jfgFSd4",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "겨울 여행 가서 발 시려 고생하기 싫다면 무조건 챙기세요 ❄️ #shorts",
+   "author": "아직안써봤어?",
+   "thumb": "https://i.ytimg.com/vi/dct1jfgFSd4/hqdefault.jpg",
+   "publishedAt": "2026-12-22T09:00:28Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:naBvj1hxRFE",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "naBvj1hxRFE",
+   "url": "https://www.youtube.com/shorts/naBvj1hxRFE",
+   "type": "여행쇼츠",
+   "tags": [
+    "리조트"
+   ],
+   "title": "발리 아야나 리조트 가격, 2박 -66,650원 실측 #아고다 #shorts",
+   "author": "할인받는 코인러",
+   "thumb": "https://i.ytimg.com/vi/naBvj1hxRFE/hqdefault.jpg",
+   "publishedAt": "2026-12-22T08:53:25Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:hU0Fu_gB-Ec",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "hU0Fu_gB-Ec",
+   "url": "https://www.youtube.com/shorts/hU0Fu_gB-Ec",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "방 안에 따뜻한 수영장, 밖은 바로 바다? 태안 풀빌라 🤍 #shorts",
+   "author": "한국 숨은 명소",
+   "thumb": "https://i.ytimg.com/vi/hU0Fu_gB-Ec/hqdefault.jpg",
+   "publishedAt": "2026-12-22T08:38:14Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:UKbE7j7SJ-w",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "UKbE7j7SJ-w",
+   "url": "https://www.youtube.com/shorts/UKbE7j7SJ-w",
+   "type": "여행쇼츠",
+   "tags": [
+    "감성숙소"
+   ],
+   "title": "눈 내리는 정원 보며 실내 수영장, 겨울 제주 숙소 #shorts",
+   "author": "일단떠나 | 여행 숙소",
+   "thumb": "https://i.ytimg.com/vi/UKbE7j7SJ-w/hqdefault.jpg",
+   "publishedAt": "2026-12-22T08:37:31Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:-LMTEsLhO4g",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "-LMTEsLhO4g",
+   "url": "https://www.youtube.com/shorts/-LMTEsLhO4g",
+   "type": "여행쇼츠",
+   "tags": [
+    "리조트"
+   ],
+   "title": "여수 라테라스&깔라까따 호텔앤리조트 | 여기 국내 맞아요? 오션뷰 인피니티풀·윈터빌리지 숙소 추천 #Shorts",
+   "author": "트립스테이 여행숙소 추천",
+   "thumb": "https://i.ytimg.com/vi/-LMTEsLhO4g/hqdefault.jpg",
+   "publishedAt": "2026-12-22T08:16:07Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:tXnixIR9iII",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "tXnixIR9iII",
+   "url": "https://www.youtube.com/shorts/tXnixIR9iII",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "겨울 강아지 동반 여행, 안고 타면 안 되는 이유와 기준 3가지 🚗 #Shorts #강아지",
+   "author": "뚜뚜요",
+   "thumb": "https://i.ytimg.com/vi/tXnixIR9iII/hqdefault.jpg",
+   "publishedAt": "2026-12-22T08:15:40Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:mO7ezed1dI8",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "mO7ezed1dI8",
+   "url": "https://www.youtube.com/shorts/mO7ezed1dI8",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "겨울에 더 좋은 국내 당일치기 바다 여행 코스 #shorts",
+   "author": "재훈 정",
+   "thumb": "https://i.ytimg.com/vi/mO7ezed1dI8/hqdefault.jpg",
+   "publishedAt": "2026-12-22T08:00:20Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:6YCK2tVK18Y",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "6YCK2tVK18Y",
+   "url": "https://www.youtube.com/shorts/6YCK2tVK18Y",
+   "type": "여행쇼츠",
+   "tags": [
+    "리조트"
+   ],
+   "title": "이집트 샤름 엘 셰이크 호텔 추천 | 샤름 클럽 비치 리조트 올인클루시브·허니문·신혼여행·가족여행 #shorts",
+   "author": "브릿지 아라비아 | Bridge Arabia",
+   "thumb": "https://i.ytimg.com/vi/6YCK2tVK18Y/hqdefault.jpg",
+   "publishedAt": "2026-12-22T08:00:02Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:kdEOfqvOvdA",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "kdEOfqvOvdA",
+   "url": "https://www.youtube.com/shorts/kdEOfqvOvdA",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "강원도 겨울, 꼭 가볼 숨은 명소 5곳",
+   "author": "센이의 도토리창고",
+   "thumb": "https://i.ytimg.com/vi/kdEOfqvOvdA/hqdefault.jpg",
+   "publishedAt": "2026-12-22T08:00:01Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:0hKwvNL8JO0",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "0hKwvNL8JO0",
+   "url": "https://www.youtube.com/shorts/0hKwvNL8JO0",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "동남아인데 3도? 베트남 사파 겨울 안개마을 #사파여행 #shorts",
+   "author": "솔타이 SolThai",
+   "thumb": "https://i.ytimg.com/vi/0hKwvNL8JO0/hqdefault.jpg",
+   "publishedAt": "2026-12-22T07:45:04Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:U_A-9kDgzq0",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "U_A-9kDgzq0",
+   "url": "https://www.youtube.com/shorts/U_A-9kDgzq0",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "대부도 크리스마스 파티 풀빌라 와이디 130평｜실내온수풀 10m·30명 세미나장 연말모임 #Shorts",
+   "author": "오션벨리 펜션타운 | 대부도풀빌라",
+   "thumb": "https://i.ytimg.com/vi/U_A-9kDgzq0/hqdefault.jpg",
+   "publishedAt": "2026-12-22T07:35:47Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:uZ5ZMR83LYY",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "uZ5ZMR83LYY",
+   "url": "https://www.youtube.com/shorts/uZ5ZMR83LYY",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "여수 돌산 풀빌라, 산 위인데 길 안 헤매요 | 엘리스테이 여수 찾아오는 길 #shorts",
+   "author": "엘리스테이 리조트",
+   "thumb": "https://i.ytimg.com/vi/uZ5ZMR83LYY/hqdefault.jpg",
+   "publishedAt": "2026-12-22T06:54:46Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:PgPqZqlmEuA",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "PgPqZqlmEuA",
+   "url": "https://www.youtube.com/shorts/PgPqZqlmEuA",
+   "type": "여행쇼츠",
+   "tags": [
+    "감성숙소",
+    "풀빌라",
+    "리조트"
+   ],
+   "title": "눈 맞으며 야외 자쿠지? 담양 풀빌라 숙소 추천 #shorts",
+   "author": "청아연 풀빌라 & 하이글루 글램핑",
+   "thumb": "https://i.ytimg.com/vi/PgPqZqlmEuA/hqdefault.jpg",
+   "publishedAt": "2026-12-22T06:46:33Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:3ZTMWXM6EVY",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "3ZTMWXM6EVY",
+   "url": "https://www.youtube.com/shorts/3ZTMWXM6EVY",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "푸꾸옥 91만원 vs 북해도 179만원, 겨울휴가 어디로? #shorts",
+   "author": "『 여행템연구소 』",
+   "thumb": "https://i.ytimg.com/vi/3ZTMWXM6EVY/hqdefault.jpg",
+   "publishedAt": "2026-12-22T06:31:44Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:qUCq3FrLpqM",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "qUCq3FrLpqM",
+   "url": "https://www.youtube.com/shorts/qUCq3FrLpqM",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "겨울에 꼭 가볼 곳 3곳 #Shorts",
+   "author": "인생철학  삶의 지혜  명언  좋은글",
+   "thumb": "https://i.ytimg.com/vi/qUCq3FrLpqM/hqdefault.jpg",
+   "publishedAt": "2026-12-22T06:18:09Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:FAgOWGIbnf8",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "FAgOWGIbnf8",
+   "url": "https://www.youtube.com/shorts/FAgOWGIbnf8",
+   "type": "여행쇼츠",
+   "tags": [
+    "쿠팡트래블"
+   ],
+   "title": "다낭 인터컨티넨탈 다낭 선 페닌슐라 리조트, 1박 772,925원부터 | 쿠팡 트래블",
+   "author": "동서_9",
+   "thumb": "https://i.ytimg.com/vi/FAgOWGIbnf8/hqdefault.jpg",
+   "publishedAt": "2026-12-22T06:00:05Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": true
+  },
+  {
+   "id": "yt:qSRm4d6N37Y",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "qSRm4d6N37Y",
+   "url": "https://www.youtube.com/shorts/qSRm4d6N37Y",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "남해 다랭이마을, 겨울 바다 내려다보는 돌담길 #Shorts",
+   "author": "석종경TV",
+   "thumb": "https://i.ytimg.com/vi/qSRm4d6N37Y/hqdefault.jpg",
+   "publishedAt": "2026-12-22T05:42:13Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:qkcmHI_8Gwc",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "qkcmHI_8Gwc",
+   "url": "https://www.youtube.com/shorts/qkcmHI_8Gwc",
+   "type": "여행쇼츠",
+   "tags": [
+    "리조트"
+   ],
+   "title": "열대 정원 수영장에서 쉬는 발리 리조트, 짐바란이에요 #발리여행 #리조트추천 #shorts",
+   "author": "꿀템가이드",
+   "thumb": "https://i.ytimg.com/vi/qkcmHI_8Gwc/hqdefault.jpg",
+   "publishedAt": "2026-12-22T05:27:06Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:mP_yMCRnA5c",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "mP_yMCRnA5c",
+   "url": "https://www.youtube.com/shorts/mP_yMCRnA5c",
+   "type": "여행쇼츠",
+   "tags": [
+    "풀빌라"
+   ],
+   "title": "우리만 쓰는 수영장에 물줄기가 콸콸? 경주 독채 풀빌라 🤍 #shorts",
+   "author": "한국 숨은 명소",
+   "thumb": "https://i.ytimg.com/vi/mP_yMCRnA5c/hqdefault.jpg",
+   "publishedAt": "2026-12-22T05:24:55Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:4ZN2JNys2bI",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "4ZN2JNys2bI",
+   "url": "https://www.youtube.com/shorts/4ZN2JNys2bI",
+   "type": "여행쇼츠",
+   "tags": [
+    "리조트"
+   ],
+   "title": "도심 속 숲에서 수영하는 싱가포르 호텔, 차이나타운 근처예요 #싱가포르여행 #호텔추천 #shorts",
+   "author": "꿀템가이드",
+   "thumb": "https://i.ytimg.com/vi/4ZN2JNys2bI/hqdefault.jpg",
+   "publishedAt": "2026-12-22T05:22:19Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:ckAt6mwDOac",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "ckAt6mwDOac",
+   "url": "https://www.youtube.com/shorts/ckAt6mwDOac",
+   "type": "여행쇼츠",
+   "tags": [
+    "겨울여행"
+   ],
+   "title": "눈 내리는 겨울 기차여행 어쿠스틱 팝 🚂 #Shorts",
+   "author": "플리미",
+   "thumb": "https://i.ytimg.com/vi/ckAt6mwDOac/hqdefault.jpg",
+   "publishedAt": "2026-12-22T05:05:11Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:zs2wMGIjehU",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "zs2wMGIjehU",
+   "url": "https://www.youtube.com/shorts/zs2wMGIjehU",
+   "type": "여행쇼츠",
+   "tags": [
+    "일본숙소"
+   ],
+   "title": "♨️ 여권 없이 떠나는 일본 료칸 여행, 비행기 안 타고 다녀왔어요 ✈️ #shorts #강릉숙소 #강릉여행 #료칸 #히노끼스파 #국내여행",
+   "author": "플로우트래블 | 감성숙소 & 여행코스",
+   "thumb": "https://i.ytimg.com/vi/zs2wMGIjehU/hqdefault.jpg",
+   "publishedAt": "2026-12-22T05:00:05Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": true
+  },
   {
    "id": "yt:SMyOFFpMrUA",
    "platform": "yt",
@@ -3004,6 +3876,23 @@
    "abroad": true
   },
   {
+   "id": "yt:2g0lHiMLFPA",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "2g0lHiMLFPA",
+   "url": "https://www.youtube.com/shorts/2g0lHiMLFPA",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "여행뉴스"
+   ],
+   "title": "외국인이 반한 한국 스키장 5곳 #shorts",
+   "author": "팝콘랩",
+   "thumb": "https://i.ytimg.com/vi/2g0lHiMLFPA/hqdefault.jpg",
+   "publishedAt": "2026-12-20T14:00:32Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
+   "abroad": false
+  },
+  {
    "id": "yt:7FMGDRdliss",
    "platform": "yt",
    "kind": "shorts",
@@ -3069,6 +3958,23 @@
    "thumb": "https://i.ytimg.com/vi/BQMAunrA4uc/hqdefault.jpg",
    "publishedAt": "2026-12-20T13:00:39Z",
    "collectedAt": "2026-12-20T16:27:33.144Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:Qb8MCwU9QrU",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "Qb8MCwU9QrU",
+   "url": "https://www.youtube.com/shorts/Qb8MCwU9QrU",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "여행뉴스"
+   ],
+   "title": "올해 서울 온 외국인, 서울 인구의 몇 배? #shorts",
+   "author": "모든걸알아보자",
+   "thumb": "https://i.ytimg.com/vi/Qb8MCwU9QrU/hqdefault.jpg",
+   "publishedAt": "2026-12-20T12:55:37Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
    "abroad": false
   },
   {
@@ -3138,6 +4044,23 @@
    "thumb": "https://i.ytimg.com/vi/mdl1GGEPmjA/hqdefault.jpg",
    "publishedAt": "2026-12-20T12:30:34Z",
    "collectedAt": "2026-12-20T16:27:33.144Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:iO3Uy_Nu6so",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "iO3Uy_Nu6so",
+   "url": "https://www.youtube.com/shorts/iO3Uy_Nu6so",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "여행뉴스"
+   ],
+   "title": "몸무게 최대 1톤, 머리뿐인 듯한 물고기 #Shorts #개복치 #심해 #바다생물",
+   "author": "야생한컷",
+   "thumb": "https://i.ytimg.com/vi/iO3Uy_Nu6so/hqdefault.jpg",
+   "publishedAt": "2026-12-20T12:30:32Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
    "abroad": false
   },
   {
@@ -3223,6 +4146,23 @@
    "thumb": "https://i.ytimg.com/vi/CB0fQXIU770/hqdefault.jpg",
    "publishedAt": "2026-12-20T12:00:36Z",
    "collectedAt": "2026-12-20T16:27:33.144Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:RxE16PQg78M",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "RxE16PQg78M",
+   "url": "https://www.youtube.com/shorts/RxE16PQg78M",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "여행뉴스"
+   ],
+   "title": "오키나와 처음이면 이 3곳부터 #오키나와여행 #일본여행 #shorts",
+   "author": "토코토코 재팬",
+   "thumb": "https://i.ytimg.com/vi/RxE16PQg78M/hqdefault.jpg",
+   "publishedAt": "2026-12-20T12:00:10Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
    "abroad": false
   },
   {
@@ -3785,6 +4725,23 @@
    "thumb": "https://i.ytimg.com/vi/dhKzLJhxPLY/hqdefault.jpg",
    "publishedAt": "2026-12-20T09:00:36Z",
    "collectedAt": "2026-12-21T23:52:58.251Z",
+   "abroad": false
+  },
+  {
+   "id": "yt:sNENYP4X_Ak",
+   "platform": "yt",
+   "kind": "shorts",
+   "embedId": "sNENYP4X_Ak",
+   "url": "https://www.youtube.com/shorts/sNENYP4X_Ak",
+   "type": "뉴스쇼츠",
+   "tags": [
+    "여행뉴스"
+   ],
+   "title": "이제는 못 가는 그리운 내 고향 |  KBS 남도지오그래피 #shorts #family #documentary #lovestory #koreanculture #countrylife",
+   "author": "치평동사우나",
+   "thumb": "https://i.ytimg.com/vi/sNENYP4X_Ak/hqdefault.jpg",
+   "publishedAt": "2026-12-20T09:00:32Z",
+   "collectedAt": "2026-12-22T13:05:39.683Z",
    "abroad": false
   },
   {
@@ -24840,998 +25797,6 @@
    "likes": 7,
    "comments": 1,
    "publishedAt": "2026-12-10T11:32:48+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:vXhPEK-ROEY",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "vXhPEK-ROEY",
-   "url": "https://www.youtube.com/shorts/vXhPEK-ROEY",
-   "type": "여행쇼츠",
-   "tags": [
-    "키즈풀빌라"
-   ],
-   "title": "비 와서 밖에 못 나갔는데 애들 반응 #Shorts",
-   "author": "소풍맘",
-   "thumb": "https://i.ytimg.com/vi/vXhPEK-ROEY/hqdefault.jpg",
-   "publishedAt": "2026-12-10T11:31:53Z",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgxDSgcye2b",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgxDSgcye2b",
-   "url": "https://www.instagram.com/reel/DgxDSgcye2b/",
-   "type": "릴스",
-   "tags": [
-    "감성숙소"
-   ],
-   "title": "오션뷰 숙소와 자쿠지 펜션을 찾고 있다면 감성 숙소 오릿을 소개해요. 탁 트인 통창 객실과 야외 자쿠지, 개별 테라스에서 바다를 바라보며 여유롭게 힐링할 수 있는 국내여행 숙소예요.",
-   "likes": 2,
-   "comments": 1,
-   "publishedAt": "2026-12-10T11:31:41+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgxDQtoA95_",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgxDQtoA95_",
-   "url": "https://www.instagram.com/reel/DgxDQtoA95_/",
-   "type": "릴스",
-   "tags": [
-    "풀빌라"
-   ],
-   "title": "거실 문 열면 바로 우리 가족 수영장이라고요? 🏊",
-   "likes": 0,
-   "comments": 1,
-   "publishedAt": "2026-12-10T11:30:49+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:wom1Cf4dEhQ",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "wom1Cf4dEhQ",
-   "url": "https://www.youtube.com/shorts/wom1Cf4dEhQ",
-   "type": "여행쇼츠",
-   "tags": [
-    "겨울여행"
-   ],
-   "title": "여기어때 최대 86%·해외항공 70% 쿠폰! 겨울 여행 숙소·항공 특가 5개 | 딜캘린더 #shorts",
-   "author": "딜캘린더",
-   "thumb": "https://i.ytimg.com/vi/wom1Cf4dEhQ/hqdefault.jpg",
-   "publishedAt": "2026-12-10T11:30:34Z",
-   "collectedAt": "2026-12-10T18:59:21.828Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgzemENBkXO",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgzemENBkXO",
-   "url": "https://www.instagram.com/reel/DgzemENBkXO/",
-   "type": "릴스",
-   "tags": [
-    "키즈펜션",
-    "키즈풀빌라"
-   ],
-   "title": "입실 3시인데 5시쯤 도착한 게 제일 아쉬웠어요 ⏰",
-   "likes": 2,
-   "comments": 0,
-   "publishedAt": "2026-12-10T11:30:12+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:WOg-V6iOA_s",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "WOg-V6iOA_s",
-   "url": "https://www.youtube.com/shorts/WOg-V6iOA_s",
-   "type": "여행쇼츠",
-   "tags": [
-    "겨울여행"
-   ],
-   "title": "겨울 눈꽃열차 BEST 3｜화·수 휴무 주의! 한달 전 오전 7시 예매 팁 #shorts",
-   "author": "오늘의 생활백서",
-   "thumb": "https://i.ytimg.com/vi/WOg-V6iOA_s/hqdefault.jpg",
-   "publishedAt": "2026-12-10T11:25:03Z",
-   "collectedAt": "2026-12-10T18:59:21.828Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgxCUKNEeSz",
-   "platform": "ig",
-   "kind": "p",
-   "embedId": "DgxCUKNEeSz",
-   "url": "https://www.instagram.com/p/DgxCUKNEeSz/",
-   "type": "캐러셀",
-   "tags": [
-    "감성숙소"
-   ],
-   "title": "아무것도 안 해도 되는 1박, 단양에 있습니다 🌼",
-   "likes": 3,
-   "comments": 0,
-   "publishedAt": "2026-12-10T11:22:19+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:PCav0nDri1U",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "PCav0nDri1U",
-   "url": "https://www.youtube.com/shorts/PCav0nDri1U",
-   "type": "여행쇼츠",
-   "tags": [
-    "독채풀빌라",
-    "풀빌라"
-   ],
-   "title": "막탄 12인 풀빌라 밤 조명, 6룸 독채 실사 (세부 단체숙소) #Shorts",
-   "author": "세부 미스테리 풀빌라",
-   "thumb": "https://i.ytimg.com/vi/PCav0nDri1U/hqdefault.jpg",
-   "publishedAt": "2026-12-10T11:15:46Z",
-   "collectedAt": "2026-12-10T18:59:21.828Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgxBTAmIfYD",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgxBTAmIfYD",
-   "url": "https://www.instagram.com/reel/DgxBTAmIfYD/",
-   "type": "릴스",
-   "tags": [
-    "감성숙소"
-   ],
-   "title": "「광고」",
-   "likes": 1,
-   "comments": 0,
-   "publishedAt": "2026-12-10T11:13:52+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgxBMVtIvUn",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgxBMVtIvUn",
-   "url": "https://www.instagram.com/reel/DgxBMVtIvUn/",
-   "type": "릴스",
-   "tags": [
-    "감성숙소"
-   ],
-   "title": "「광고」",
-   "likes": 1,
-   "comments": 0,
-   "publishedAt": "2026-12-10T11:12:59+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:QJyY0zFDoWk",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "QJyY0zFDoWk",
-   "url": "https://www.youtube.com/shorts/QJyY0zFDoWk",
-   "type": "여행쇼츠",
-   "tags": [
-    "리조트",
-    "해외리조트"
-   ],
-   "title": "신혼여행을 이런 곳에서 보낸다면 · 야외 수영장 #shorts",
-   "author": "Info-82 여행",
-   "thumb": "https://i.ytimg.com/vi/QJyY0zFDoWk/hqdefault.jpg",
-   "publishedAt": "2026-12-10T11:12:37Z",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": true
-  },
-  {
-   "id": "ig:DgxBA6oiq5s",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgxBA6oiq5s",
-   "url": "https://www.instagram.com/reel/DgxBA6oiq5s/",
-   "type": "릴스",
-   "tags": [
-    "독채풀빌라",
-    "풀빌라"
-   ],
-   "title": "다낭 풀빌라 위드어스 | 피크닉 5룸 메인 침실 🏝",
-   "likes": 0,
-   "comments": 0,
-   "publishedAt": "2026-12-10T11:11:20+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgxAzOopiSp",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgxAzOopiSp",
-   "url": "https://www.instagram.com/reel/DgxAzOopiSp/",
-   "type": "릴스",
-   "tags": [
-    "감성숙소"
-   ],
-   "title": "밖엔 눈이 와도 물속은 32도.",
-   "likes": 4,
-   "comments": 6,
-   "publishedAt": "2026-12-10T11:09:31+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:LSka6kizNaM",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "LSka6kizNaM",
-   "url": "https://www.youtube.com/shorts/LSka6kizNaM",
-   "type": "여행쇼츠",
-   "tags": [
-    "겨울여행"
-   ],
-   "title": "혹한의 추위가 만들어낸 가장 눈부신 하얀 꽃밭, 발왕산 상고대 #상고대 #눈꽃산행 #발왕산상고대 #겨울왕국 #평창겨울여행 #겨울 #shorts",
-   "author": "트리플W (TRIPLE_W)",
-   "thumb": "https://i.ytimg.com/vi/LSka6kizNaM/hqdefault.jpg",
-   "publishedAt": "2026-12-10T11:08:26Z",
-   "collectedAt": "2026-12-10T18:59:21.828Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgxAd40o3ZI",
-   "platform": "ig",
-   "kind": "p",
-   "embedId": "DgxAd40o3ZI",
-   "url": "https://www.instagram.com/p/DgxAd40o3ZI/",
-   "type": "캐러셀",
-   "tags": [
-    "감성숙소"
-   ],
-   "title": "목포 가야만하는 이유 ~ .. 💘 백치 너무 예쁘니까!",
-   "comments": 5,
-   "publishedAt": "2026-12-10T11:06:10+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgxAI8qtR0K",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgxAI8qtR0K",
-   "url": "https://www.instagram.com/reel/DgxAI8qtR0K/",
-   "type": "릴스",
-   "tags": [
-    "호텔"
-   ],
-   "title": "미국 호텔에서 발레파킹 맡기면 생기는 일 💸 \"Are there any other options?\" 다른 방법은 없나요?",
-   "likes": 7,
-   "comments": 0,
-   "publishedAt": "2026-12-10T11:04:05+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:DgxAJdZRjt9",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "DgxAJdZRjt9",
-   "url": "https://www.instagram.com/reel/DgxAJdZRjt9/",
-   "type": "릴스",
-   "tags": [
-    "감성숙소"
-   ],
-   "title": "🎄 이번 크리스마스에 연인이랑 여기 어때요?",
-   "likes": 2,
-   "comments": 1,
-   "publishedAt": "2026-12-10T11:03:49+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw_2GzyXqm",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw_2GzyXqm",
-   "url": "https://www.instagram.com/reel/Dgw_2GzyXqm/",
-   "type": "릴스",
-   "tags": [
-    "풀빌라"
-   ],
-   "title": "료칸에서 랍스터가 나온다고요?🦞😳",
-   "likes": 14,
-   "comments": 19,
-   "publishedAt": "2026-12-10T11:01:21+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:c4H5ic5GEgg",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "c4H5ic5GEgg",
-   "url": "https://www.youtube.com/shorts/c4H5ic5GEgg",
-   "type": "여행쇼츠",
-   "tags": [
-    "풀빌라"
-   ],
-   "title": "รีวิว Cayla House Poolvilla | พี่หมีพูลวิลล่าพัทยา #Shorts",
-   "author": "พี่หมี พูลวิลล่าพัทยา",
-   "thumb": "https://i.ytimg.com/vi/c4H5ic5GEgg/hqdefault.jpg",
-   "publishedAt": "2026-12-10T11:00:19Z",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:xqp4q8kCvlI",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "xqp4q8kCvlI",
-   "url": "https://www.youtube.com/shorts/xqp4q8kCvlI",
-   "type": "여행쇼츠",
-   "tags": [
-    "겨울여행"
-   ],
-   "title": "태안 겨울 가볼만한곳, 꽃구경에 숙박 할인까지 된다고? | 천리포수목원 #shorts",
-   "author": "태안픽 | 태안맛집",
-   "thumb": "https://i.ytimg.com/vi/xqp4q8kCvlI/hqdefault.jpg",
-   "publishedAt": "2026-12-10T11:00:04Z",
-   "collectedAt": "2026-12-10T18:59:21.828Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:iGcTvIMXvfs",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "iGcTvIMXvfs",
-   "url": "https://www.youtube.com/shorts/iGcTvIMXvfs",
-   "type": "여행쇼츠",
-   "tags": [
-    "풀빌라"
-   ],
-   "title": "What 14.9M THB buys in Chiang Mai: a furnished pool villa | 999@Ban Wang Tan",
-   "author": "999 Developments Chiangmai",
-   "thumb": "https://i.ytimg.com/vi/iGcTvIMXvfs/hqdefault.jpg",
-   "publishedAt": "2026-12-10T11:00:03Z",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:rycyCop_xp8",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "rycyCop_xp8",
-   "url": "https://www.youtube.com/shorts/rycyCop_xp8",
-   "type": "여행쇼츠",
-   "tags": [
-    "풀빌라",
-    "키즈풀빌라"
-   ],
-   "title": "A pool and a slide inside your room in Korea 🛝 #shorts",
-   "author": "Korea Hidden Spot",
-   "thumb": "https://i.ytimg.com/vi/rycyCop_xp8/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:59:40Z",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw-iBlz77a",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw-iBlz77a",
-   "url": "https://www.instagram.com/reel/Dgw-iBlz77a/",
-   "type": "릴스",
-   "tags": [
-    "이색숙소"
-   ],
-   "title": "🇨🇳 중국 귀주에 1억 년 된 동굴이 있는데, 그 안에 폭포가 있어요.",
-   "likes": 0,
-   "comments": 0,
-   "publishedAt": "2026-12-10T10:59:35+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:5N_bu1GVLhI",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "5N_bu1GVLhI",
-   "url": "https://www.youtube.com/shorts/5N_bu1GVLhI",
-   "type": "여행쇼츠",
-   "tags": [
-    "풀빌라",
-    "키즈풀빌라"
-   ],
-   "title": "방 안에 수영장이랑 미끄럼틀이? 🛝 가평 키즈풀빌라 #shorts",
-   "author": "한국 숨은 명소",
-   "thumb": "https://i.ytimg.com/vi/5N_bu1GVLhI/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:58:14Z",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw_P75pvs-",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw_P75pvs-",
-   "url": "https://www.instagram.com/reel/Dgw_P75pvs-/",
-   "type": "릴스",
-   "tags": [
-    "감성숙소"
-   ],
-   "title": "겨울 경주 여행에 미온수 추가금 0원인 12만원대 풀빌라예요 🌊",
-   "likes": 2,
-   "comments": 2,
-   "publishedAt": "2026-12-10T10:55:59+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw_HucMD6R",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw_HucMD6R",
-   "url": "https://www.instagram.com/reel/Dgw_HucMD6R/",
-   "type": "릴스",
-   "tags": [
-    "키즈풀빌라"
-   ],
-   "title": "아이랑 갈 숙소 찾는 집, 방 안에 수영장이랑 미끄럼틀이 있어요 🛝",
-   "likes": 1,
-   "comments": 0,
-   "publishedAt": "2026-12-10T10:54:53+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw-0yUSzrG",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw-0yUSzrG",
-   "url": "https://www.instagram.com/reel/Dgw-0yUSzrG/",
-   "type": "릴스",
-   "tags": [
-    "호텔"
-   ],
-   "title": "미리클스마스~",
-   "likes": 2,
-   "comments": 0,
-   "publishedAt": "2026-12-10T10:52:55+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw-01IHw_E",
-   "platform": "ig",
-   "kind": "p",
-   "embedId": "Dgw-01IHw_E",
-   "url": "https://www.instagram.com/p/Dgw-01IHw_E/",
-   "type": "캐러셀",
-   "tags": [
-    "호텔"
-   ],
-   "title": "매년 방문하는 그랜드머큐어 호텔🎄❤️",
-   "likes": 2355,
-   "comments": 11,
-   "publishedAt": "2026-12-10T10:51:50+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw-sp4FOAD",
-   "platform": "ig",
-   "kind": "p",
-   "embedId": "Dgw-sp4FOAD",
-   "url": "https://www.instagram.com/p/Dgw-sp4FOAD/",
-   "type": "캐러셀",
-   "tags": [
-    "호텔"
-   ],
-   "title": "#서울",
-   "likes": 1,
-   "comments": 0,
-   "publishedAt": "2026-12-10T10:50:43+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:iQa7Q1NB8bc",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "iQa7Q1NB8bc",
-   "url": "https://www.youtube.com/shorts/iQa7Q1NB8bc",
-   "type": "여행쇼츠",
-   "tags": [
-    "이색숙소"
-   ],
-   "title": "나무에 매달린 공중 호텔의 비밀 프리 스피릿 스피어스 #이색숙소 #이색호텔 #건축 #토목 #공학",
-   "author": "와픽",
-   "thumb": "https://i.ytimg.com/vi/iQa7Q1NB8bc/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:47:03Z",
-   "collectedAt": "2026-12-17T11:59:57.978Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw-CavR_Ob",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw-CavR_Ob",
-   "url": "https://www.instagram.com/reel/Dgw-CavR_Ob/",
-   "type": "릴스",
-   "tags": [
-    "풀빌라"
-   ],
-   "title": "이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
-   "likes": 1,
-   "comments": 1,
-   "publishedAt": "2026-12-10T10:45:23+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw91wURSia",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw91wURSia",
-   "url": "https://www.instagram.com/reel/Dgw91wURSia/",
-   "type": "릴스",
-   "tags": [
-    "이색숙소"
-   ],
-   "title": "📌 댓글 남겨주시면 링크 바로 보내드릴게요.",
-   "likes": 3,
-   "comments": 0,
-   "publishedAt": "2026-12-10T10:44:11+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw9kxHhzLU",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw9kxHhzLU",
-   "url": "https://www.instagram.com/reel/Dgw9kxHhzLU/",
-   "type": "릴스",
-   "tags": [
-    "호텔"
-   ],
-   "title": "옐둥이들의 신발 착용 둔감화 시간❕",
-   "likes": 12,
-   "comments": 2,
-   "publishedAt": "2026-12-10T10:42:35+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw9OhSoLs7",
-   "platform": "ig",
-   "kind": "p",
-   "embedId": "Dgw9OhSoLs7",
-   "url": "https://www.instagram.com/p/Dgw9OhSoLs7/",
-   "type": "캐러셀",
-   "tags": [
-    "풀빌라"
-   ],
-   "title": "몰디브인 줄 알았는데, 여기는 푸켓 옆 '코야오' 🌴",
-   "likes": 3,
-   "comments": 0,
-   "publishedAt": "2026-12-10T10:37:52+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw79dShpun",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw79dShpun",
-   "url": "https://www.instagram.com/reel/Dgw79dShpun/",
-   "type": "릴스",
-   "tags": [
-    "풀빌라"
-   ],
-   "title": "𝑬𝒑𝒊𝒄 𝑺𝒖𝒊𝒕𝒆𝒔 𝑩𝒐𝒉𝒐𝒍",
-   "likes": 1,
-   "comments": 1,
-   "publishedAt": "2026-12-10T10:32:10+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw8Oqqx6J8",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw8Oqqx6J8",
-   "url": "https://www.instagram.com/reel/Dgw8Oqqx6J8/",
-   "type": "릴스",
-   "tags": [
-    "호텔"
-   ],
-   "title": "해외여행 준비는 딱 이렇게 하시면 됩니다.",
-   "comments": 4,
-   "publishedAt": "2026-12-10T10:30:19+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:bOWyfpDWe4Y",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "bOWyfpDWe4Y",
-   "url": "https://www.youtube.com/shorts/bOWyfpDWe4Y",
-   "type": "여행쇼츠",
-   "tags": [
-    "독채풀빌라",
-    "풀빌라"
-   ],
-   "title": "파주풀빌라 찾던 너에게 ✉ 바깥은 영하, 물은 30℃ | 강 건너 연천 독채풀빌라 벨37 #shorts",
-   "author": "Belle37",
-   "thumb": "https://i.ytimg.com/vi/bOWyfpDWe4Y/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:30:04Z",
-   "collectedAt": "2026-12-10T18:59:21.828Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:C297bMojnYk",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "C297bMojnYk",
-   "url": "https://www.youtube.com/shorts/C297bMojnYk",
-   "type": "여행쇼츠",
-   "tags": [
-    "감성숙소"
-   ],
-   "title": "구름 위에서 잠드는 멋진 숙소 ☁️가평 프라이빗 독채 스파 #가평숙소 #가평독채 #가평감성숙소 #가평풀빌라 #스파숙소 #감성숙소 #가평여행 #국내감성숙소 #로미스테이 #shorts",
-   "author": "로미stay",
-   "thumb": "https://i.ytimg.com/vi/C297bMojnYk/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:29:22Z",
-   "collectedAt": "2026-12-10T18:59:21.828Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw7i8Rh09J",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw7i8Rh09J",
-   "url": "https://www.instagram.com/reel/Dgw7i8Rh09J/",
-   "type": "릴스",
-   "tags": [
-    "키즈펜션",
-    "키즈풀빌라"
-   ],
-   "title": "🏷#숙박제공 nana_kidspoolvilla ",
-   "likes": 367,
-   "comments": 44,
-   "publishedAt": "2026-12-10T10:28:29+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw7-NazdvQ",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw7-NazdvQ",
-   "url": "https://www.instagram.com/reel/Dgw7-NazdvQ/",
-   "type": "릴스",
-   "tags": [
-    "독채풀빌라"
-   ],
-   "title": "💙 일본 온천 마을 같은데 서울에서 50분이에요",
-   "likes": 0,
-   "comments": 0,
-   "publishedAt": "2026-12-10T10:28:21+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw7qMLBuKy",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw7qMLBuKy",
-   "url": "https://www.instagram.com/reel/Dgw7qMLBuKy/",
-   "type": "릴스",
-   "tags": [
-    "이색숙소"
-   ],
-   "title": "깊은 산속에서 즐기는",
-   "likes": 4,
-   "comments": 2,
-   "publishedAt": "2026-12-10T10:24:58+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:rrLrshVwk7g",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "rrLrshVwk7g",
-   "url": "https://www.youtube.com/shorts/rrLrshVwk7g",
-   "type": "여행쇼츠",
-   "tags": [
-    "독채풀빌라",
-    "풀빌라"
-   ],
-   "title": "독채풀빌라 열쇠 9개, 전부 우리 것 🔑 온수풀 · 바비큐 · 불멍 · 영화관 침실 | 연천 독채펜션 벨37 #shorts​",
-   "author": "알로스",
-   "thumb": "https://i.ytimg.com/vi/rrLrshVwk7g/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:15:19Z",
-   "collectedAt": "2026-12-10T18:59:21.828Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:X7hz5WL07jg",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "X7hz5WL07jg",
-   "url": "https://www.youtube.com/shorts/X7hz5WL07jg",
-   "type": "여행쇼츠",
-   "tags": [
-    "겨울여행"
-   ],
-   "title": "[광고] 여름엔 몰디브 수영장, 겨울엔 120m 빙판? 정선 산골 카라반 #shorts",
-   "author": "트립온 TRIP ON",
-   "thumb": "https://i.ytimg.com/vi/X7hz5WL07jg/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:13:45Z",
-   "collectedAt": "2026-12-10T18:59:21.828Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw6C_pPJqI",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw6C_pPJqI",
-   "url": "https://www.instagram.com/reel/Dgw6C_pPJqI/",
-   "type": "릴스",
-   "tags": [],
-   "title": "25m 야외풀인데, 68.2도 온천수가 데우지 않아도 나온대요 ♨️",
-   "likes": 16,
-   "comments": 94,
-   "publishedAt": "2026-12-10T10:10:35+0000",
-   "author": "@gogo.nayoung",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw6AILqRWw",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw6AILqRWw",
-   "url": "https://www.instagram.com/reel/Dgw6AILqRWw/",
-   "type": "릴스",
-   "tags": [
-    "키즈풀빌라"
-   ],
-   "title": "[광고] 수영장 딸린 독채가 1박 9만 원대?! 🏊",
-   "likes": 1,
-   "comments": 2,
-   "publishedAt": "2026-12-10T10:10:00+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:VOBfWnDtVVQ",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "VOBfWnDtVVQ",
-   "url": "https://www.youtube.com/shorts/VOBfWnDtVVQ",
-   "type": "여행쇼츠",
-   "tags": [
-    "풀빌라"
-   ],
-   "title": "경주 12만원대 풀빌라 실화? 온천수 풀 + 개별 찜질방 경주 더보문풀빌라 #shorts",
-   "author": "한비스테이",
-   "thumb": "https://i.ytimg.com/vi/VOBfWnDtVVQ/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:08:10Z",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:P8s_l56f5dg",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "P8s_l56f5dg",
-   "url": "https://www.youtube.com/shorts/P8s_l56f5dg",
-   "type": "여행쇼츠",
-   "tags": [
-    "풀빌라"
-   ],
-   "title": "앙헬레스 풀빌라, 알고 보니? | Angeles Scam #shorts",
-   "author": "필콕 | PHILCOK",
-   "thumb": "https://i.ytimg.com/vi/P8s_l56f5dg/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:07:34Z",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw5i9-ShF6",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw5i9-ShF6",
-   "url": "https://www.instagram.com/reel/Dgw5i9-ShF6/",
-   "type": "릴스",
-   "tags": [
-    "키즈펜션"
-   ],
-   "title": "겨울에도 물놀이 되는 가평 키즈 풀빌라, 들어보셨어요?",
-   "likes": 1,
-   "comments": 0,
-   "publishedAt": "2026-12-10T10:06:04+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw5JDLubBG",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw5JDLubBG",
-   "url": "https://www.instagram.com/reel/Dgw5JDLubBG/",
-   "type": "릴스",
-   "tags": [
-    "이색숙소"
-   ],
-   "title": "호수 한가운데 하얀 궁전이 통째로 호텔이에요 🏰",
-   "likes": 0,
-   "comments": 0,
-   "publishedAt": "2026-12-10T10:02:33+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw5Eqrobch",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw5Eqrobch",
-   "url": "https://www.instagram.com/reel/Dgw5Eqrobch/",
-   "type": "릴스",
-   "tags": [
-    "겨울여행"
-   ],
-   "title": "[저장] 삿포로 대신, 도쿄-니가타 겨울여행♨️",
-   "likes": 65,
-   "comments": 10,
-   "publishedAt": "2026-12-10T10:02:03+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:6075RxYms-o",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "6075RxYms-o",
-   "url": "https://www.youtube.com/shorts/6075RxYms-o",
-   "type": "여행쇼츠",
-   "tags": [
-    "풀빌라"
-   ],
-   "title": "Kaş Sonsuzluk Havuzlu Villa | Villa Kaan 3 #shorts",
-   "author": "MyVillaCity – Kalkan Kaş Fethiye Villa Kiralama",
-   "thumb": "https://i.ytimg.com/vi/6075RxYms-o/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:00:40Z",
-   "collectedAt": "2026-12-10T20:06:40.519Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:ceH2vj9m1Dk",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "ceH2vj9m1Dk",
-   "url": "https://www.youtube.com/shorts/ceH2vj9m1Dk",
-   "type": "여행쇼츠",
-   "tags": [
-    "겨울여행"
-   ],
-   "title": "랜선여행 겨울왕국 강원도, 국도 CCTV로 눈 구경 #shorts",
-   "author": "날씨위성영상 라이브",
-   "thumb": "https://i.ytimg.com/vi/ceH2vj9m1Dk/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:00:32Z",
-   "collectedAt": "2026-12-10T18:59:21.828Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:5BR_Hw4MLZ8",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "5BR_Hw4MLZ8",
-   "url": "https://www.youtube.com/shorts/5BR_Hw4MLZ8",
-   "type": "여행쇼츠",
-   "tags": [
-    "감성숙소"
-   ],
-   "title": "오래된 한옥이 감성 숙소로 변신했습니다｜강릉 한옥 리모델링 #shorts",
-   "author": "인테리어",
-   "thumb": "https://i.ytimg.com/vi/5BR_Hw4MLZ8/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:00:23Z",
-   "collectedAt": "2026-12-10T18:59:21.828Z",
-   "abroad": false
-  },
-  {
-   "id": "yt:giVBKVqn_Dc",
-   "platform": "yt",
-   "kind": "shorts",
-   "embedId": "giVBKVqn_Dc",
-   "url": "https://www.youtube.com/shorts/giVBKVqn_Dc",
-   "type": "여행쇼츠",
-   "tags": [
-    "독채풀빌라",
-    "풀빌라"
-   ],
-   "title": "여기가 부산이라고? 몰디브 아니고? 🌴 부산 기장 풀빌라 #shorts",
-   "author": "떠나기 좋은 날",
-   "thumb": "https://i.ytimg.com/vi/giVBKVqn_Dc/hqdefault.jpg",
-   "publishedAt": "2026-12-10T10:00:11Z",
-   "collectedAt": "2026-12-10T18:59:21.828Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw4_FVR3e2",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw4_FVR3e2",
-   "url": "https://www.instagram.com/reel/Dgw4_FVR3e2/",
-   "type": "릴스",
-   "tags": [
-    "독채풀빌라"
-   ],
-   "title": "잠깐! 이 수영장, 오늘 밤엔 우리 가족만 써요 ",
-   "likes": 0,
-   "comments": 0,
-   "publishedAt": "2026-12-10T10:00:07+0000",
-   "popular": false,
-   "collectedAt": "2026-12-10T20:00:46.363Z",
-   "abroad": false
-  },
-  {
-   "id": "ig:Dgw478nMVEF",
-   "platform": "ig",
-   "kind": "reel",
-   "embedId": "Dgw478nMVEF",
-   "url": "https://www.instagram.com/reel/Dgw478nMVEF/",
-   "type": "릴스",
-   "tags": [
-    "이색숙소"
-   ],
-   "title": "설악산 앞에 런던 2층버스가 서 있는 호텔 🚌",
-   "likes": 0,
-   "comments": 0,
-   "publishedAt": "2026-12-10T10:00:03+0000",
    "popular": false,
    "collectedAt": "2026-12-10T20:06:40.519Z",
    "abroad": false
