@@ -1330,7 +1330,9 @@ def auto_run(job, n, resume=False):
             done.add(p['code'])   # 가공까지 끝난 것만 '했던 것'으로 (도중에 꺼지면 다음에 다시)
             AUTO_DONE.parent.mkdir(parents=True, exist_ok=True)
             AUTO_DONE.write_text(json.dumps(sorted(done)), encoding='utf8')
+            auto_chunk(job)
             auto_write(job)
+        auto_chunk(job, last=True)
         # 4) 다운로드 폴더에 압축파일 (중지해서 끝난 게 하나도 없으면 만들지 않음)
         if job['stop'] and not any(finished(p) for p in job['posts']):
             job['step'] = '중지했어요'
@@ -1355,6 +1357,27 @@ def auto_run(job, n, resume=False):
     finally:
         job['running'] = False
         job['sub'] = None
+
+
+CHUNK = 5   # 2026-12-24 사용자: 5개씩 끊어서 폴더로 (중간중간 작업하려고)
+
+
+def auto_chunk(job, last=False):
+    """끝난 게시글이 5개 모일 때마다 다운로드\숙소딸깍_<작업>\묶음N 폴더로 복사 (last=True 면 남은 것도)."""
+    try:
+        ready = [p for p in job['posts'] if str(p.get('state', '')).startswith('끝') and p.get('folder') and not p.get('chunk')]
+        while len(ready) >= CHUNK or (last and ready):
+            part, ready = ready[:CHUNK], ready[CHUNK:]
+            n = max([p.get('chunk') or 0 for p in job['posts']] + [0]) + 1
+            dest = downloads_dir() / f'숙소딸깍_{Path(job["dir"]).name}' / f'묶음{n}'
+            dest.mkdir(parents=True, exist_ok=True)
+            for p in part:
+                shutil.copytree(p['folder'], dest / Path(p['folder']).name, dirs_exist_ok=True)
+                p['chunk'] = n
+            job['chunks'] = n
+            print('자동: 묶음', n, dest)
+    except Exception as e:
+        print('묶음 폴더 만들기 실패:', e)
 
 
 def save_img_rel(path):
