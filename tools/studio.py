@@ -1203,7 +1203,7 @@ def person_picks(files, most=2):
     return {files[k] for k in pick[:n]}
 
 
-def auto_start(n=20, level='light', resume=False, picks=None, tag=''):
+def auto_start(n=20, level='light', resume=False, picks=None, tag='', want=0):
     if AUTO.get('running'):
         return {'error': '자동 작업이 이미 돌고 있어요.'}
     if resume:   # 지난번에 못 끝낸 게시글만 이어서
@@ -1211,9 +1211,10 @@ def auto_start(n=20, level='light', resume=False, picks=None, tag=''):
         if not d or all(str(p.get('state', '')).startswith(('끝', '건너뜀')) for p in posts):
             return {'error': '이어서 할 게시글이 없어요.'}
         AUTO.clear()
-        AUTO.update({'running': True, 'stop': False, 'want': len(posts), 'posts': posts, 'step': '이어서 하는 중', 'sub': None,
+        target = max(len(posts), int(want or 0))   # want: 받다가 멈춘 작업을 원래 개수까지 마저 받기
+        AUTO.update({'running': True, 'stop': False, 'want': target, 'posts': posts, 'step': '이어서 하는 중', 'sub': None,
                      'dir': str(d), 'zip': '', 'error': '', 'level': level if level in ('light', 'ai') else 'light'})
-        threading.Thread(target=auto_run, args=(AUTO, len(posts), True), daemon=True).start()
+        threading.Thread(target=auto_run, args=(AUTO, target, True), daemon=True).start()
         return {'ok': True}
     asked = bool(picks)
     picks = [x for x in (picks or []) if isinstance(x, dict) and SHORT.search(x.get('url') or '')][:50]
@@ -1229,17 +1230,92 @@ def auto_start(n=20, level='light', resume=False, picks=None, tag=''):
     return {'ok': True}
 
 
+def auto_one(job, p, done):
+    """게시글 하나: 숙소 이름 → 특징글 → 사진 가공 → 폴더 저장 (2026-12-24 사용자: 하나 받으면 바로 가공해서 결과 빨리)."""
+    if not p.get('name'):
+        job['step'] = f"숙소 이름 찾는 중 ({p['no']}/{job['want']})"
+        imgs = [im for im in (rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))) for f in p['src']) if im is not None]
+        p['name'], p['sure'] = place_name(p['caption'], imgs)
+        p['coupang'] = coupang_link(p['name'])
+        auto_write(job)
+    if job['stop']:
+        return
+    p['files'] = []
+    if not all((WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))).exists() for f in p['src']):
+        try:   # 받아둔 사진이 없어졌으면 다시 받기
+            r = fetch(p['url'], (p.get('author') or '').lstrip('@'), True)
+            p['src'] = r.get('files') or p['src']
+        except Exception as e:
+            print('자동: 다시 받기 실패', p['url'], e)
+    p['src'] = drop_same_scenes(p['src']) or p['src']   # 같은 장면 여러 장이면 한 장만 가공
+    if len(p['src']) < AUTO_MIN:   # 사진이 모자라면 한 번 더 받아 보고(장면 찾기 개선 전 목록 등), 그래도 모자라면 건너뜀
+        try:
+            job['step'] = f"사진이 모자라 다시 받는 중 ({p['no']}/{job['want']})"
+            r = fetch(p['url'], (p.get('author') or '').lstrip('@'), True)
+            more = drop_same_scenes(r.get('files') or [])
+            if len(more) > len(p['src']):
+                p['src'] = more
+        except Exception as e:
+            print('자동: 다시 받기 실패', p['url'], e)
+    if len(p['src']) < AUTO_MIN:
+        p['state'] = f"건너뜀 (사람 없는 장면이 {len(p['src'])}장뿐)"
+        print('자동: 사진이 모자라 건너뜀', p['url'], len(p['src']))
+        auto_write(job)
+        return
+    folder =Path(job['dir']) / safe_name(f"{p['no']:02d}_{p['name'] or (p['author'] or '').lstrip('@')}")
+    folder.mkdir(parents=True, exist_ok=True)
+    p['folder'] = str(folder)
+    if not p.get('feat'):   # 특징글 ✔️ 3줄 (2026-12-23 사용자 요청)
+        job['step'] = f"특징글 쓰는 중 ({p['no']}/{job['want']})"
+        imgs = [im for im in (rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))) for f in p['src']) if im is not None]
+        p['feat'] = feature_lines(p['caption'], imgs)
+    if p.get('feat'):
+        (folder / '특징글.txt').write_text(feature_text(p['feat']), encoding='utf8')
+    (folder / '캡션.txt').write_text(f"{p['name']}\n쿠팡: {p['coupang']}\n원본: {p['url']}\n\n"
+                                     + (f"[특징글]\n{feature_text(p['feat'])}\n\n[원문]\n" if p.get('feat') else '') + p['caption'], encoding='utf8')
+    p['state'] = '가공 중'
+    job['step'] = f"사진 가공 중 ({p['no']}/{job['want']}) · {p['name'] or p['author']}"
+    sub = job['sub'] = {'total': len(p['src']), 'items': [], 'errors': [], 'finished': False, 'stop': False, 'step': ''}
+    pf = person_picks(p['src']) if job.get('level') == 'ai' else ()
+    batch_run(sub, p['src'], 'codex', job.get('level', 'light'), people=False, person_files=pf)   # ai: 화질·각도까지 AI 로 새로 (한 장씩, 오래 걸림)
+    res = {i['file']: i['result'] for i in sub['items']}
+    for k, f in enumerate(p['src'], 1):
+        r = res.get(f)
+        src = WORK / urllib.parse.unquote((r or f).split('?')[0].replace('/files/', '', 1))
+        name = f'{k:02d}.jpg' if r else f'{k:02d}_가공못함.jpg'
+        if src.exists():
+            shutil.copyfile(src, folder / name)
+            p['files'].append(save_img_rel(folder / name))
+    p['failed'] = len(p['src']) - len(res)
+    p['state'] = '끝' if not p['failed'] else f"끝 ({p['failed']}장 가공 못함)"
+    done.add(p['code'])   # 가공까지 끝난 것만 '했던 것'으로 (도중에 꺼지면 다음에 다시)
+    AUTO_DONE.parent.mkdir(parents=True, exist_ok=True)
+    AUTO_DONE.write_text(json.dumps(sorted(done)), encoding='utf8')
+    auto_chunk(job)
+    auto_write(job)
+
+
 def auto_run(job, n, resume=False):
     done = auto_done_codes()
     finished = lambda p: str(p.get('state', '')).startswith(('끝', '건너뜀'))
     try:
-        cands = [] if resume else (job.get('picks') or auto_candidates())
-        if not cands and not resume:
+        # 0) 이어서: 받아 둔 것부터 가공
+        for p in list(job['posts']):
+            if job['stop']:
+                break
+            if not finished(p):
+                auto_one(job, p, done)
+        more = not job['stop'] and len(job['posts']) < n
+        cands = (job.get('picks') or auto_candidates()) if more else []
+        if more and not cands and not job['posts']:
             raise RuntimeError('모은 목록에 새 게시글이 없어요. [🔎 숙소 인스타 찾기]로 먼저 모아주세요.')
         # 1) 게시글 가져오기 (사진·영상 장면 + 캡션 전체)
+        have = {p.get('code') for p in job['posts']}
         for x in cands:
             if job['stop'] or len(job['posts']) >= n:
                 break
+            if x.get('code') and x['code'] in have:
+                continue
             job['step'] = f"게시글 가져오는 중 ({len(job['posts']) + 1}/{n})"
             try:
                 r = fetch(x['url'], (x.get('author') or '').lstrip('@'), True)
@@ -1259,79 +1335,11 @@ def auto_run(job, n, resume=False):
                                  'type': post.get('type'), 'likes': post.get('likes'), 'comments': post.get('comments'),
                                  'caption': post.get('caption') or '', 'name': '', 'coupang': '',
                                  'src': r['files'], 'files': [], 'failed': 0, 'state': '가공 기다리는 중'})
+            have.add(post['code'])
             auto_write(job)
+            auto_one(job, job['posts'][-1], done)   # 받자마자 바로 가공
         if not job['posts']:
             raise RuntimeError('게시글을 하나도 가져오지 못했어요. 인스타 연결을 확인하고 다시 해 주세요.')
-        # 2) 숙소 이름 → 쿠팡 검색 링크
-        for p in job['posts']:
-            if job['stop']:
-                break
-            if finished(p) or p.get('name'):
-                continue
-            job['step'] = f"숙소 이름 찾는 중 ({p['no']}/{len(job['posts'])})"
-            imgs = [im for im in (rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))) for f in p['src']) if im is not None]
-            p['name'], p['sure'] = place_name(p['caption'], imgs)
-            p['coupang'] = coupang_link(p['name'])
-            auto_write(job)
-        # 3) 사진 가공 (자막·워터마크·사람 빼고 보정) → 게시글별 폴더에 저장
-        for p in job['posts']:
-            if job['stop']:
-                break
-            if finished(p):
-                continue
-            p['files'] = []
-            if not all((WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))).exists() for f in p['src']):
-                try:   # 받아둔 사진이 없어졌으면 다시 받기
-                    r = fetch(p['url'], (p.get('author') or '').lstrip('@'), True)
-                    p['src'] = r.get('files') or p['src']
-                except Exception as e:
-                    print('자동: 다시 받기 실패', p['url'], e)
-            p['src'] = drop_same_scenes(p['src']) or p['src']   # 같은 장면 여러 장이면 한 장만 가공
-            if len(p['src']) < AUTO_MIN:   # 사진이 모자라면 한 번 더 받아 보고(장면 찾기 개선 전 목록 등), 그래도 모자라면 건너뜀
-                try:
-                    job['step'] = f"사진이 모자라 다시 받는 중 ({p['no']}/{len(job['posts'])})"
-                    r = fetch(p['url'], (p.get('author') or '').lstrip('@'), True)
-                    more = drop_same_scenes(r.get('files') or [])
-                    if len(more) > len(p['src']):
-                        p['src'] = more
-                except Exception as e:
-                    print('자동: 다시 받기 실패', p['url'], e)
-            if len(p['src']) < AUTO_MIN:
-                p['state'] = f"건너뜀 (사람 없는 장면이 {len(p['src'])}장뿐)"
-                print('자동: 사진이 모자라 건너뜀', p['url'], len(p['src']))
-                auto_write(job)
-                continue
-            folder =Path(job['dir']) / safe_name(f"{p['no']:02d}_{p['name'] or (p['author'] or '').lstrip('@')}")
-            folder.mkdir(parents=True, exist_ok=True)
-            p['folder'] = str(folder)
-            if not p.get('feat'):   # 특징글 ✔️ 3줄 (2026-12-23 사용자 요청)
-                job['step'] = f"특징글 쓰는 중 ({p['no']}/{len(job['posts'])})"
-                imgs = [im for im in (rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))) for f in p['src']) if im is not None]
-                p['feat'] = feature_lines(p['caption'], imgs)
-            if p.get('feat'):
-                (folder / '특징글.txt').write_text(feature_text(p['feat']), encoding='utf8')
-            (folder / '캡션.txt').write_text(f"{p['name']}\n쿠팡: {p['coupang']}\n원본: {p['url']}\n\n"
-                                             + (f"[특징글]\n{feature_text(p['feat'])}\n\n[원문]\n" if p.get('feat') else '') + p['caption'], encoding='utf8')
-            p['state'] = '가공 중'
-            job['step'] = f"사진 가공 중 ({p['no']}/{len(job['posts'])}) · {p['name'] or p['author']}"
-            sub = job['sub'] = {'total': len(p['src']), 'items': [], 'errors': [], 'finished': False, 'stop': False, 'step': ''}
-            pf = person_picks(p['src']) if job.get('level') == 'ai' else ()
-            batch_run(sub, p['src'], 'codex', job.get('level', 'light'), people=False, person_files=pf)   # ai: 화질·각도까지 AI 로 새로 (한 장씩, 오래 걸림)
-            res = {i['file']: i['result'] for i in sub['items']}
-            for k, f in enumerate(p['src'], 1):
-                r = res.get(f)
-                src = WORK / urllib.parse.unquote((r or f).split('?')[0].replace('/files/', '', 1))
-                name = f'{k:02d}.jpg' if r else f'{k:02d}_가공못함.jpg'
-                if src.exists():
-                    shutil.copyfile(src, folder / name)
-                    p['files'].append(save_img_rel(folder / name))
-            p['failed'] = len(p['src']) - len(res)
-            p['state'] = '끝' if not p['failed'] else f"끝 ({p['failed']}장 가공 못함)"
-            done.add(p['code'])   # 가공까지 끝난 것만 '했던 것'으로 (도중에 꺼지면 다음에 다시)
-            AUTO_DONE.parent.mkdir(parents=True, exist_ok=True)
-            AUTO_DONE.write_text(json.dumps(sorted(done)), encoding='utf8')
-            auto_chunk(job)
-            auto_write(job)
         auto_chunk(job, last=True)
         # 4) 다운로드 폴더에 압축파일 (중지해서 끝난 게 하나도 없으면 만들지 않음)
         if job['stop'] and not any(finished(p) for p in job['posts']):
@@ -2909,7 +2917,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/fix-status':
                 return self.send(200, batch_status(req.get('job', ''), bool(req.get('stop'))))
             if path == '/api/auto-start':
-                return self.send(200, auto_start(max(1, min(50, int(req.get('n') or 20))), req.get('level', 'light'), bool(req.get('resume')), req.get('picks'), str(req.get('tag') or '')[:20]))
+                return self.send(200, auto_start(max(1, min(50, int(req.get('n') or 20))), req.get('level', 'light'), bool(req.get('resume')), req.get('picks'), str(req.get('tag') or '')[:20], min(50, int(req.get('want') or 0))))
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/cp-start':
