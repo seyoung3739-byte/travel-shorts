@@ -1186,7 +1186,7 @@ def last_run():
 AUTO_MIN = 5   # 게시글 하나에 최소 사진 수 (2026-12-20 사용자: 2~3장이면 안 됨, 최소 5장)
 
 
-def person_picks(files, most=3):
+def person_picks(files, most=2):
     """AI 가공 때 사람(뒷모습)을 넣을 사진 2~3장 고르기 (2026-12-22 사용자: 각도 비슷하게 + 사람 추가 '좋아 넣어줘').
     노천탕·수영장·욕실 → 객실 → 외관·테라스 순, 풍경·음식은 빼고. 나머지는 다른 각도로 다시 찍은 숙소 사진."""
     imgs = [rt.imread(WORK / urllib.parse.unquote(f.split('?')[0].replace('/files/', '', 1))) for f in files]
@@ -1199,7 +1199,7 @@ def person_picks(files, most=3):
         if kind[k] not in seen:
             pick.append(k); seen.add(kind[k])
     pick += [k for k in order if k not in pick]
-    n = most if len(files) >= 6 else 2
+    n = most if len(files) >= 6 else 1   # 2026-12-24 사용자: 사람 사진은 1~2장만 (너무 많음)
     return {files[k] for k in pick[:n]}
 
 
