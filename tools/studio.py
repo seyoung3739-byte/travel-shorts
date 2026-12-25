@@ -1914,6 +1914,11 @@ def cp_grade(real, look='photo'):
     prompt = ('Use your image generation tool to EDIT the attached photo (real_photo.jpg) of an accommodation. '
               'This is ONLY a color and light retouch: keep the exact same framing, aspect ratio, camera angle, building, rooms, furniture, '
               'objects, trees, plants, sky shape and landscape - do not add, remove, move or redraw anything. '
+              # 2026-12-25 사용자: 쿠팡도 약간 이쁘게 → 구도는 그대로, 시간대·날씨만 번갈아 + 잡지처럼 밝게
+              'Only the light may change: make it look like ' + next(AI_MOOD) + ' (sky, sunlight, window light and lamps to match; '
+              'if real_photo.jpg already looks like that, pick a clearly different time of day; indoor rooms: change only the light through the windows and the lamps). '
+              'Retouch it like a professional travel and hotel magazine photo: bright and airy, vivid but natural colors, warm glowing lights, '
+              'rich contrast with detail in shadows and highlights; never darker, greyer or duller than real_photo.jpg. '
               'Apply ' + CP_GRADE.get(look, CP_GRADE['photo']) + '. Improve exposure and white balance, lift shadows a little, '
               'make it sharper and cleaner with a noticeably polished, moderately AI-enhanced travel-ad finish: richer luminous colors, '
               'a light soft glow on bright areas and lamps, smooth clean surfaces, clear HDR-like depth - '
