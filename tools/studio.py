@@ -672,15 +672,18 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
             prompt = ('Use your image generation tool to EDIT the attached photo (input.png) of a travel accommodation. '
                       'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
                       'Remove ALL people completely (whole bodies, hands, legs, their shadows and reflections) and fill with the natural background. '
-                      'Improve the image quality: sharper details, less noise and blur, clean natural colors and good exposure. '
-                      'Then RE-SHOOT it from a clearly DIFFERENT camera position, as if a second photographer stood elsewhere in the same place: '
-                      + next(AI_ANGLE) + '. The composition must look obviously different from input.png (not the same framing slightly zoomed or cropped). '
-                      'It must clearly be the same place with the same buildings, objects, materials and layout (without any people). '
+                      # 2026-12-25 사용자: 너무 안 예쁘게 보정됨 + 각도 크게 바꾸면 이상함 → 각도는 살짝만, 잡지 사진처럼 예쁘게
+                      'Keep almost the same camera angle and framing, only a small natural shift (do not re-shoot from a different position, do not crop or zoom in). '
+                      'Then retouch it like a professional travel and hotel magazine photo: bright and airy, vivid but natural colors, '
+                      'clear blue sky and water where visible, warm glowing lights, rich contrast with detail in shadows and highlights, crisp sharp details, no noise. '
+                      'Never make it darker, greyer, flatter or duller than input.png; it must look clearly more beautiful and attractive than the original. '
+                      'Same place with the same buildings, objects, materials and layout (without any people). '
                       'Show only parts that logically exist; do not invent new rooms, buildings or objects. Photorealistic. ')
         if mode == 'person':   # 2026-12-22 사용자 제안: 각도는 비슷하게 + 사람을 넣어 원본과 다르게 (뒷모습·작게)
             prompt = ('Use your image generation tool to EDIT the attached photo (input.png) of a travel accommodation. '
                       'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
-                      'Remove any existing people. Improve the image quality: sharper details, less noise and blur, clean natural colors and good exposure. '
+                      'Remove any existing people. Retouch it like a professional travel and hotel magazine photo: bright and airy, vivid but natural colors, '
+                      'warm glowing lights, rich contrast, crisp sharp details; never darker, greyer or duller than input.png. '
                       'Keep almost the same camera angle and framing, only a tiny natural shift. '
                       'Then ADD ONE person enjoying this exact place, seen from behind or from the side so the face is NOT visible, '
                       'small to medium in the frame (about 15-25% of the image height), placed naturally where a guest would really be '
