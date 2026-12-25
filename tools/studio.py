@@ -634,11 +634,11 @@ AI_ANGLES = (
     'raise the camera higher and look down across the scene (for outdoor scenes a higher drone view)',
 )
 AI_ANGLE = itertools.cycle(AI_ANGLES)
-AI_SLIGHT = itertools.cycle((   # 2026-12-25 사용자: 약간만 각도 틀기 → 10도는 너무 똑같음, 15~20도
-    'walk two steps to the right and turn the camera about 20 degrees to the left, so the subject is seen a bit more from the side',
-    'walk two steps to the left and turn the camera about 20 degrees to the right, so the subject is seen a bit more from the side',
-    'raise the camera clearly higher (about one meter) and tilt it down',
-    'step one or two steps back and slightly to the side, showing a little more of the surroundings',
+AI_SLIGHT = itertools.cycle((   # 2026-12-25 사용자: 약간만 각도 틀기 → 10도는 너무 똑같음 → 15~20도 → 조금만 더 (25~30도)
+    'walk three or four steps to the right and turn the camera about 30 degrees to the left, so the subject is clearly seen more from the side',
+    'walk three or four steps to the left and turn the camera about 30 degrees to the right, so the subject is clearly seen more from the side',
+    'raise the camera much higher (about two meters) and look down at the scene',
+    'step three steps back and two steps to the side, showing more of the surroundings',
 ))
 
 
@@ -680,7 +680,7 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
                       'Remove ALL people completely (whole bodies, hands, legs, their shadows and reflections) and fill with the natural background. '
                       # 2026-12-25 사용자: 너무 안 예쁘게 보정됨 + 각도 크게 바꾸면 이상함 → 각도는 살짝만, 잡지 사진처럼 예쁘게
                       # 2026-12-25 사용자: 괜찮은데 각도는 약간만 틀어서
-                      'Change the camera position a little (a noticeable but moderate change, about 15-20 degrees): ' + next(AI_SLIGHT) + '. The same subject stays in the center, the whole place stays in view and '
+                      'Change the camera position clearly but not extremely (about 25-30 degrees): ' + next(AI_SLIGHT) + '. The same subject stays in the center, the whole place stays in view and '
                       'it must still look like a natural photo of exactly the same spot (no big re-shoot, no strong perspective change, do not crop or zoom in a lot). '
                       'Then retouch it like a professional travel and hotel magazine photo: bright and airy, vivid but natural colors, '
                       'clear blue sky and water where visible, warm glowing lights, rich contrast with detail in shadows and highlights, crisp sharp details, no noise. '
