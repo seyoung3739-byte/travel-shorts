@@ -634,6 +634,12 @@ AI_ANGLES = (
     'raise the camera higher and look down across the scene (for outdoor scenes a higher drone view)',
 )
 AI_ANGLE = itertools.cycle(AI_ANGLES)
+AI_SLIGHT = itertools.cycle((   # 2026-12-25 사용자: 약간만 각도 틀기
+    'turn the camera about 10 degrees to the left, as if the photographer took one step to the right',
+    'turn the camera about 10 degrees to the right, as if the photographer took one step to the left',
+    'raise the camera a little and tilt it slightly down',
+    'lower the camera a little and step half a step back',
+))
 
 
 def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
@@ -673,7 +679,9 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
                       'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
                       'Remove ALL people completely (whole bodies, hands, legs, their shadows and reflections) and fill with the natural background. '
                       # 2026-12-25 사용자: 너무 안 예쁘게 보정됨 + 각도 크게 바꾸면 이상함 → 각도는 살짝만, 잡지 사진처럼 예쁘게
-                      'Keep almost the same camera angle and framing, only a small natural shift (do not re-shoot from a different position, do not crop or zoom in). '
+                      # 2026-12-25 사용자: 괜찮은데 각도는 약간만 틀어서
+                      'Change the camera angle only SLIGHTLY: ' + next(AI_SLIGHT) + '. The same subject stays in the center, the whole place stays in view and '
+                      'it must still look like a natural photo of exactly the same spot (no big re-shoot, no strong perspective change, do not crop or zoom in a lot). '
                       'Then retouch it like a professional travel and hotel magazine photo: bright and airy, vivid but natural colors, '
                       'clear blue sky and water where visible, warm glowing lights, rich contrast with detail in shadows and highlights, crisp sharp details, no noise. '
                       'Never make it darker, greyer, flatter or duller than input.png; it must look clearly more beautiful and attractive than the original. '
