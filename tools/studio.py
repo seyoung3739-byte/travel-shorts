@@ -2142,7 +2142,7 @@ def cp_write(item):
     sec = lambda title, rows: ([f'[{title}]', *rows, ''] if [r for r in rows if r] else [])
     (d / '3_특징글.txt').write_text('\n'.join([
         item['name'], '',
-        *sec('한 줄 요약', [feat.get('pin') or '']),
+        *sec('인포크 한 줄', [feat.get('pin') or '']),   # 2026-12-26 사용자: 인포크에 올릴 1줄 같이 → 맨 위에 이름 바꿔 보이게
         *sec('기본 정보', [x for x in (
             f"종류: {CP_TYPE_KO.get(info.get('type'), info.get('type'))}" if info.get('type') else '',
             f"위치: {info.get('address')}" if info.get('address') else '',
