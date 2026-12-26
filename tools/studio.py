@@ -3149,8 +3149,54 @@ def save_collected(items):
     return {'ok': True, 'count': len(items)}
 
 
+def codex_cleanup(days=2):
+    """2026-12-26 사용자: C 드라이브가 꽉 참 → 알아서 지워줘.
+    Codex 가 사진 만들 때마다 ~/.codex 에 쌓는 자동 작업 기록(codex_exec)과 그 사진 복사본 중 며칠 지난 것만 지움.
+    Codex 앱에서 직접 한 대화는 건드리지 않음. 결과 사진은 작업실에 따로 저장돼 있음."""
+    home = Path.home() / '.codex'
+    cut = time.time() - days * 86400
+    ids, freed, n = set(), 0, 0
+    for f in (home / 'sessions').rglob('*.jsonl') if (home / 'sessions').exists() else ():
+        try:
+            st = f.stat()
+            if st.st_mtime >= cut:
+                continue
+            with open(f, 'rb') as fh:
+                first = fh.readline(65536)
+            if b'"originator":"codex_exec"' not in first:
+                continue
+            m = re.search(r'([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})', f.name)
+            if m:
+                ids.add(m.group(1))
+            f.unlink()
+            freed += st.st_size
+            n += 1
+        except OSError:
+            pass
+    gi = home / 'generated_images'
+    for d in gi.iterdir() if gi.exists() else ():
+        if d.is_dir() and d.name in ids:
+            try:
+                freed += sum(x.stat().st_size for x in d.rglob('*') if x.is_file())
+                shutil.rmtree(d, ignore_errors=True)
+            except OSError:
+                pass
+    if n:
+        print(f'🧹 지난 ChatGPT 자동 작업 기록 {n}개 정리 ({freed / 1e9:.1f}GB 비움)', flush=True)
+
+
+def codex_cleanup_loop():
+    while True:
+        try:
+            codex_cleanup()
+        except Exception as e:
+            print('정리 실패', e)
+        time.sleep(6 * 3600)   # 오래 도는 작업 중에도 6시간마다
+
+
 def main():
     WORK.mkdir(parents=True, exist_ok=True)
+    threading.Thread(target=codex_cleanup_loop, daemon=True).start()
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), H)
     print('━' * 50)
     print(f' 숙소 딸깍 실행 중 → http://localhost:{PORT}')
