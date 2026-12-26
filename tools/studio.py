@@ -1482,10 +1482,12 @@ CP_PHOTO_CUTS = ('cuts: 감성 AI 사진용, 6컷이 모두 서로 다른 종류
                  '2 침실(침대와 큰 창이 함께 보이는 실내, title "침실: ...") '
                  '3 거실·라운지·다이닝·주방 중 하나(실내 공간, title "거실: ..." 등) '
                  '4 스파(수영장·노천탕·자쿠지·욕조 중 가장 멋진 것 하나, 김이 오르는 모습, title "스파: ...") '
-                 '5 디테일(가까이서 찍은 정물 컷: 창가 테이블 위 커피·빵·과일, 포근한 침구, 조명·소품 등 — 그 공간이 찍힌 사진을 refs 로, title "디테일: ...") '
-                 '6 야경(밤의 외관이나 테라스, 창마다 켜진 따뜻한 불빛, title "야경: ..."). '
+                 # 2026-12-26 사용자(28번 정선): 외관·리조트의 밤·야경 다 비슷, 거실·디테일·침실 중복 → 같은 건물·같은 방을 두 번 쓰지 않기
+                 '5 부대시설이나 뷰(테라스·정원·수영장·라운지·카페·바비큐장·창밖 풍경 중 침실·거실과 다른 공간, title "시설: ..." 또는 "뷰: ...") '
+                 '6 야경(실제 사진에 밤에 찍힌 외관이나 테라스가 있을 때만, 1번 외관과 확실히 다른 각도·다른 건물일 때만, title "야경: ..."; 아니면 욕실·주방처럼 아직 안 쓴 다른 공간). '
                  '실내 사진이 부족하면 2·3번은 사진에 있는 다른 실내 공간으로 바꾸고, 그래도 없으면 테라스·정원처럼 다른 장소로. '
-                 '같은 종류(예: 수영장)를 두 컷 이상 쓰지 말 것, kind 는 모두 place (주변 명소 컷 없음). '
+                 '같은 종류(예: 수영장)를 두 컷 이상 쓰지 말 것. 외관(건물 바깥 모습)은 6컷 중 최대 2컷, 침대가 보이는 컷은 최대 1컷 (트윈룸·더블룸처럼 비슷한 방을 두 번 쓰지 말 것). '
+                 '침구·베개만 가까이 찍은 클로즈업 디테일 컷은 만들지 말 것. kind 는 모두 place (주변 명소 컷 없음). '
                  '[실사 유지] scene 에는 실제 사진에 보이는 것만 쓸 것: 눈·서리·눈 덮인 나무·소나무 숲·나뭇가지 프레임처럼 사진에 없는 자연을 덧붙이지 말 것. '
                  '계절감은 햇빛·조명·김(수증기)으로만 표현. ')
 CP_NOTICE = '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
@@ -1919,6 +1921,9 @@ def cp_grade(real, look='photo'):
               'if real_photo.jpg already looks like that, pick a clearly different time of day; indoor rooms: change only the light through the windows and the lamps). '
               'Retouch it like a professional travel and hotel magazine photo: bright and airy, vivid but natural colors, warm glowing lights, '
               'rich contrast with detail in shadows and highlights; never darker, greyer or duller than real_photo.jpg. '
+              # 2026-12-26 사용자: 음식 퀄리티 떨어짐 → 음식 사진은 다시 그리지 않고 자연스럽게만
+              'If the photo is mainly food, drinks or a dining table: ignore the time-of-day change, keep every dish, texture and plate exactly as it is '
+              '(never redraw, smooth or plasticize the food), only make it look fresh and appetizing like a natural food magazine photo with soft daylight and true colors. '
               'Apply ' + CP_GRADE.get(look, CP_GRADE['photo']) + '. Improve exposure and white balance, lift shadows a little, '
               'make it sharper and cleaner with a noticeably polished, moderately AI-enhanced travel-ad finish: richer luminous colors, '
               'a light soft glow on bright areas and lamps, smooth clean surfaces, clear HDR-like depth - '
@@ -2297,8 +2302,19 @@ def cp_one(job, it):
             used, keep = set(), []
             job['step'] = f"사람 나온 사진 빼는 중 ({it['no']}/{n}) · {it['name']}"
             withp = {k for k, f in enumerate(people_flags([im if im is not None else np.zeros((64, 64, 3), np.uint8) for im in imgs]), 1) if f}   # 2026-12-18: 쿠팡 원본에 사람 나온 사진은 색감 보정만 하니 아예 뺌
+            def looks_used(r):   # 2026-12-26 사용자: 비슷한 사진 중복 → 이미 쓴 사진과 같은 장면이면 안 씀
+                return imgs[r - 1] is not None and any(same_scene(scene_sig(imgs[r - 1]), scene_sig(imgs[u - 1])) for u in used if imgs[u - 1] is not None)
+
+            def kind_of(t):
+                t = (t or '').split(':')[0]
+                return 'out' if any(w in t for w in ('외관', '야경', '밤')) else 'bed' if any(w in t for w in ('침실', '디테일', '객실')) else t
+
+            cap = {'out': 2, 'bed': 1}
             for c in cuts:
-                r = next((r for r in c['refs'] if r - 1 < len(it['src']) and r not in used and r not in withp and cp_photo_ok(imgs[r - 1]) and info['images'][r - 1].get('group') != '상세 설명'), None)
+                k = kind_of(c.get('title'))
+                if k in cap and sum(1 for x in keep if kind_of(x.get('title')) == k) >= cap[k]:
+                    continue
+                r = next((r for r in c['refs'] if r - 1 < len(it['src']) and r not in used and r not in withp and cp_photo_ok(imgs[r - 1]) and info['images'][r - 1].get('group') != '상세 설명' and not looks_used(r)), None)
                 if r is None or c.get('kind') == 'nearby':
                     continue
                 used.add(r)
@@ -2306,7 +2322,7 @@ def cp_one(job, it):
                 c['typed'] = True
                 keep.append(c)
             for r in range(1, len(it['src']) + 1):   # 6장 안 되면 안 쓴 실제 사진으로 채우기
-                if len(keep) >= 7:
+                if len(keep) >= 6:
                     break
                 if r not in used and r not in withp and cp_photo_ok(imgs[r - 1]) and info['images'][r - 1].get('group') != '상세 설명' and not any(same_scene(scene_sig(imgs[r - 1]), scene_sig(imgs[u - 1])) for u in used if imgs[u - 1] is not None):
                     used.add(r)
@@ -2329,7 +2345,8 @@ def cp_one(job, it):
                     save_img(bdir / f'b{k:02d}.jpg', im)
                     bfiles.append(save_img_rel(bdir / f'b{k:02d}.jpg'))
             job['step'] = f"블로그 후기에서 장면 고르는 중 ({it['no']}/{n}) · {it['name']}"
-            moments = cp_moments(info, blogs, min(6, max(3, 8 - len(keep))), bphotos)   # 실제 사진 적은 전시·투어는 주인공 컷 더
+            # 2026-12-26 사용자(28번): 연못 속 물고기·아침뷰처럼 후기 글만 보고 지어낸 컷이 이상함 → 숙소는 지어낸 컷 없이 실제 사진 보정만
+            moments = cp_moments(info, blogs, min(6, max(3, 8 - len(keep))), bphotos) if bphotos else []   # 전시·투어는 블로그 실제 사진 재구성만
             for m in moments:
                 m['blogRefFiles'] = [bfiles[r - 1] for r in m.pop('brefs', []) if r - 1 < len(bfiles)]
             for m in moments:
