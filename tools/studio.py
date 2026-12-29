@@ -3214,9 +3214,27 @@ def codex_cleanup_loop():
         time.sleep(6 * 3600)   # 오래 도는 작업 중에도 6시간마다
 
 
+def keep_awake_loop():
+    """2026-12-29 사용자: 밤새 절전으로 6시간씩 멈춤 → 쿠팡·인스타 작업 중에만 절전 막기 (끝나면 원래대로, 전원 설정은 안 건드림)"""
+    import ctypes
+    ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+    on = None
+    while True:
+        busy = bool(CP.get('running') or AUTO.get('running'))
+        try:
+            ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if busy else 0))
+        except Exception:
+            pass
+        if busy != on:
+            print('💡 작업 중이라 절전 안 함' if busy else '💤 작업 끝, 절전 원래대로')
+            on = busy
+        time.sleep(30)
+
+
 def main():
     WORK.mkdir(parents=True, exist_ok=True)
     threading.Thread(target=codex_cleanup_loop, daemon=True).start()
+    threading.Thread(target=keep_awake_loop, daemon=True).start()
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), H)
     print('━' * 50)
     print(f' 숙소 딸깍 실행 중 → http://localhost:{PORT}')
