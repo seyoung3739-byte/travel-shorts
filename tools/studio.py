@@ -1907,9 +1907,8 @@ def cp_dream(real, cut, no, look='photo', snowy=True):
 CP_GRADE = {
     'photo': 'warm cozy grading: golden warm light, creamy whites, honey wood tones, soft gentle glow',
     'mix': 'bright clean grading: clear fresh blue sky and water, crisp whites, interior lights slightly warm, balanced natural saturation',
-    'pop': 'vivid yet dreamy grading (2026-12-18 사용자: 쨍함+몽환 섞기): deep saturated blue sky and clear turquoise water, rich colors and crisp detail, '
-           'BUT with a dreamy airy layer - soft bloom and gentle halation around highlights, sun and lamps, a faint pastel pink-peach glow in the sky and light, '
-           'slightly lifted milky shadows, soft luminous haze in the distance, ethereal magazine mood',
+    # 2026-12-29 사용자: 너무 AI스럽지 않게 → 몽환 글로우·파스텔 빼고 맑고 산뜻하게만
+    'pop': 'bright fresh grading: clear blue sky and clean clear water, crisp natural colors, slightly brighter than the original, true-to-life',
 }
 
 
@@ -1920,17 +1919,16 @@ def cp_grade(real, look='photo'):
               'This is ONLY a color and light retouch: keep the exact same framing, aspect ratio, camera angle, building, rooms, furniture, '
               'objects, trees, plants, sky shape and landscape - do not add, remove, move or redraw anything. '
               # 2026-12-25 사용자: 쿠팡도 약간 이쁘게 → 구도는 그대로, 시간대·날씨만 번갈아 + 잡지처럼 밝게
-              'Only the light may change: make it look like ' + next(AI_MOOD) + ' (sky, sunlight, window light and lamps to match; '
-              'if real_photo.jpg already looks like that, pick a clearly different time of day; indoor rooms: change only the light through the windows and the lamps). '
-              'Retouch it like a professional travel and hotel magazine photo: bright and airy, vivid but natural colors, warm glowing lights, '
-              'rich contrast with detail in shadows and highlights; never darker, greyer or duller than real_photo.jpg. '
+              # 2026-12-29 사용자: 너무 AI스럽게 만들지 말기 → 시간대 바꾸기·몽환 글로우 빼고, 실제 사진을 잘 찍은 것처럼만
+              'Keep the original time of day and weather; only make a grey or washed-out sky a little clearer and bluer. Do not turn day into sunset or night. '
+              'Retouch it like a skilled photographer editing a real hotel photo: bright, clean and natural, true-to-life colors, '
+              'balanced contrast with detail in shadows and highlights; never darker, greyer or duller than real_photo.jpg. '
               # 2026-12-26 사용자: 음식 퀄리티 떨어짐 → 음식 사진은 다시 그리지 않고 자연스럽게만
-              'If the photo is mainly food, drinks or a dining table: ignore the time-of-day change, keep every dish, texture and plate exactly as it is '
+              'If the photo is mainly food, drinks or a dining table: keep every dish, texture and plate exactly as it is '
               '(never redraw, smooth or plasticize the food), only make it look fresh and appetizing like a natural food magazine photo with soft daylight and true colors. '
               'Apply ' + CP_GRADE.get(look, CP_GRADE['photo']) + '. Improve exposure and white balance, lift shadows a little, '
-              'make it sharper and cleaner with a noticeably polished, moderately AI-enhanced travel-ad finish: richer luminous colors, '
-              'a light soft glow on bright areas and lamps, smooth clean surfaces, clear HDR-like depth - '
-              'clearly retouched and a little dreamy, but still believable as a real photo, not overdone, not cartoonish. '
+              'make it a little sharper and cleaner, keeping real textures (wood grain, fabric, stone, water). '
+              'No glow, no bloom, no haze, no HDR look, no oversaturation, no plastic-smooth surfaces: it must look like an untouched real photo taken on a good day, not AI. '
               'Keep signs and building lettering exactly as in the photo (do not rewrite, sharpen into new words or invent names). '
               'Only remove overlaid text, watermarks or logos if there are any. '
               'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
