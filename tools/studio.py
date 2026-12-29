@@ -690,16 +690,18 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
                       'it must still look like a natural photo of exactly the same spot (no big re-shoot, no strong perspective change, do not crop or zoom in a lot). '
                       'Also change the time of day and weather to: ' + next(AI_MOOD) + ' (if input.png already looks like that, pick a clearly different time of day). '
                       'Indoor rooms: change the light through the windows and the lamps to match. '
-                      'Then retouch it like a professional travel and hotel magazine photo: bright and airy, vivid but natural colors, '
-                      'clear blue sky and water where visible, warm glowing lights, rich contrast with detail in shadows and highlights, crisp sharp details, no noise. '
+                      # 2026-12-29 사용자: AI 느낌 안 나게 직촬 느낌
+                      'Then make it look like a real photo a traveler who is good at photography took themselves during the stay with a good camera or a recent phone (직촬 느낌): natural daylight or room light, true colors, real textures, natural soft shadows, a very slight natural lens vignette - well shot and pleasant, but not a perfect advertising render. '
+                      'Bright and clear, clear blue sky and water where visible, balanced contrast, real textures; no glow, no HDR look, no oversaturation, no plastic-smooth surfaces. '
                       'Never make it darker, greyer, flatter or duller than input.png; it must look clearly more beautiful and attractive than the original. '
                       'Same place with the same buildings, objects, materials and layout (without any people). '
                       'Show only parts that logically exist; do not invent new rooms, buildings or objects. Photorealistic. ')
         if mode == 'person':   # 2026-12-22 사용자 제안: 각도는 비슷하게 + 사람을 넣어 원본과 다르게 (뒷모습·작게)
             prompt = ('Use your image generation tool to EDIT the attached photo (input.png) of a travel accommodation. '
                       'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
-                      'Remove any existing people. Retouch it like a professional travel and hotel magazine photo: bright and airy, vivid but natural colors, '
-                      'warm glowing lights, rich contrast, crisp sharp details; never darker, greyer or duller than input.png. '
+                      'Remove any existing people. '
+                      'Make it look like a real photo a traveler who is good at photography took themselves during the stay with a good camera or a recent phone (직촬 느낌): natural daylight or room light, true colors, real textures, natural soft shadows, a very slight natural lens vignette - well shot and pleasant, but not a perfect advertising render. '
+                      'Bright and clear, real textures, no glow, no HDR look, no oversaturation; never darker, greyer or duller than input.png. '
                       'Keep almost the same camera angle and framing, only a tiny natural shift. '
                       'Then ADD ONE person enjoying this exact place, seen from behind or from the side so the face is NOT visible, '
                       'small to medium in the frame (about 15-25% of the image height), placed naturally where a guest would really be '
@@ -1921,8 +1923,9 @@ def cp_grade(real, look='photo'):
               # 2026-12-25 사용자: 쿠팡도 약간 이쁘게 → 구도는 그대로, 시간대·날씨만 번갈아 + 잡지처럼 밝게
               # 2026-12-29 사용자: 너무 AI스럽게 만들지 말기 → 시간대 바꾸기·몽환 글로우 빼고, 실제 사진을 잘 찍은 것처럼만
               'Keep the original time of day and weather; only make a grey or washed-out sky a little clearer and bluer. Do not turn day into sunset or night. '
-              'Retouch it like a skilled photographer editing a real hotel photo: bright, clean and natural, true-to-life colors, '
-              'balanced contrast with detail in shadows and highlights; never darker, greyer or duller than real_photo.jpg. '
+              # 2026-12-29 사용자: AI 느낌 안 나게 직촬 느낌, 잘 찍은 사진처럼
+              'Make it look like a real photo a traveler who is good at photography took themselves during the stay with a good camera or a recent phone (직촬 느낌): natural daylight or room light, true colors, real textures, natural soft shadows, a very slight natural lens vignette - well shot and pleasant, but not a perfect advertising render. '
+              'Bright, clean, balanced contrast with detail in shadows and highlights; never darker, greyer or duller than real_photo.jpg. '
               # 2026-12-26 사용자: 음식 퀄리티 떨어짐 → 음식 사진은 다시 그리지 않고 자연스럽게만
               'If the photo is mainly food, drinks or a dining table: keep every dish, texture and plate exactly as it is '
               '(never redraw, smooth or plasticize the food), only make it look fresh and appetizing like a natural food magazine photo with soft daylight and true colors. '
