@@ -1923,13 +1923,21 @@ CP_SLIGHT = itertools.cycle((   # 2026-12-30 사용자: 쿠팡도 각도 조정 
 ))
 
 
-def cp_grade(real, look='photo', food=False):
-    """쿠팡 실제 사진을 바탕으로 색감·빛 보정 + 각도를 살짝 바꿔 직접 찍은 사진처럼. 음식 사진은 각도 그대로."""
+def cp_grade(real, look='photo', food=False, hero=False):
+    """쿠팡 실제 사진을 바탕으로 색감·빛 보정 + 각도를 살짝 바꿔 직접 찍은 사진처럼. 음식 사진은 각도 그대로.
+    hero(외관·야경): 숙소 건물이 주인공으로 크게 부각되게."""
     h, w = real.shape[:2]
     angle = ('Keep the exact same framing and camera angle. ' if food else
              'Change the camera position just a little, as if the traveler stood in a slightly different spot: ' + next(CP_SLIGHT) + '. '
              'The same main subject stays in the center and the whole space stays in view; keep vertical lines straight, '
              'no strong perspective change, no fisheye, do not crop or zoom in a lot. ')
+    if hero:   # 2026-12-30 사용자: 숙소가 부각되게
+        angle = ('Make the accommodation building the clear HERO of the photo: move the camera closer to the main building of real_photo.jpg '
+                 'so that this building fills about 60-70% of the frame and stands out (seen slightly from the side, a natural eye-level or slightly raised view, '
+                 'vertical lines straight). Show the building exactly as in real_photo.jpg (same shape, windows, balconies, materials, colors) - '
+                 'do not invent new floors, wings or decorations. Give the facade beautiful warm sunlight (or warm glowing windows if it is evening), '
+                 'crisp clean walls and glass. Keep only a little of the surroundings (garden, trees, sky) as a frame; '
+                 'parking lots, roads, poles and empty fields should be small or out of the frame. ')
     prompt = ('Use your image generation tool to EDIT the attached photo (real_photo.jpg) of an accommodation. '
               + angle +
               'Keep the same building, rooms, furniture, materials, '
@@ -2423,7 +2431,8 @@ def cp_one(job, it):
                         out = (cp_moment(c, [im for _, im in refs], [rt.imread(WORK / urllib.parse.unquote(f.replace('/files/', '', 1))) for f in c.get('blogRefFiles') or []])
                                if c.get('kind') == 'moment'
                                else cp_grade(refs[0][1], job.get('style'),
-                                             food=any(k in str(c.get('title', '')) for k in ('음식', '조식', '식사', '다이닝', '요리', '디저트', '브런치', '바비큐'))))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
+                                             food=any(k in str(c.get('title', '')) for k in ('음식', '조식', '식사', '다이닝', '요리', '디저트', '브런치', '바비큐')),
+                                             hero=str(c.get('title', '')).startswith(('외관', '야경'))))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
                         break
                     except Exception:
                         if tries == 2:
