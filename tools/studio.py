@@ -690,6 +690,9 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
                       'it must still look like a natural photo of exactly the same spot (no big re-shoot, no strong perspective change, do not crop or zoom in a lot). '
                       'Also change the time of day and weather to: ' + next(AI_MOOD) + ' (if input.png already looks like that, pick a clearly different time of day). '
                       'Indoor rooms: change the light through the windows and the lamps to match. '
+                      # 2026-12-30 사용자: 숙소가 돋보이고 가고 싶게 → 앞을 가리는 나무·물건 없이, 숙소가 주인공
+                      'The accommodation must be the clear hero that makes people want to go: nothing blocking it in the foreground '
+                      '(no trees, branches, bushes, poles or clutter in front of the building, room, pool or view); for exteriors the building is large, whole and unobstructed. '
                       # 2026-12-29 사용자: AI 느낌 안 나게 직촬 느낌
                       'Then make it look like a real photo a traveler who is good at photography took themselves during the stay with a good camera or a recent phone (직촬 느낌): natural daylight or room light, true colors, real textures, natural soft shadows, a very slight natural lens vignette; beautiful flattering light and rich but natural colors, clearly more beautiful and inviting than input.png - the best eye-catching shot of the trip. '
                       'Bright and clear, clear blue sky and water where visible, balanced contrast, real textures; no glow, no HDR look, no oversaturation, no plastic-smooth surfaces. '
@@ -1930,7 +1933,10 @@ def cp_grade(real, look='photo', food=False, hero=False):
     angle = ('Keep the exact same framing and camera angle. ' if food else
              'Change the camera position just a little, as if the traveler stood in a slightly different spot: ' + next(CP_SLIGHT) + '. '
              'The same main subject stays in the center and the whole space stays in view; keep vertical lines straight, '
-             'no strong perspective change, no fisheye, do not crop or zoom in a lot. ')
+             'no strong perspective change, no fisheye, do not crop or zoom in a lot. '
+             # 2026-12-30 사용자: 제발 이런 식으로 숙소가 돋보이고 가고 싶게
+             'Make the place itself (room, bath, pool, view, lounge) the clear hero that makes people want to go: nothing blocking it in the foreground '
+             '(no branches, plants, poles, clutter or messy objects in front), tidy and inviting, the best spot of the stay shown at its best. ')
     if hero:   # 2026-12-30 사용자: 숙소가 부각되게
         angle = ('Make the accommodation building the clear HERO of the photo: move the camera closer to the main building of real_photo.jpg '
                  'so that this building fills about 60-70% of the frame and stands out (seen slightly from the side, a natural eye-level or slightly raised view, '
