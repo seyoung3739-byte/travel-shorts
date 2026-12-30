@@ -1914,12 +1914,25 @@ CP_GRADE = {
 }
 
 
-def cp_grade(real, look='photo'):
-    """쿠팡 실제 사진을 그대로 두고 색감·빛만 보정 (구도·물건·풍경 변형 없음). AI 보정 티는 살짝만."""
+CP_SLIGHT = itertools.cycle((   # 2026-12-30 사용자: 쿠팡도 각도 조정 → 직접 서서 찍은 것처럼 살짝만 (15~20도)
+    'take one or two steps to the right and turn the camera about 15-20 degrees to the left',
+    'take one or two steps to the left and turn the camera about 15-20 degrees to the right',
+    'step one step back and shoot from a slightly lower, natural standing eye level',
+    'shoot from slightly higher, as if holding the camera up a little, looking a bit down at the scene',
+))
+
+
+def cp_grade(real, look='photo', food=False):
+    """쿠팡 실제 사진을 바탕으로 색감·빛 보정 + 각도를 살짝 바꿔 직접 찍은 사진처럼. 음식 사진은 각도 그대로."""
     h, w = real.shape[:2]
+    angle = ('Keep the exact same framing and camera angle. ' if food else
+             'Change the camera position just a little, as if the traveler stood in a slightly different spot: ' + next(CP_SLIGHT) + '. '
+             'The same main subject stays in the center and the whole space stays in view; keep vertical lines straight, '
+             'no strong perspective change, no fisheye, do not crop or zoom in a lot. ')
     prompt = ('Use your image generation tool to EDIT the attached photo (real_photo.jpg) of an accommodation. '
-              'This is ONLY a color and light retouch: keep the exact same framing, aspect ratio, camera angle, building, rooms, furniture, '
-              'objects, trees, plants, sky shape and landscape - do not add, remove, move or redraw anything. '
+              + angle +
+              'Keep the same building, rooms, furniture, materials, '
+              'objects, trees, plants and landscape - do not add, remove or invent anything; show only parts that logically exist. '
               # 2026-12-25 사용자: 쿠팡도 약간 이쁘게 → 구도는 그대로, 시간대·날씨만 번갈아 + 잡지처럼 밝게
               # 2026-12-29 사용자: 너무 AI스럽게 만들지 말기 → 시간대 바꾸기·몽환 글로우 빼고, 실제 사진을 잘 찍은 것처럼만
               'Keep the original time of day and weather; only make a grey or washed-out sky a little clearer and bluer. Do not turn day into sunset or night. '
@@ -2404,7 +2417,8 @@ def cp_one(job, it):
                     try:
                         out = (cp_moment(c, [im for _, im in refs], [rt.imread(WORK / urllib.parse.unquote(f.replace('/files/', '', 1))) for f in c.get('blogRefFiles') or []])
                                if c.get('kind') == 'moment'
-                               else cp_grade(refs[0][1], job.get('style')))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
+                               else cp_grade(refs[0][1], job.get('style'),
+                                             food=any(k in str(c.get('title', '')) for k in ('음식', '조식', '식사', '다이닝', '요리', '디저트', '브런치', '바비큐'))))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
                         break
                     except Exception:
                         if tries == 2:
