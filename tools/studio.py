@@ -1987,7 +1987,15 @@ def cp_grade(real, look='photo', food=False, hero=False, title=''):
                  'and a low tidy lawn or path may be in front. The whole building should be visible, not cut off at the sides. '
                  'Parking lots, roads, poles and empty fields should be small or out of the frame. ')
     if not food:
-        angle += cp_comp(title)
+        comp = cp_comp(title)
+        if comp and look == 'dusk' and not hero:   # 2026-12-30 사용자: 색만 말고 구도도 바꿔서 → 구도가 원본 각도보다 우선
+            angle = ('Re-shoot this place as a NEW photo from a different camera position that follows this composition '
+                     '(the composition matters more than matching the original camera angle): ' + comp +
+                     'If real_photo.jpg is a high drone or top-down view, shoot instead from human eye level on the ground, deck or terrace. '
+                     'Only the camera position changes: keep the place itself the same (same pool or bath shape, buildings, rooms, materials, furniture and colors); '
+                     'do not invent new buildings, rooms or views. Nothing blocking the subject in the foreground. ')
+        else:
+            angle += comp
     prompt = ('Use your image generation tool to EDIT the attached photo (real_photo.jpg) of an accommodation. '
               + angle +
               'Keep the same building, rooms, furniture, materials, '
