@@ -1936,8 +1936,12 @@ def cp_grade(real, look='photo', food=False, hero=False):
                  'so that this building fills about 60-70% of the frame and stands out (seen slightly from the side, a natural eye-level or slightly raised view, '
                  'vertical lines straight). Show the building exactly as in real_photo.jpg (same shape, windows, balconies, materials, colors) - '
                  'do not invent new floors, wings or decorations. Give the facade beautiful warm sunlight (or warm glowing windows if it is evening), '
-                 'crisp clean walls and glass. Keep only a little of the surroundings (garden, trees, sky) as a frame; '
-                 'parking lots, roads, poles and empty fields should be small or out of the frame. ')
+                 'crisp clean walls and glass. '
+                 # 2026-12-30 사용자: 앞에 나무가 건물을 가려서 이상함 → 나무 치우고 건물이 시원하게 보이게
+                 'Choose a camera spot with a CLEAR, UNOBSTRUCTED view of the building: no trees, bushes or branches in the foreground '
+                 'and nothing covering the facade, windows or balconies. Trees and garden may appear only small at the sides or behind the building, '
+                 'and a low tidy lawn or path may be in front. The whole building should be visible, not cut off at the sides. '
+                 'Parking lots, roads, poles and empty fields should be small or out of the frame. ')
     prompt = ('Use your image generation tool to EDIT the attached photo (real_photo.jpg) of an accommodation. '
               + angle +
               'Keep the same building, rooms, furniture, materials, '
