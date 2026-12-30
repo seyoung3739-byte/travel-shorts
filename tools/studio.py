@@ -1483,14 +1483,16 @@ CP_PLAN_LOOK = {
              '인스타 감성 연출을 꼭 넣을 것: 빛(골든아워, 창으로 드는 비스듬한 햇살, 저녁 조명), 낮은 눈높이·앞쪽 소품이나 침구는 살짝 흐리게, '
              '계절 소품(니트 담요, 커피·와인잔, 책, 귤 등). 숙소 정면을 그대로 찍은 예약 사이트 같은 구도는 피할 것. 단 숙소 구조·시설은 사진 그대로. '),
 }
-CP_PHOTO_CUTS = ('cuts: 감성 AI 사진용, 6컷이 모두 서로 다른 종류·장소·거리감이어야 함. 정확히 6개, 이 순서와 title 형식 그대로: 1 외관 전경(낮, 숙소 전체가 보이는 넓은 구도, title 은 "외관: ...") '
-                 '2 침실(침대와 큰 창이 함께 보이는 실내, title "침실: ...") '
-                 '3 거실·라운지·다이닝·주방 중 하나(실내 공간, title "거실: ..." 등) '
-                 '4 스파(수영장·노천탕·자쿠지·욕조 중 가장 멋진 것 하나, 김이 오르는 모습, title "스파: ...") '
+CP_PHOTO_CUTS = ('cuts: 감성 AI 사진용, 6컷이 모두 서로 다른 종류·장소·거리감이어야 함. 정확히 6개, 이 순서와 title 형식 그대로: '
+                 # 2026-12-30 사용자: 조회수 잘 나오는 감성 숙소 계정처럼 첫 장은 제일 멋진 스파(탕+풍경) 훅으로
+                 '1 스파(노천탕·자쿠지·욕조·수영장 중 창밖·바깥 풍경과 함께 보이는 가장 멋진 것 하나, 김이 오르는 모습, title "스파: ...") '
+                 '2 외관 전경(숙소 전체가 보이는 넓은 구도, title 은 "외관: ...") '
+                 '3 침실(침대와 큰 창이 함께 보이는 실내, title "침실: ...") '
+                 '4 거실·라운지·다이닝·주방 중 하나(실내 공간, title "거실: ..." 등) '
                  # 2026-12-26 사용자(28번 정선): 외관·리조트의 밤·야경 다 비슷, 거실·디테일·침실 중복 → 같은 건물·같은 방을 두 번 쓰지 않기
                  '5 부대시설이나 뷰(테라스·정원·수영장·라운지·카페·바비큐장·창밖 풍경 중 침실·거실과 다른 공간, title "시설: ..." 또는 "뷰: ...") '
-                 '6 야경(실제 사진에 밤에 찍힌 외관이나 테라스가 있을 때만, 1번 외관과 확실히 다른 각도·다른 건물일 때만, title "야경: ..."; 아니면 욕실·주방처럼 아직 안 쓴 다른 공간). '
-                 '실내 사진이 부족하면 2·3번은 사진에 있는 다른 실내 공간으로 바꾸고, 그래도 없으면 테라스·정원처럼 다른 장소로. '
+                 '6 야경(실제 사진에 밤에 찍힌 외관이나 테라스가 있을 때만, 2번 외관과 확실히 다른 각도·다른 건물일 때만, title "야경: ..."; 아니면 욕실·주방처럼 아직 안 쓴 다른 공간). '
+                 '스파가 없으면 1번은 창밖 풍경이 가장 멋진 객실이나 테라스로. 실내 사진이 부족하면 3·4번은 사진에 있는 다른 실내 공간으로 바꾸고, 그래도 없으면 테라스·정원처럼 다른 장소로. '
                  '같은 종류(예: 수영장)를 두 컷 이상 쓰지 말 것. 외관(건물 바깥 모습)은 6컷 중 최대 2컷, 침대가 보이는 컷은 최대 1컷 (트윈룸·더블룸처럼 비슷한 방을 두 번 쓰지 말 것). '
                  '침구·베개만 가까이 찍은 클로즈업 디테일 컷은 만들지 말 것. kind 는 모두 place (주변 명소 컷 없음). '
                  # 2026-12-28 사용자(운악채): 찻상 모서리·바비큐 벤치 확대컷은 쓸데없음 → 공간 전체가 보이는 넓은 사진만
@@ -1935,7 +1937,33 @@ CP_SLIGHT = itertools.cycle((   # 2026-12-30 사용자: 쿠팡도 각도 조정 
 ))
 
 
-def cp_grade(real, look='photo', food=False, hero=False):
+CP_COMP = (   # 2026-12-30 사용자: 조회수 잘 나오는 감성 숙소 계정 구도 따기 (컷 이름 → 구도)
+    (('스파', '욕실', '욕조', '노천', '탕', '온천'),
+     'Composition: symmetrical one-point view straight at the bath, the bath water filling the lower third in the foreground, '
+     'the window or open view centered right behind it like a picture frame, horizon at the middle; calm still water reflecting the light. '),
+    (('침실', '객실', '방'),
+     'Composition: from the foot or the side of the bed at a low eye level, the bed in the lower foreground, '
+     'the big window and its view centered behind it, walls and ceiling lines straight and symmetrical. '),
+    (('뷰', '테라스', '오션', '바다', '일출', '수영장', '풀'),
+     'Composition: a terrace edge, bath or pool edge in the foreground leading the eye to the view, horizon on the middle line, wide open sky. '),
+    (('외관', '야경'),
+     'Composition: building straight-on or at a slight three-quarter angle at eye level, centered and symmetrical, whole building visible, '
+     'sky filling the upper third, warm lit windows, a clean path or low lawn in front. '),
+    (('거실', '라운지', '주방', '다이닝'),
+     'Composition: symmetrical wide view from the room corner or center at eye level, straight vertical lines, the window view visible, '
+     'warm indirect lights on ceiling and walls. '),
+)
+
+
+def cp_comp(title):
+    t = str(title or '')
+    for keys, comp in CP_COMP:
+        if any(k in t for k in keys):
+            return comp
+    return ''
+
+
+def cp_grade(real, look='photo', food=False, hero=False, title=''):
     """쿠팡 실제 사진을 바탕으로 색감·빛 보정 + 각도를 살짝 바꿔 직접 찍은 사진처럼. 음식 사진은 각도 그대로.
     hero(외관·야경): 숙소 건물이 주인공으로 크게 부각되게."""
     h, w = real.shape[:2]
@@ -1957,6 +1985,8 @@ def cp_grade(real, look='photo', food=False, hero=False):
                  'and nothing covering the facade, windows or balconies. Trees and garden may appear only small at the sides or behind the building, '
                  'and a low tidy lawn or path may be in front. The whole building should be visible, not cut off at the sides. '
                  'Parking lots, roads, poles and empty fields should be small or out of the frame. ')
+    if not food:
+        angle += cp_comp(title)
     prompt = ('Use your image generation tool to EDIT the attached photo (real_photo.jpg) of an accommodation. '
               + angle +
               'Keep the same building, rooms, furniture, materials, '
@@ -2454,7 +2484,7 @@ def cp_one(job, it):
                                if c.get('kind') == 'moment'
                                else cp_grade(refs[0][1], job.get('style'),
                                              food=any(k in str(c.get('title', '')) for k in ('음식', '조식', '식사', '다이닝', '요리', '디저트', '브런치', '바비큐')),
-                                             hero=str(c.get('title', '')).startswith(('외관', '야경'))))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
+                                             hero=str(c.get('title', '')).startswith(('외관', '야경')), title=c.get('title', '')))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
                         break
                     except Exception:
                         if tries == 2:
