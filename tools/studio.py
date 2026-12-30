@@ -691,7 +691,7 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
                       'Also change the time of day and weather to: ' + next(AI_MOOD) + ' (if input.png already looks like that, pick a clearly different time of day). '
                       'Indoor rooms: change the light through the windows and the lamps to match. '
                       # 2026-12-29 사용자: AI 느낌 안 나게 직촬 느낌
-                      'Then make it look like a real photo a traveler who is good at photography took themselves during the stay with a good camera or a recent phone (직촬 느낌): natural daylight or room light, true colors, real textures, natural soft shadows, a very slight natural lens vignette - well shot and pleasant, but not a perfect advertising render. '
+                      'Then make it look like a real photo a traveler who is good at photography took themselves during the stay with a good camera or a recent phone (직촬 느낌): natural daylight or room light, true colors, real textures, natural soft shadows, a very slight natural lens vignette; beautiful flattering light and rich but natural colors, clearly more beautiful and inviting than input.png - the best eye-catching shot of the trip. '
                       'Bright and clear, clear blue sky and water where visible, balanced contrast, real textures; no glow, no HDR look, no oversaturation, no plastic-smooth surfaces. '
                       'Never make it darker, greyer, flatter or duller than input.png; it must look clearly more beautiful and attractive than the original. '
                       'Same place with the same buildings, objects, materials and layout (without any people). '
@@ -700,7 +700,7 @@ def codex_edit(img, mask, retouch=False, mode='', refs=(), account=''):
             prompt = ('Use your image generation tool to EDIT the attached photo (input.png) of a travel accommodation. '
                       'Remove all overlaid text: captions, subtitles, watermarks, usernames and logos, filling with the natural background. '
                       'Remove any existing people. '
-                      'Make it look like a real photo a traveler who is good at photography took themselves during the stay with a good camera or a recent phone (직촬 느낌): natural daylight or room light, true colors, real textures, natural soft shadows, a very slight natural lens vignette - well shot and pleasant, but not a perfect advertising render. '
+                      'Make it look like a real photo a traveler who is good at photography took themselves during the stay with a good camera or a recent phone (직촬 느낌): natural daylight or room light, true colors, real textures, natural soft shadows, a very slight natural lens vignette; beautiful flattering light and rich but natural colors, clearly more beautiful and inviting than input.png - the best eye-catching shot of the trip. '
                       'Bright and clear, real textures, no glow, no HDR look, no oversaturation; never darker, greyer or duller than input.png. '
                       'Keep almost the same camera angle and framing, only a tiny natural shift. '
                       'Then ADD ONE person enjoying this exact place, seen from behind or from the side so the face is NOT visible, '
@@ -1910,7 +1910,8 @@ CP_GRADE = {
     'photo': 'warm cozy grading: golden warm light, creamy whites, honey wood tones, soft gentle glow',
     'mix': 'bright clean grading: clear fresh blue sky and water, crisp whites, interior lights slightly warm, balanced natural saturation',
     # 2026-12-29 사용자: 너무 AI스럽지 않게 → 몽환 글로우·파스텔 빼고 맑고 산뜻하게만
-    'pop': 'bright fresh grading: clear blue sky and clean clear water, crisp natural colors, slightly brighter than the original, true-to-life',
+    # 2026-12-30 사용자: 너무 안 이쁨 → 조금 더 화사하고 생기 있게 (글로우·HDR 은 여전히 없음)
+    'pop': 'bright fresh vibrant grading: deep clear blue sky and turquoise clean water, lush greens, warm sunlit highlights, lively rich colors, clearly brighter and more vivid than the original but still believable',
 }
 
 
@@ -1937,7 +1938,11 @@ def cp_grade(real, look='photo', food=False):
               # 2026-12-29 사용자: 너무 AI스럽게 만들지 말기 → 시간대 바꾸기·몽환 글로우 빼고, 실제 사진을 잘 찍은 것처럼만
               'Keep the original time of day and weather; only make a grey or washed-out sky a little clearer and bluer. Do not turn day into sunset or night. '
               # 2026-12-29 사용자: AI 느낌 안 나게 직촬 느낌, 잘 찍은 사진처럼
-              'Make it look like a real photo a traveler who is good at photography took themselves during the stay with a good camera or a recent phone (직촬 느낌): natural daylight or room light, true colors, real textures, natural soft shadows, a very slight natural lens vignette - well shot and pleasant, but not a perfect advertising render. '
+              'Make it look like a real photo a traveler who is good at photography took themselves during the stay with a good camera or a recent phone (직촬 느낌): natural daylight or room light, true colors, real textures, natural soft shadows, a very slight natural lens vignette. '
+              # 2026-12-30 사용자: 너무 안 이쁨 → 자연스러움은 지키되 확실히 예쁘고 가고 싶게
+              'It must be clearly MORE BEAUTIFUL and more inviting than real_photo.jpg - the best, most eye-catching shot of the trip that makes people want to book: '
+              'beautiful flattering light (soft warm sunlight on surfaces, cozy warm lamps indoors), rich but natural colors (deep blue sky and water, fresh greens, warm wood), '
+              'good depth and a pleasant mood. Never plain, flat, dull, grey or washed-out. '
               'Bright, clean, balanced contrast with detail in shadows and highlights; never darker, greyer or duller than real_photo.jpg. '
               # 2026-12-26 사용자: 음식 퀄리티 떨어짐 → 음식 사진은 다시 그리지 않고 자연스럽게만
               'If the photo is mainly food, drinks or a dining table: keep every dish, texture and plate exactly as it is '
