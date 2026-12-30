@@ -637,7 +637,8 @@ AI_ANGLE = itertools.cycle(AI_ANGLES)
 AI_MOOD = itertools.cycle((   # 2026-12-25 사용자: 각도만으론 비슷해 보임 → 시간대·날씨도 번갈아
     'golden hour sunset with warm orange and pink sky',
     'blue hour just after sunset, deep blue sky with all warm lights glowing',
-    'bright clear sunny morning with a vivid blue sky',
+    # 2026-12-30 사용자: 감성 무드(블루아워·노을·눈 오는 밤) 샘플 마음에 듦 → 인스타도 같은 무드로 (낮 아침 빼고)
+    'soft pink-violet dusk sky with the first warm lights turned on, warm indirect cove lights glowing indoors',
     'gentle snowfall on a soft bright winter day',
 ))
 AI_SLIGHT = itertools.cycle((   # 2026-12-25 사용자: 약간만 각도 틀기 → 10도는 너무 똑같음 → 15~20도 → 조금만 더 (25~30도)
@@ -3046,7 +3047,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/cp-start':
-                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), req.get('style') if req.get('style') in ('film', 'vivid', 'pop', 'mix') else 'photo'))
+                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), req.get('style') if req.get('style') in ('film', 'vivid', 'pop', 'mix', 'dusk') else 'photo'))
             if path == '/api/cp-status':
                 return self.send(200, cp_status(bool(req.get('stop'))))
             if path == '/api/open-path':
