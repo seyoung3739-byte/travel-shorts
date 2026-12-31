@@ -1560,17 +1560,31 @@ def coupang_product(url):
     pid = p.get('productId') or (re.search(r'/products/(\d+)', final) or [None, ''])[1]
     imgs, seen = [], set()
     groups = sorted(p.get('imageGroups') or [], key=lambda g: g.get('type') == 'all')   # '전체'는 맨 뒤 (분류 이름을 살리려고)
-    for g in groups:
+
+    def src_of(i):
+        s = i.get('originImagePath') or ''
+        if '/remote/' in s:   # 잘린 썸네일 대신 원본 크기
+            s = 'https://image.coupangcdn.com/' + s.split('/remote/', 1)[1].split('/', 1)[1]
+        elif s.startswith('//'):
+            s = 'https:' + s
+        return s
+    # 2026-12-31 사용자(6·7·8번 외부 사진만): 외관 묶음이 14장을 다 차지해 객실 사진이 잘렸음 → 외관·객실·부대시설 묶음에서 번갈아 한 장씩
+    queues = [[src_of(i) for i in g.get('images') or []] for g in groups if g.get('type') != 'all']
+    names = [g.get('name') or '' for g in groups if g.get('type') != 'all']
+    while len(imgs) < 16 and any(queues):
+        for gi, q in enumerate(queues):
+            while q and len(imgs) < 16:
+                s = q.pop(0)
+                if s and s not in seen:
+                    seen.add(s)
+                    imgs.append({'url': s, 'group': names[gi]})
+                    break
+    for g in groups:   # 분류가 없으면 '전체'에서 채우기
         for i in g.get('images') or []:
-            s = i.get('originImagePath') or ''
-            if '/remote/' in s:   # 잘린 썸네일 대신 원본 크기
-                s = 'https://image.coupangcdn.com/' + s.split('/remote/', 1)[1].split('/', 1)[1]
-            elif s.startswith('//'):
-                s = 'https:' + s
-            if s and s not in seen:
+            s = src_of(i)
+            if s and s not in seen and len(imgs) < 16:
                 seen.add(s)
                 imgs.append({'url': s, 'group': g.get('name') or ''})
-    imgs = imgs[:14]
     if ticket:   # 티켓은 대표 사진이 적어서 상세 설명 사진도 (글자 많은 긴 포스터는 나중에 사진 컷에서 빠짐)
         for src in re.findall(r'<img[^>]+src="([^"]+)"', (p.get('content') or {}).get('content') or ''):
             src = 'https:' + src if src.startswith('//') else src
@@ -1993,7 +2007,11 @@ def cp_grade(real, look='photo', food=False, hero=False, title=''):
                      '(the composition matters more than matching the original camera angle): ' + comp +
                      'If real_photo.jpg is a high drone or top-down view, shoot instead from human eye level on the ground, deck or terrace. '
                      'Only the camera position changes: keep the place itself the same (same pool or bath shape, buildings, rooms, materials, furniture and colors); '
-                     'do not invent new buildings, rooms or views. Nothing blocking the subject in the foreground. ')
+                     'do not invent new buildings, rooms or views. Nothing blocking the subject in the foreground. '
+                     # 2026-12-31 사용자: 보정은 예쁜데 구도가 맘에 안 듦 → 구도도 신경써서: 잘 찍은 숙소 사진처럼 반듯하고 시원하게
+                     'Frame it like a skilled hotel photographer: camera at chest height, perfectly level horizon, vertical lines of walls and windows perfectly straight '
+                     '(no tilted, dutch or distorted fisheye angle), the main subject (bath, bed, pool or view) clearly centered and not cut off at the edges, '
+                     'show enough of the space to feel open and airy, balanced left and right, clean uncluttered frame. ')
         else:
             angle += comp
     prompt = ('Use your image generation tool to EDIT the attached photo (real_photo.jpg) of an accommodation. '
@@ -2325,7 +2343,7 @@ def cp_run(job):
                 it['state'] = f'멈춤: {e}'
             cp_save_list(job)
             cp_chunk(job)
-        cp_chunk(job, last=True)
+        cp_chunk(job, last=not job['stop'])   # 중지했을 땐 5개 안 된 묶음은 안 만듦 (이어서 할 때 채움)
         if not job['stop']:   # 차례가 안 온 링크는 목록에서 빼기
             job['items'] = [x for x in job['items'] if x.get('state') != '기다리는 중']
             cp_save_list(job)
@@ -2423,7 +2441,7 @@ def cp_one(job, it):
                 t = (t or '').split(':')[0]
                 return 'out' if any(w in t for w in ('외관', '야경', '밤')) else 'bed' if any(w in t for w in ('침실', '디테일', '객실')) else t
 
-            cap = {'out': 2, 'bed': 1}
+            cap = {'out': 1, 'bed': 1}   # 2026-12-31 사용자: 외관 사진이 겹쳐 나옴 → 외관·야경 합쳐 1장
             for c in cuts:
                 k = kind_of(c.get('title'))
                 if k in cap and sum(1 for x in keep if kind_of(x.get('title')) == k) >= cap[k]:
@@ -2435,6 +2453,13 @@ def cp_one(job, it):
                 c['refs'] = [r]
                 c['typed'] = True
                 keep.append(c)
+            # 2026-12-31 사용자: 꼭 내부 객실 사진도 → 객실 컷이 없으면 쿠팡 '객실' 분류 사진으로 하나 넣기
+            if not any(kind_of(x.get('title')) == 'bed' or any(w in x.get('title', '') for w in ('거실', '침실', '객실', '방')) for x in keep):
+                r = next((r for r in range(1, len(it['src']) + 1) if r - 1 < len(info['images']) and str(info['images'][r - 1].get('group', '')).startswith('객실')
+                          and r not in used and r not in withp and imgs[r - 1] is not None and cp_photo_ok(imgs[r - 1]) and not looks_used(r)), None)
+                if r:
+                    used.add(r)
+                    keep.append({'title': '침실: 아늑한 객실 내부', 'scene': '쿠팡 실제 객실 사진 보정', 'people': 'none', 'refs': [r], 'kind': 'place', 'typed': True})
             for r in range(1, len(it['src']) + 1):   # 4장 안 되면만 안 쓴 실제 사진으로 채우기 (2026-12-28 사용자: 아무 사진이나 채우니 침실 중복·쓸데없는 컷 → 6장 못 채워도 됨)
                 if len(keep) >= 4:
                     break
