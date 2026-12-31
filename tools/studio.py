@@ -2324,6 +2324,8 @@ def cp_run(job):
                 traceback.print_exc()
                 it['state'] = f'멈춤: {e}'
             cp_save_list(job)
+            cp_chunk(job)
+        cp_chunk(job, last=True)
         if not job['stop']:   # 차례가 안 온 링크는 목록에서 빼기
             job['items'] = [x for x in job['items'] if x.get('state') != '기다리는 중']
             cp_save_list(job)
@@ -2346,6 +2348,27 @@ def cp_run(job):
         job['step'] = '멈췄어요'
     finally:
         job['running'] = False
+
+
+def cp_chunk(job, last=False):
+    """2026-12-31 사용자: 쿠팡도 5개씩 끊어서 → 끝난 숙소가 5개 모일 때마다 다운로드\\숙소딸깍_쿠팡_<작업>\\묶음N 폴더로 (바로 올리게)."""
+    try:
+        ready = [x for x in job['items'] if str(x.get('state', '')).startswith('끝') and x.get('state') != '끝 (중지)' and x.get('folder') and not x.get('chunk')]
+        while len(ready) >= CHUNK or (last and ready):
+            part, ready = ready[:CHUNK], ready[CHUNK:]
+            n = max([x.get('chunk') or 0 for x in job['items']] + [0]) + 1
+            dest = downloads_dir() / f'숙소딸깍_쿠팡_{Path(job["dir"]).name}' / f'묶음{n}'
+            for x in part:
+                shutil.copytree(x['folder'], dest / Path(x['folder']).name, dirs_exist_ok=True,
+                                ignore=shutil.ignore_patterns('작업용', '원본사진'))
+                x['chunk'] = n
+            job['chunks'] = n
+            cp_save_list(job)
+            print('쿠팡: 묶음', n, dest)
+            if not os.environ.get('NO_BROWSER'):
+                subprocess.Popen(['explorer', str(dest)])
+    except Exception as e:
+        print('쿠팡 묶음 폴더 만들기 실패:', e)
 
 
 def cp_one(job, it):
