@@ -1942,6 +1942,19 @@ DUSK_MOOD = itertools.cycle((   # dusk 스타일: 컷마다 시간대 번갈아 
     'snowy winter night: fresh white snow on roofs, ground and trees, deep blue sky, warm glowing windows and lanterns, steam rising from any hot bath',
     'soft pink-violet dusk sky with the first warm lights turned on',
 ))
+# 2027-01-01 사용자: 다낭 야자수에 눈 → 더운 나라는 눈 무드 빼기
+WARM_PLACES = ('베트남', '다낭', '나트랑', '냐짱', '깜란', '캄란', '푸꾸옥', '호이안', '태국', '방콕', '푸켓', '파타야', '끄라비', '코사무이', '발리', '인도네시아',
+               '필리핀', '세부', '보라카이', '보홀', '괌', '사이판', '하와이', '오키나와', '코타키나발루', '말레이시아', '싱가포르', '몰디브', '대만', '타이베이', '캄보디아', '라오스')
+
+
+def is_warm_place(*texts):
+    t = ' '.join(str(x or '') for x in texts)
+    return any(w in t for w in WARM_PLACES) or bool(re.search(r'Vietnam|Thailand|Bali|Philippines|Guam|Okinawa|Hawaii|Malaysia|Singapore|Nha ?Trang|Da ?Nang|Phu ?Quoc|Cam ?Ranh|Hoi ?An|Phuket|Bangkok|Pattaya|Krabi|Samui|Cebu|Boracay|Bohol|Saipan|Kota ?Kinabalu|Maldives|Taipei|Taiwan', t, re.I))
+
+
+def dusk_mood(warm=False):
+    m = next(DUSK_MOOD)
+    return next(DUSK_MOOD) if warm and m.startswith('snowy') else m
 
 
 CP_SLIGHT = itertools.cycle((   # 2026-12-30 사용자: 쿠팡도 각도 조정 → 직접 서서 찍은 것처럼 살짝만 (15~20도)
@@ -1978,7 +1991,7 @@ def cp_comp(title):
     return ''
 
 
-def cp_grade(real, look='photo', food=False, hero=False, title=''):
+def cp_grade(real, look='photo', food=False, hero=False, title='', warm=False):
     """쿠팡 실제 사진을 바탕으로 색감·빛 보정 + 각도를 살짝 바꿔 직접 찍은 사진처럼. 음식 사진은 각도 그대로.
     hero(외관·야경): 숙소 건물이 주인공으로 크게 부각되게."""
     h, w = real.shape[:2]
@@ -2020,7 +2033,7 @@ def cp_grade(real, look='photo', food=False, hero=False, title=''):
               'objects, trees, plants and landscape - do not add, remove or invent anything; show only parts that logically exist. '
               # 2026-12-25 사용자: 쿠팡도 약간 이쁘게 → 구도는 그대로, 시간대·날씨만 번갈아 + 잡지처럼 밝게
               # 2026-12-29 사용자: 너무 AI스럽게 만들지 말기 → 시간대 바꾸기·몽환 글로우 빼고, 실제 사진을 잘 찍은 것처럼만
-              + ('Change the time of day and weather to: ' + next(DUSK_MOOD) + ' (indoor rooms: change the light through the windows to match, '
+              + ('Change the time of day and weather to: ' + dusk_mood(warm) + ' (no snow or frost anywhere: this is a warm tropical place) ' * warm + ' (indoor rooms: change the light through the windows to match, '
                  'turn on warm indirect cove lighting, wall lights and lamps so the room glows cozy and calm; keep the room bright enough to see clearly). '
                  if look == 'dusk' else
                  'Keep the original time of day and weather; only make a grey or washed-out sky a little clearer and bluer. Do not turn day into sunset or night. ') +
@@ -2042,6 +2055,105 @@ def cp_grade(real, look='photo', food=False, hero=False, title=''):
               'Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
     out = codex_generate(prompt, [('real_photo.jpg', real)], ratio=max(w / h, 0.3))
     return cv2.resize(out, (w, h), interpolation=cv2.INTER_CUBIC)
+
+
+def real_is_aerial(img):
+    """드론으로 위에서 내려다본 사진: 위쪽에 하늘이 거의 없고 바깥(초록·물) 비중이 큼."""
+    hsv = cv2.cvtColor(cv2.resize(img, (160, 120)), cv2.COLOR_BGR2HSV)
+    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    top = slice(0, 18)
+    sky = (((h >= 90) & (h <= 130) & (s < 160) & (v > 150)) | ((s < 30) & (v > 200)))[top].mean()
+    nature = (((h >= 35) & (h <= 100) & (s > 60)) | ((h >= 85) & (h <= 110) & (s > 90)))
+    return sky < 0.08 and nature.mean() > 0.45 and nature[top].mean() > 0.35
+
+
+def real_straighten(img):
+    """벽·창틀 세로선이 기울었으면 반듯하게 (최대 4도)."""
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    sc = 800 / max(g.shape)
+    e = cv2.Canny(cv2.resize(g, None, fx=sc, fy=sc), 60, 160)
+    lines = cv2.HoughLinesP(e, 1, np.pi / 360, 60, minLineLength=int(e.shape[0] * 0.18), maxLineGap=6)
+    angs = []
+    for x1, y1, x2, y2 in (lines.reshape(-1, 4) if lines is not None else []):
+        a = np.degrees(np.arctan2(x2 - x1, y2 - y1))
+        a = (a + 90) % 180 - 90
+        if abs(a) < 6:
+            angs.append(a)
+    if len(angs) < 4:
+        return img
+    a = float(np.median(angs))
+    if abs(a) < 0.3:
+        return img
+    a = max(-4, min(4, a))
+    hh, ww = img.shape[:2]
+    rad = np.radians(abs(a))
+    z = np.cos(rad) + max(ww / hh, hh / ww) * np.sin(rad)   # 돌리고 생긴 빈 모서리가 안 보이게 확대
+    M = cv2.getRotationMatrix2D((ww / 2, hh / 2), -a, z)
+    return cv2.warpAffine(img, M, (ww, hh), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+
+
+def real_crop(img, w=1080, h=1350, tight=0.9):
+    """세로 4:5 로 '가장 볼 게 많은' 부분을 골라 자르고 살짝 당겨 찍은 것처럼."""
+    ih, iw = img.shape[:2]
+    wide = iw / ih > w / h
+    if wide:   # 가로 사진은 이미 양옆이 많이 잘리니 더 당기지 않음
+        ch = ih; cw = int(ch * w / h)
+    else:
+        cw = int(iw * tight); ch = int(cw * h / w)
+    cw, ch = min(cw, iw), min(ch, ih)
+    g = cv2.cvtColor(cv2.resize(img, (iw // 4, ih // 4)), cv2.COLOR_BGR2GRAY).astype(np.float32)
+    mag = cv2.GaussianBlur(np.abs(cv2.Sobel(g, cv2.CV_32F, 1, 0)) + np.abs(cv2.Sobel(g, cv2.CV_32F, 0, 1)), (0, 0), 6)
+    cx, cy = (iw - cw) / 2, (ih - ch) / 2
+    best, bx, by = -1, int(cx), int(cy)
+    # 주인공(침대·욕조·풀)은 보통 가운데 → 가운데에서 조금만 움직여 보며 고르기 (가장자리 잡동사니로 쏠리지 않게)
+    for x in np.linspace(cx - (iw - cw) * 0.18, cx + (iw - cw) * 0.18, 7).astype(int):
+        for y in np.linspace(cy - (ih - ch) * 0.25, cy + (ih - ch) * 0.1, 4).astype(int):
+            x, y = max(0, min(iw - cw, x)), max(0, min(ih - ch, y))
+            sc = mag[y // 4:(y + ch) // 4, x // 4:(x + cw) // 4].mean()
+            off = abs((x + cw / 2) / iw - 0.5) + abs((y + ch / 2) / ih - 0.47)
+            sc *= 1 - 2.0 * off
+            if sc > best:
+                best, bx, by = sc, x, y
+    im = img[by:by + ch, bx:bx + cw]
+    return cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA if im.shape[1] > w else cv2.INTER_CUBIC)
+
+
+def real_grade(img, seed=0):
+    """직접 가서 잘 찍은 사진처럼: 맑고 산뜻한 색, 따뜻한 실내, 과하지 않은 선명도 (AI 없이)."""
+    im = img.astype(np.float32) / 255
+    m = im.reshape(-1, 3).mean(0); g = m.mean()
+    warm = m[2] > m[0] * 1.25
+    im = im * (1 + (0.12 if warm else 0.3) * (g / np.maximum(m, 1e-3) - 1))   # 색 쏠림만 살짝
+    L = cv2.cvtColor(np.clip(im, 0, 1), cv2.COLOR_BGR2GRAY)
+    lo, hi = np.percentile(L, 0.3), np.percentile(L, 99.6)
+    im = np.clip((im - lo * 0.7) / max(hi - lo * 0.7, 0.25), 0, 1)
+    lab = cv2.cvtColor((im * 255).astype(np.uint8), cv2.COLOR_BGR2LAB)
+    l = lab[..., 0]
+    lab[..., 0] = cv2.addWeighted(l, 0.7, cv2.createCLAHE(clipLimit=1.8, tileGridSize=(8, 8)).apply(l), 0.3, 0)
+    im = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR).astype(np.float32) / 255
+    im = np.power(im, 1 / 1.1)   # 밝고 산뜻하게
+    im = im + 0.08 * (im - 0.5) * (1 - np.abs(2 * im - 1))   # 부드러운 대비
+    hsv = cv2.cvtColor(np.clip(im, 0, 1), cv2.COLOR_BGR2HSV)
+    hh, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    s = s * (1 + 0.35 * (1 - s))
+    blue = cv2.GaussianBlur(((hh > 180) & (hh < 250) & (v > 0.35)).astype(np.float32), (0, 0), 5)
+    green = cv2.GaussianBlur(((hh > 70) & (hh < 170)).astype(np.float32), (0, 0), 5)
+    s = s * (1 + 0.2 * blue + 0.12 * green); v = v * (1 - 0.04 * blue)
+    hsv[..., 1], hsv[..., 2] = np.clip(s, 0, 1), np.clip(v, 0, 1)
+    im = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+    im[..., 2] *= 1.025; im[..., 1] *= 1.005; im[..., 0] *= 0.98   # 햇살처럼 살짝 따뜻하게
+    im = cv2.addWeighted(im, 1.25, cv2.GaussianBlur(im, (0, 0), 1.0), -0.25, 0)
+    hh_, ww_ = im.shape[:2]
+    y, x = np.ogrid[:hh_, :ww_]
+    r = np.sqrt(((x - ww_ / 2) / (ww_ / 2)) ** 2 + ((y - hh_ / 2) / (hh_ / 2)) ** 2)
+    im *= (1 - 0.08 * np.clip(r - 0.6, 0, 1) ** 1.5)[..., None]   # 렌즈처럼 가장자리 살짝 어둡게
+    im += np.random.default_rng(seed).normal(0, 0.006, im.shape[:2])[..., None].astype(np.float32)   # 아주 약한 입자감
+    return (np.clip(im, 0, 1) * 255).astype(np.uint8)
+
+
+def cp_real(img, seed=0):
+    """2027-01-02 사용자: AI 광고 사진 티 없이, 직접 가서 찍은 것처럼 + 더 예쁘게 → AI 안 쓰고 실제 사진을 반듯하게·잘 자르고·보정."""
+    return real_grade(real_crop(real_straighten(img)), seed)
 
 
 def cp_fit(im, w=1080, h=1350):
@@ -2541,7 +2653,8 @@ def cp_one(job, it):
                                if c.get('kind') == 'moment'
                                else cp_grade(refs[0][1], job.get('style'),
                                              food=any(k in str(c.get('title', '')) for k in ('음식', '조식', '식사', '다이닝', '요리', '디저트', '브런치', '바비큐')),
-                                             hero=str(c.get('title', '')).startswith(('외관', '야경')), title=c.get('title', '')))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
+                                             hero=str(c.get('title', '')).startswith(('외관', '야경')), title=c.get('title', ''),
+                                             warm=is_warm_place(info.get('address'), info.get('name'))))   # 2026-12-17 사용자: 사진 변형 말고 색감 보정만, AI 티는 약간만
                         break
                     except Exception:
                         if tries == 2:
