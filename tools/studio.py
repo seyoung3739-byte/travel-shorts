@@ -1738,7 +1738,7 @@ def cp_blog_photos(blogs, most=10):
 def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
     """숙소 정보 + 실제 사진을 보고 훅 문구·캡션·6컷 콘티(JSON)를 짠다. 주변 명소는 웹 검색으로 실제 모습 확인."""
     season = season_of(datetime.now().month)
-    cut1, staging = CP_PLAN_LOOK.get('vivid' if style in ('photo', 'pop', 'mix', 'dusk') else style) or CP_PLAN_LOOK['vivid']
+    cut1, staging = CP_PLAN_LOOK.get('vivid' if style in ('photo', 'pop', 'mix', 'dusk', 'snap') else style) or CP_PLAN_LOOK['vivid']
     tags = ', '.join(f'img{k:02d}={im["group"] or "사진"}' for k, im in enumerate(info['images'][:len(imgs)], 1))
     prompt = (
         (f"※ 이 상품은 숙소가 아니라 {info.get('kind')} 상품이야 (쿠팡 티켓, 1인 가격). 아래 글의 '숙소'는 이 {info.get('kind')}(으)로 바꿔 읽고, "
@@ -1776,7 +1776,7 @@ def cp_plan(info, imgs, blogs=(), blog_imgs=(), style='vivid'):
         '사진에 없는 시설·뷰·구조는 절대 지어내지 말 것 (사진에 바다가 안 보이면 오션뷰 금지, 사진에 없는 수영장·노천탕 금지). '
         '맞는 사진이 없는 장면은 사진이 있는 다른 장면으로 바꿀 것. 6컷은 서로 다른 장소·구도여야 하고, 같은 사진 번호를 두 컷 이상의 refs 에 쓰지 말 것 (비슷한 객실 창가 컷이 두 번 나오면 안 됨). '
         'kind=nearby 컷은 웹 검색으로 그 명소의 실제 생김새를 확인하고 scene 에 실제 모양을 구체적으로 적을 것, refs 는 []. JSON 외에는 아무것도 쓰지 말 것.')
-    if style in ('photo', 'pop', 'mix', 'dusk'):
+    if style in ('photo', 'pop', 'mix', 'dusk', 'snap'):
         a, b = prompt.index('cuts: 정확히 6개, 이 순서:'), prompt.index('각 cut 에 "motion"')
         prompt = prompt[:a] + CP_PHOTO_CUTS + prompt[b:]
         prompt = prompt.replace('kind=nearby 컷은 웹 검색으로 그 명소의 실제 생김새를 확인하고 scene 에 실제 모양을 구체적으로 적을 것, refs 는 []. ', '')
@@ -1927,6 +1927,8 @@ def cp_dream(real, cut, no, look='photo', snowy=True):
 
 
 CP_GRADE = {
+    'snap': 'natural recent-phone-camera look: true-to-life colors, clear blue sky and fresh greens only slightly richer than reality, normal contrast, '
+            'real indoor light (some shadows and uneven light are fine), like an unedited but well-exposed photo a guest would post',
     'photo': 'warm cozy grading: golden warm light, creamy whites, honey wood tones, soft gentle glow',
     'mix': 'bright clean grading: clear fresh blue sky and water, crisp whites, interior lights slightly warm, balanced natural saturation',
     # 2026-12-29 사용자: 너무 AI스럽지 않게 → 몽환 글로우·파스텔 빼고 맑고 산뜻하게만
@@ -1962,6 +1964,19 @@ CP_SLIGHT = itertools.cycle((   # 2026-12-30 사용자: 쿠팡도 각도 조정 
     'take one or two steps to the left and turn the camera about 15-20 degrees to the right',
     'step one step back and shoot from a slightly lower, natural standing eye level',
     'shoot from slightly higher, as if holding the camera up a little, looking a bit down at the scene',
+))
+
+
+SNAP_POV = itertools.cycle((   # 2027-01-02 snap: 손님이 폰으로 찍은 듯한 자리
+    'standing just inside the doorway or entrance, looking into the space toward the window or view.',
+    'from a corner of the room or deck, about three to five steps away from where real_photo.jpg was taken, turned toward the main subject.',
+    'sitting down (on the bed edge, sofa, bath step or sunbed) at a lower eye level, looking toward the window, water or view.',
+    'a little closer to the main subject (bath, bed, pool or building) so it fills more of the frame, as if the guest walked up to it.',
+))
+SNAP_TIME = itertools.cycle((   # 대부분 원래 시간대 그대로, 가끔만 늦은 오후 햇살
+    'Keep the original time of day; if the sky is grey or washed out, make it a clear sunny day with a natural blue sky. ',
+    'Keep the original time of day; if the sky is grey or washed out, make it a clear sunny day with a natural blue sky. ',
+    'Make it a natural late afternoon with soft warm sunlight (not a dramatic sunset); indoor lamps may be on. ',
 ))
 
 
@@ -2027,6 +2042,16 @@ def cp_grade(real, look='photo', food=False, hero=False, title='', warm=False):
                      'show enough of the space to feel open and airy, balanced left and right, clean uncluttered frame. ')
         else:
             angle += comp
+    if look == 'snap' and not food:   # 2027-01-02 사용자: 너무 과하지 않게, 날것인데 실제로 찍은 듯한 구도로 바꿔서
+        angle = ('Re-shoot this place as a NEW casual photo taken by a guest during the stay with a phone, from a different natural spot: '
+                 + next(SNAP_POV) + ' Handheld at natural eye level, a relaxed real-life framing (subject slightly off-center is fine, not a perfectly '
+                 'symmetrical advertising shot), vertical lines roughly straight, normal phone lens (no wide fisheye, no drone). '
+                 'If real_photo.jpg is a high drone or top-down view, shoot instead from the ground, deck or terrace at eye level. '
+                 'Only the camera position changes: keep the place itself exactly the same (same shapes, rooms, furniture, materials, colors and view); '
+                 'do not invent anything new and do not make it bigger or fancier than it is. Nothing ugly blocking the subject in the foreground. '
+                 # 2027-01-02 사용자: 그지같은 식물 넣지 말자 → 앞·모서리에 걸친 잎·가지 금지
+                 'NO plants, leaves, branches, palm fronds or flowers in the foreground or hanging into the edges or corners of the frame '
+                 '(do not frame the shot with foliage, do not add potted plants); trees may appear only in the background where they really are. ')
     prompt = ('Use your image generation tool to EDIT the attached photo (real_photo.jpg) of an accommodation. '
               + angle +
               'Keep the same building, rooms, furniture, materials, '
@@ -2036,13 +2061,17 @@ def cp_grade(real, look='photo', food=False, hero=False, title='', warm=False):
               + ('Change the time of day and weather to: ' + dusk_mood(warm) + ' (no snow or frost anywhere: this is a warm tropical place) ' * warm + ' (indoor rooms: change the light through the windows to match, '
                  'turn on warm indirect cove lighting, wall lights and lamps so the room glows cozy and calm; keep the room bright enough to see clearly). '
                  if look == 'dusk' else
+                 next(SNAP_TIME) if look == 'snap' else
                  'Keep the original time of day and weather; only make a grey or washed-out sky a little clearer and bluer. Do not turn day into sunset or night. ') +
               # 2026-12-29 사용자: AI 느낌 안 나게 직촬 느낌, 잘 찍은 사진처럼
               'Make it look like a real photo a traveler who is good at photography took themselves during the stay with a good camera or a recent phone (직촬 느낌): natural daylight or room light, true colors, real textures, natural soft shadows, a very slight natural lens vignette. '
               # 2026-12-30 사용자: 너무 안 이쁨 → 자연스러움은 지키되 확실히 예쁘고 가고 싶게
+              + ('A pleasant, inviting real snapshot - nicer than real_photo.jpg only in a believable way (a good day, good light), '
+                 'NOT a polished advertising or magazine render: no perfect symmetry, no dramatic sky, no glowing lights everywhere, no extra luxury. '
+                 if look == 'snap' else
               'It must be clearly MORE BEAUTIFUL and more inviting than real_photo.jpg - the best, most eye-catching shot of the trip that makes people want to book: '
               'beautiful flattering light (soft warm sunlight on surfaces, cozy warm lamps indoors), rich but natural colors (deep blue sky and water, fresh greens, warm wood), '
-              'good depth and a pleasant mood. Never plain, flat, dull, grey or washed-out. '
+              'good depth and a pleasant mood. Never plain, flat, dull, grey or washed-out. ') +
               'Bright, clean, balanced contrast with detail in shadows and highlights; never darker, greyer or duller than real_photo.jpg. '
               # 2026-12-26 사용자: 음식 퀄리티 떨어짐 → 음식 사진은 다시 그리지 않고 자연스럽게만
               'If the photo is mainly food, drinks or a dining table: keep every dish, texture and plate exactly as it is '
@@ -2540,7 +2569,7 @@ def cp_one(job, it):
         blogs = cp_blogs(info, 10)
         it['blogUrls'] = [b['url'] for b in blogs]
         job['step'] = f"콘티 짜는 중 ({it['no']}/{n}) · {it['name']}" + (f" (블로그 후기 {len(blogs)}개 참고)" if blogs else '')
-        photo = job.get('style') in ('photo', 'pop', 'mix', 'dusk')
+        photo = job.get('style') in ('photo', 'pop', 'mix', 'dusk', 'snap')
         hook, caption, cuts, blog, threads = cp_plan(info, good, blogs[:5], cp_blog_photos(blogs[:5]), job.get('style', 'vivid'))
         if photo:   # 사용자 요청(2026-12-16): 쿠팡 실제 사진을 인스타 AI 가공처럼 보정 → 실제 사진이 있는 컷만, 같은 사진은 한 번만
             used, keep = set(), []
@@ -2615,7 +2644,7 @@ def cp_one(job, it):
         first = next((k for k, c in enumerate(cuts, 1) if c['people'] == 'one'), 0)
         for k, c in enumerate(cuts, 1):
             c['no'] = k
-            c['prompt'] = cp_prompt(k, c, first, 'vivid' if job.get('style') in ('photo', 'pop', 'mix', 'dusk') else job.get('style', 'vivid'))
+            c['prompt'] = cp_prompt(k, c, first, 'vivid' if job.get('style') in ('photo', 'pop', 'mix', 'dusk', 'snap') else job.get('style', 'vivid'))
             c['refFiles'] = [it['src'][r - 1] for r in c['refs'] if r - 1 < len(it['src'])]
         it.update({'hook': hook, 'caption': caption, 'cuts': cuts, 'threads': cp_threads(threads), 'feat': threads})
         cp_write(it)
@@ -2644,7 +2673,7 @@ def cp_one(job, it):
                   + guide + '아래 지시대로 만들어: ' + c['prompt'].split('\n\n', 1)[-1]
                   + ' Use only the image generation tool. Do not run code, do not write or modify any files. Do nothing else.')
         try:
-            if job.get('style') in ('photo', 'pop', 'mix', 'dusk'):
+            if job.get('style') in ('photo', 'pop', 'mix', 'dusk', 'snap'):
                 if not refs and c.get('kind') != 'moment':
                     raise RuntimeError('이 컷에 쓸 실제 사진이 없어요')
                 for tries in (1, 2):   # Codex 가 가끔 못 만듦 → 한 번 더
@@ -2663,7 +2692,7 @@ def cp_one(job, it):
                 out = codex_generate(prompt, refs, search=c['kind'] == 'nearby')
             f = Path(it['folder']) / safe_name(f"2_사진{c['no']:02d}_{c['title'].split(':')[0]}")
             f = f.with_suffix('.jpg')
-            if job.get('style') in ('photo', 'pop', 'mix', 'dusk'):
+            if job.get('style') in ('photo', 'pop', 'mix', 'dusk', 'snap'):
                 out = cp_fit(out)   # 2026-12-18 사용자: 사진 크기 맞추기 → 전부 세로 4:5 (1080x1350)
             save_img(f, out)
             c['file'] = save_img_rel(f)
@@ -3216,7 +3245,7 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/auto-status':
                 return self.send(200, auto_status(bool(req.get('stop'))))
             if path == '/api/cp-start':
-                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), req.get('style') if req.get('style') in ('film', 'vivid', 'pop', 'mix', 'dusk') else 'photo'))
+                return self.send(200, cp_start(req.get('links') or [], bool(req.get('resume')), int(req.get('n') or 0), req.get('style') if req.get('style') in ('film', 'vivid', 'pop', 'mix', 'dusk', 'snap') else 'photo'))
             if path == '/api/cp-status':
                 return self.send(200, cp_status(bool(req.get('stop'))))
             if path == '/api/open-path':
